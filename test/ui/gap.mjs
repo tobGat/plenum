@@ -3,7 +3,7 @@
 import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, sleep, report, makeWin, js, waitFor, mustClick, shot, startTestServer, finish } from './lib.mjs';
+import { ROOT, sleep, report, makeWin, js, waitFor, mustClick, shot, startTestServer, finish, pickNick } from './lib.mjs';
 import { gapAlts } from '../../shared/types/content.js';
 
 const check = (c, m) => { if (!c) report(m); };
@@ -20,6 +20,7 @@ async function main() {
   await js(host, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   const tab = makeWin(1180, 820, 't1', 'Tablet');
   await tab.loadURL(`${base}/`);
+  await pickNick(tab, 'Lücken-Kind'); // die Beispiellektion enthält ein Quiz
   await waitFor(tab, `document.querySelector('#content')?.innerText.trim().length > 0`, 8000, 'Tablet verbunden');
   for (let i = 0; i < at; i++) { await mustClick(host, '[data-action="next"]', 'Weiter'); await sleep(200); }
   await waitFor(tab, `document.querySelector('.wordbank .wchip')`, 6000, 'Wortkasten am Gerät');

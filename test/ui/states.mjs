@@ -1,7 +1,7 @@
 // UI-Test: Folien ohne Aufgabe bleiben am Beamer („Schau nach vorne“), Stände in der Bibliothek löschen.
 // Aufruf: node main/launch.cjs test/ui/states.mjs [Ausgabeordner]
 import { app } from 'electron';
-import { sleep, report, makeWin, js, waitFor, mustClick, shot, startTestServer, finish, fullState } from './lib.mjs';
+import { sleep, report, makeWin, js, waitFor, mustClick, shot, startTestServer, finish, fullState, pickNick } from './lib.mjs';
 
 const check = (c, m) => { if (!c) report(m); };
 
@@ -17,6 +17,7 @@ async function main() {
   // Titelfolie: am Gerät nur der Hinweis, nach vorne zu schauen
   const tab = makeWin(1180, 820, 't1', 'Tablet');
   await tab.loadURL(`${base}/`);
+  await pickNick(tab, 'Luna');
   await waitFor(tab, `document.querySelector('.lookup')`, 8000, 'Hinweis „Schau nach vorne“');
   check(!(await js(tab, `document.querySelector('.hero, .shead')`)), 'Titelfolie darf am Gerät nicht erscheinen');
   await shot(tab, 's01-schau-nach-vorne');
@@ -27,6 +28,7 @@ async function main() {
   check(!(await js(host, `document.querySelector('.awaybadge')`)), 'Anwesenheits-Hinweis ohne Anlass sichtbar');
   const away = makeWin(1180, 820, 't2', 'Tablet 2');
   await away.loadURL(`${base}/?presence=1`);
+  await pickNick(away, 'Blitz');
   await waitFor(away, `document.querySelector('form.wordform')`, 8000, 'zweites Gerät beigetreten');
   await js(away, `(()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true}); document.dispatchEvent(new Event('visibilitychange'));})()`);
   await waitFor(host, `document.querySelector('.awaybadge b')?.textContent === '1'`, 6000, 'Hinweis „1 nicht in Plenum“');

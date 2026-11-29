@@ -157,11 +157,20 @@ test('Quiz: Server-Uhr, erste Antwort zählt, Lösung erst bei Auflösung, Rangl
   const lb = L.slides.find((x) => x.type === 'leaderboard');
   const st = await emit(host, 'host:state');
   assert.equal(st.aggs[lb.id].ranking[0].rank, 1);
-  assert.match(st.aggs[lb.id].ranking[0].nick, /^\S+ \d+$/, 'automatischer Spitzname');
-  assert.equal((await emit(q1, 'nick', 'Max')).ok, false, 'freie Namen standardmäßig aus');
-  host.emit('host:freeNicks', true); await wait(50);
+  assert.equal(st.aggs[lb.id].ranking[0].nick, 'Gast', 'ohne gewählten Spitznamen steht „Gast“ in der Rangliste – keine automatischen Namen');
   assert.equal((await emit(q1, 'nick', 'Arschloch')).ok, false, 'Filter');
-  assert.equal((await emit(q1, 'nick', 'Max')).ok, true);
+  assert.equal((await emit(q1, 'nick', 'M')).ok, false, 'zu kurz');
+  assert.equal((await emit(q1, 'nick', 'Max')).ok, true, 'Kinder wählen ihren Spitznamen selbst');
+  assert.equal((await emit(q2, 'nick', 'max')).ok, false, 'jeder Name nur einmal');
+  assert.equal((await emit(q1, 'nick', null)).ok, false, 'nur die Lehrkraft kann einen Namen entfernen');
+  // neues Gerät in einer Lektion mit Quiz: muss einen Spitznamen wählen; die Lehrkraft kann ihn entfernen
+  const { s: q3, r: j3 } = await student('nickAAAxyz');
+  assert.equal(j3.nick, ''); assert.equal(j3.needNick, true);
+  assert.equal((await emit(q3, 'nick', 'Luna')).nick, 'Luna');
+  const gone = once(q3, 'nick');
+  host.emit('host:nick', { cid: 'nickAAAxyz', name: null });
+  assert.equal(await gone, '', 'nach dem Entfernen wird das Kind erneut gefragt');
+  q3.disconnect();
 });
 
 test('Wortwolke und offene Antworten: Filter hält zurück, Freigabe zeigt', async () => {

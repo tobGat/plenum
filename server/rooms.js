@@ -8,8 +8,6 @@ import { isFlagged } from '../shared/filter.js';
 
 export const PROTO = 1; // Protokollversion: passt sie nicht, laden Schülerseiten neu
 const MAX_CLIENTS = 150;
-const ANIMALS = ['Fuchs', 'Dachs', 'Eule', 'Luchs', 'Biber', 'Igel', 'Otter', 'Falke', 'Wal', 'Panda', 'Koala', 'Gecko', 'Möwe', 'Hase', 'Reh',
-  'Bär', 'Wolf', 'Kranich', 'Pinguin', 'Delfin', 'Elch', 'Lama', 'Tiger', 'Zebra', 'Kauz', 'Specht', 'Marder', 'Robbe', 'Fink', 'Hirsch'];
 const okCid = (v) => typeof v === 'string' && /^[\w-]{6,40}$/.test(v);
 
 // Gespeicherte Antworten prüfen (Stand-Dateien könnten beschädigt oder veraltet sein)
@@ -73,17 +71,14 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   const pushBoard = () => toHost('board', boardState());
 
   // ---------- Spitznamen & Rangliste ----------
-  function autoNick() {
-    const used = new Set(Object.values(room.nicks).map((n) => n.toLowerCase()));
-    for (let i = 0; i < 400; i++) { const n = `${ANIMALS[Math.floor(Math.random() * ANIMALS.length)]} ${1 + Math.floor(Math.random() * 99)}`; if (!used.has(n.toLowerCase())) return n; }
-    return `Gast ${Object.keys(room.nicks).length + 1}`;
-  }
-  const nickOf = (cid) => room.nicks[cid] || (room.nicks[cid] = autoNick());
+  // Spitznamen wählen die Kinder selbst (beim Beitritt, wenn die Lektion ein Quiz enthält). Ohne Namen steht „Gast“ in der Rangliste.
+  const nickOf = (cid) => room.nicks[cid] || '';
+  const hasQuiz = () => room.lesson.slides.some((s) => s.type === 'quiz' || s.type === 'leaderboard');
   function ranking() {
     const tot = {};
     if (room.board) room.board.teams.forEach((t, i) => { tot[teamCid(i)] = 0; }); // Tafelmodus: alle Teams, auch ohne Punkte
     for (const s of room.lesson.slides) if (s.type === 'quiz') for (const [cid, sub] of Object.entries(room.subs[s.id] || {})) tot[cid] = (tot[cid] || 0) + (sub.p || 0);
-    const list = Object.entries(tot).map(([cid, total]) => ({ cid, total, nick: nickOf(cid) })).sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'de'));
+    const list = Object.entries(tot).map(([cid, total]) => ({ cid, total, nick: nickOf(cid) || 'Gast' })).sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'de'));
     let rank = 0, prev = null;
     list.forEach((x, i) => { if (x.total !== prev) { rank = i + 1; prev = x.total; } x.rank = rank; });
     return list;
@@ -195,7 +190,6 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     for (const so of studentSockets()) {
       room.cids.add(so.data.cid);
       if (!(so.data.cid in room.order)) room.order[so.data.cid] = room.nextIdx++;
-      nickOf(so.data.cid);
     }
   }
 
@@ -208,7 +202,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       if (!lesson || !lesson.slides.length) return { error: 'Lektion nicht gefunden oder leer' };
       if (room) { flush(); stopTimers(); }
       room = { lesson, slideId: lesson.slides[0].id, sync: true, subs: {}, meta: {}, chg: {}, cids: new Set(), order: {}, nextIdx: 0, nicks: {}, pos: {},
-        slot: null, changed: [], orphans: {}, orphanFps: {}, timers: {}, saveTimer: null, freeNicks: false, autoSaved: false,
+        slot: null, changed: [], orphans: {}, orphanFps: {}, timers: {}, saveTimer: null, freeNicks: true, autoSaved: false,
         board: board ? { teams: [...new Set((Array.isArray(board.teams) ? board.teams : []).map(cleanTeam).filter(Boolean))].slice(0, 4), turn: 0, seq: 0 } : null };
       if (stateId) loadState(stateId);
       if (room.board) { seedTeams(); for (const so of studentSockets()) { so.leave('s'); so.join('w'); } } // im Tafelmodus sind keine Geräte dabei
@@ -275,19 +269,18 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     setFreeNicks(on) { if (!room) return; room.freeNicks = !!on; io.to('s').emit('nickRules', { freeNicks: room.freeNicks }); },
     setNick(cid, name, byHost) {
       if (!room || !okCid(cid)) return { ok: false };
-      if (name == null) { room.nicks[cid] = autoNick(); }
+      if (name == null) { if (!byHost) return { ok: false }; delete room.nicks[cid]; } // die Lehrkraft entfernt den Namen → das Kind wählt einen neuen
       else {
         name = String(name).replace(/\s+/g, ' ').trim().slice(0, 16);
         if (name.length < 2) return { ok: false, error: 'Mindestens 2 Zeichen.' };
-        if (!byHost && !room.freeNicks) return { ok: false, error: 'Eigene Spitznamen sind gerade nicht erlaubt.' };
         if (isFlagged(name, extraWords())) return { ok: false, error: 'Dieser Name ist nicht erlaubt.' };
         if (Object.entries(room.nicks).some(([c, n]) => c !== cid && n.toLowerCase() === name.toLowerCase())) return { ok: false, error: 'Diesen Namen gibt es schon.' };
         room.nicks[cid] = name;
       }
       room.lesson.slides.filter((x) => x.type === 'leaderboard').forEach((x) => { toHost('agg', { slideId: x.id, data: aggOf(x) }); pushOnSlide(x.id); });
       toHost('players', players());
-      studentSockets().filter((so) => so.data.cid === cid).forEach((so) => so.emit('nick', room.nicks[cid]));
-      return { ok: true, nick: room.nicks[cid] };
+      studentSockets().filter((so) => so.data.cid === cid).forEach((so) => so.emit('nick', room.nicks[cid] || ''));
+      return { ok: true, nick: room.nicks[cid] || '' };
     },
     clearRanking() { if (!room) return; room.lesson.slides.filter((s) => s.type === 'quiz').forEach((s) => { delete room.subs[s.id]; delete room.meta[s.id]; }); room.nicks = {}; seedTeams(); if (room.board) { room.board.turn = 0; pushBoard(); } else attachConnected(); dirty(); room.lesson.slides.forEach((s) => { if (s.type === 'quiz' || s.type === 'leaderboard') { pushAgg(s); pushOnSlide(s.id); } }); toHost('players', players()); },
 
@@ -351,7 +344,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       toHost('online', online());
       pushAway();
       toHost('players', players());
-      return { ok: true, title: room.lesson.title, theme: room.lesson.theme || 'standard', outline: outline(room.lesson), nick: nickOf(d.cid), freeNicks: room.freeNicks, slide: payloadFor(d.cid) };
+      return { ok: true, title: room.lesson.title, theme: room.lesson.theme || 'standard', outline: outline(room.lesson), nick: nickOf(d.cid), needNick: hasQuiz() && !nickOf(d.cid), freeNicks: true, slide: payloadFor(d.cid) };
     },
     goto(socket, sid) { if (room && !room.sync && slideOf(sid) && socket.data.cid) { room.pos[socket.data.cid] = sid; pushStudent(socket); } },
     submit(socket, sid, data) {

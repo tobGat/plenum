@@ -42,9 +42,9 @@ verantwortlich.
    zufällige Zeichenfolge und speichert sie im Browser (Local Storage). Damit bleiben
    Antworten nach dem Neuladen der Seite zugeordnet. Die Kennung enthält **keinen Namen**
    und keine Gerätedaten.
-4. **Spitznamen im Quiz** – standardmäßig vergibt Plenum automatisch Namen wie „Fuchs 12“.
-   Erlaubt die Lehrkraft eigene Spitznamen, können Schüler:innen einen Namen eingeben
-   (höchstens 16 Zeichen, mit Wortfilter; die Lehrkraft kann ihn ändern oder entfernen).
+4. **Spitznamen im Quiz** – enthält eine Lektion Quizfragen, wählen die Schüler:innen beim
+   Beitreten selbst einen Spitznamen (2–16 Zeichen, mit Wortfilter; die Lehrkraft kann ihn
+   ändern oder entfernen). Die Seite bittet darum, nicht den vollen Namen zu verwenden.
    Spitznamen werden **nur während der Präsentation** im Arbeitsspeicher gehalten und
    **nicht** in Stände gespeichert.
 5. **Anwesenheit** – die Schülerseite meldet, ob sie gerade im Vordergrund ist oder ob auf

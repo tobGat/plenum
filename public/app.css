@@ -359,3 +359,8 @@ body.print .scrow{border:1px solid var(--line2)}
 .present .wall.w-m{columns:3 300px}.present .wall.w-m .wcard{font-size:23px;line-height:1.4;padding:15px 18px}
 .present .wall.w-s{columns:4 250px}.present .wall.w-s .wcard{font-size:19px}
 .present .wall-empty{font-size:22px;padding:44px}
+
+/* Spitzname wählen (Schülergerät) */
+.nickform{margin-top:14px}.nickform input{font-size:20px!important;font-weight:600!important}
+.nickerr{min-height:22px;margin:0;color:var(--no-d);font-size:15px;font-weight:600}
+.ovbox .nickform{flex-direction:column;gap:10px;margin-bottom:10px}.ovbox .nickform input{width:100%;text-align:center}.ovbox .nickform .btn{justify-content:center;min-height:50px;font-size:17px}

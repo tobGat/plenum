@@ -27,8 +27,8 @@ export function createModeration({ root, socket }) {
         ${quizCtl}
         ${['wordcloud', 'open'].includes(s.type) ? html`<h3>Freigaben</h3><div class="bar"><button class="btn" data-action="mod" data-mod="showAll">${ic('eye')}Alle freigeben</button><button class="btn" data-action="mod" data-mod="hideAll">${ic('eyeoff')}Freigaben zurücknehmen</button></div><div class="modlist">${modList(s, a)}</div>` : ''}
         ${nx ? html`<p class="muted next-up">Als Nächstes: <b>${nx.title}</b> (${TYPES[nx.type].label})</p>` : ''}</section>
-      ${hasQuiz ? html`<section class="card"><h3>${ic('trophy')} Quiz-Spitznamen</h3><label class="tglrow"><button class="tgl${S.freeNicks ? ' on' : ''}" data-action="freeNicks"><i></i>Eigene Spitznamen erlauben</button></label>
-        <div class="players">${(S.players || []).map((p) => html`<div class="prow"><span>${p.nick}</span><button class="btn icon" title="Umbenennen" data-action="rename" data-cid="${p.cid}" data-nick="${p.nick}">${ic('edit')}</button><button class="btn icon" title="Automatischen Namen vergeben" data-action="autonick" data-cid="${p.cid}">${ic('refresh')}</button></div>`)}</div>
+      ${hasQuiz ? html`<section class="card"><h3>${ic('trophy')} Quiz-Spitznamen</h3><p class="muted small">Die Kinder wählen ihren Spitznamen beim Beitreten selbst. Du kannst ihn ändern oder entfernen – dann wählt das Kind einen neuen.</p>
+        <div class="players">${(S.players || []).map((p) => html`<div class="prow"><span>${p.nick}</span><button class="btn icon" title="Umbenennen" data-action="rename" data-cid="${p.cid}" data-nick="${p.nick}">${ic('edit')}</button><button class="btn icon danger" title="Namen entfernen – das Kind wählt einen neuen" data-action="autonick" data-cid="${p.cid}">${ic('trash')}</button></div>`)}</div>
         <button class="btn danger" data-action="clearRanking">${ic('trash')}Rangliste löschen</button></section>` : ''}</main></div>`);
   }
   const go = (d) => { const i = S.lesson.slides.indexOf(cur()) + d, t = S.lesson.slides[i]; if (t) { S.slideId = t.id; socket.emit('host:slide', t.id); render(); } };

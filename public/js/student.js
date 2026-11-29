@@ -30,7 +30,7 @@ const local = {};
 const loader = raw('<div class="loader"><i></i><i></i><i></i><i></i></div>');
 
 let waitShown = false; // ein Warte- oder Verbindungshinweis steht gerade da
-function waiting(title, text) { waitShown = true; overlay(html`${loader}<h2>${title}</h2><p class="ov-sub">${text}</p>`, { closable: false }); }
+function waiting(title, text) { waitShown = true; nickOpen = false; overlay(html`${loader}<h2>${title}</h2><p class="ov-sub">${text}</p>`, { closable: false }); }
 
 // Beitreten (auch erneut, z. B. nach einer Pause): Die Antwort des Servers bringt die aktuelle Folie und schließt Hinweise.
 // Bleibt sie aus, hängt die Verbindung (Gerät war im Ruhezustand, WLAN gewechselt) → neu aufbauen statt warten.
@@ -54,11 +54,34 @@ function join() {
     }
     // Erneutes Beitreten ohne Änderung (z. B. beim Zurückkehren zur Seite): nichts neu zeichnen, damit Getipptes und offene Dialoge bleiben
     const same = joined && !waitShown && P && JSON.stringify(P) === JSON.stringify(r.slide);
-    joined = true; outline = r.outline || []; nick = r.nick || ''; freeNicks = !!r.freeNicks;
+    joined = true; outline = r.outline || []; nick = r.nick || ''; freeNicks = true;
     $('hchap').textContent = r.title || 'Plenum';
     if (waitShown) { waitShown = false; closeOv(); }
     if (!same) show(r.slide);
     awaySent = false; checkAway();
+    if (r.needNick && !nickOpen) askNick(); // beim erneuten Beitreten (z. B. Rückkehr zur Seite) bleibt der offene Dialog samt Eingabe stehen
+  });
+}
+
+// Spitzname fürs Quiz: Das Kind wählt ihn selbst (2–16 Zeichen, mit Wortfilter, jeder Name nur einmal).
+// Ohne Namen geht es nicht weiter; die Lehrkraft kann ihn im Moderationsfenster ändern oder entfernen.
+let nickOpen = false;
+function askNick(error = '', value = '') {
+  nickOpen = true;
+  const box = overlay(html`<div class="ov-ic">${ic('user')}</div><h2>Wähle einen Spitznamen</h2><p class="ov-sub">Er erscheint im Quiz und in der Rangliste. Bitte nicht deinen vollen Namen verwenden.</p>
+    <form class="saveform nickform"><input class="field" id="nickIn" value="${value}" maxlength="16" minlength="2" required autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="z. B. Blitz, Luna, Mathe-Fuchs" aria-label="Spitzname"><button class="btn primary">${ic('check')}Los geht’s</button></form>
+    <p class="nickerr" role="alert">${error}</p>`, { closable: false });
+  const inp = box.querySelector('#nickIn');
+  inp.focus();
+  box.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = inp.value.replace(/\s+/g, ' ').trim();
+    if (n.length < 2) { box.querySelector('.nickerr').textContent = 'Mindestens 2 Zeichen.'; return; }
+    socket.timeout(5000).emit('nick', n, (err, r) => {
+      if (!err && r && r.ok) { nick = r.nick; nickOpen = false; closeOv(); renderRoom(); return; }
+      box.querySelector('.nickerr').textContent = err ? 'Keine Verbindung – bitte nochmal versuchen.' : (r && r.error) || 'Dieser Name geht leider nicht.';
+      inp.focus(); inp.select();
+    });
   });
 }
 
@@ -112,7 +135,7 @@ function render(fresh) {
 function renderRoom() {
   const showNick = outline.some((o) => o.type === 'quiz' || o.type === 'leaderboard');
   $('hroom').innerHTML = String(html`<span class="livebadge"><span class="pulse"></span>Verbunden</span>
-    ${showNick && nick ? html`<button class="hbtn nickbtn" ${freeNicks ? '' : 'disabled'} data-action="nick" title="${freeNicks ? 'Spitznamen ändern' : 'Dein Spitzname im Quiz'}">${ic('user')}<span>${nick}</span></button>` : ''}
+    ${showNick && nick ? html`<button class="hbtn nickbtn" data-action="nick" title="Spitznamen ändern">${ic('user')}<span>${nick}</span></button>` : ''}
     ${P && !P.sync && P.index !== hostIndex ? html`<button class="hbtn" data-action="toHost">${ic('arrow')}<span>Zur Folie vorne</span></button>` : ''}`);
 }
 
@@ -158,7 +181,7 @@ socket.on('start', join);
 socket.on('slide', show);
 socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textContent = d.title || 'Plenum'; });
 socket.on('hostSlide', (i) => { hostIndex = i; renderRoom(); });
-socket.on('nick', (n) => { nick = n; renderRoom(); });
+socket.on('nick', (n) => { nick = n || ''; renderRoom(); if (!nick && joined && outline.some((o) => o.type === 'quiz' || o.type === 'leaderboard')) askNick('Bitte wähle einen neuen Spitznamen.'); });
 socket.on('nickRules', (d) => { freeNicks = !!d.freeNicks; renderRoom(); });
 socket.on('stopped', () => { joined = false; waiting('Die Präsentation ist beendet', 'Sobald die Lehrkraft wieder startet, verbindet sich diese Seite automatisch.'); });
 socket.on('disconnect', (reason) => {

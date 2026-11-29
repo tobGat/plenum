@@ -4,7 +4,7 @@
 import { app } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
-import { ROOT, OUT, sleep, report, makeWin, js, waitFor, click, mustClick, shot, startTestServer, finish } from './lib.mjs';
+import { ROOT, OUT, sleep, report, makeWin, js, waitFor, click, mustClick, shot, startTestServer, finish, pickNick } from './lib.mjs';
 
 const N_STUDENTS = 6;
 const HOST_W = +(process.env.UI_W || 1280), HOST_H = +(process.env.UI_H || 720);
@@ -75,9 +75,31 @@ async function main() {
     st.loadURL(`${base}/`);
     students.push(st);
   }
+  for (const [i, st] of students.entries()) await pickNick(st, `Kind ${i + 1}`); // die Beispiellektion enthält ein Quiz
   for (const [i, st] of students.entries()) await waitFor(st, `(document.querySelector('#content')?.innerText.trim().length > 0) && !document.querySelector('#ov .ovbox')`, 8000, `Schüler ${i} beigetreten`);
   await sleep(600);
   await shot(students[0], 's00-titel');
+  {
+    // Spitzname: selbst gewählt, steht oben am Gerät; ein weiteres Gerät bekommt Filter und Doppelte gemeldet
+    if ((await js(students[0], `document.querySelector('.nickbtn span')?.textContent`)) !== 'Kind 1') report('Gewählter Spitzname steht nicht am Gerät');
+    const nk = makeWin(390, 760, 'nick', 'Spitzname');
+    await nk.loadURL(`${base}/`);
+    await waitFor(nk, `document.getElementById('nickIn')`, 8000, 'Spitznamen-Dialog');
+    await sleep(300); await shot(nk, 's00b-spitzname');
+    const tryNick = async (v) => { await js(nk, `(()=>{const i=document.getElementById('nickIn'); i.value=${JSON.stringify(v)}; i.form.requestSubmit();})()`); await sleep(350); return js(nk, `document.querySelector('.nickerr')?.textContent ?? 'ZU'`); };
+    await js(nk, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
+    if (!(await js(nk, `!!document.getElementById('nickIn')`))) report('Spitznamen-Dialog lässt sich ohne Namen schließen');
+    if (!/schon/.test(await tryNick('kind 1'))) report('Doppelter Spitzname wird angenommen');
+    if (!/nicht erlaubt/.test(await tryNick('Arschloch'))) report('Filterwort als Spitzname wird angenommen');
+    if ((await tryNick('Mathe-Fuchs')) !== 'ZU') report('Gültiger Spitzname wird nicht angenommen');
+    if ((await js(nk, `document.querySelector('.nickbtn span')?.textContent`)) !== 'Mathe-Fuchs') report('Neuer Spitzname steht nicht am Gerät');
+    // Die Lehrkraft entfernt den Namen → das Kind wird erneut gefragt
+    const cid = [...srv.rooms.room.cids].find((c) => srv.rooms.room.nicks[c] === 'Mathe-Fuchs');
+    srv.rooms.setNick(cid, null, true);
+    await waitFor(nk, `document.getElementById('nickIn') && /neuen Spitznamen/.test(document.querySelector('.nickerr').textContent)`, 4000, 'erneute Frage nach dem Entfernen');
+    nk.destroy();
+    await sleep(300);
+  }
   const online = await js(host, `document.body.innerText`);
   if (!new RegExp(`\\b${N_STUDENTS}\\b`).test(online)) report(`Lehrkraft sieht nicht ${N_STUDENTS} Geräte`);
 

@@ -57,6 +57,12 @@ export async function waitFor(win, cond, ms = 6000, label = cond) {
   return false;
 }
 export const click = (win, sel) => js(win, `(()=>{const el=document.querySelector(${JSON.stringify(sel)}); if(!el) return false; el.click(); return true;})()`);
+// Lektionen mit Quiz: Das Gerät fragt beim Beitreten nach einem Spitznamen – im Test ausfüllen und abschicken
+export async function pickNick(win, name) {
+  await waitFor(win, `document.getElementById('nickIn')`, 8000, `Spitznamen-Dialog (${name})`);
+  await js(win, `(()=>{const i=document.getElementById('nickIn'); i.value=${JSON.stringify(name)}; i.form.requestSubmit();})()`);
+  await waitFor(win, `!document.getElementById('nickIn')`, 5000, `Spitzname „${name}“ angenommen`);
+}
 export async function mustClick(win, sel, name) { if (!(await click(win, sel))) report(`${name}: Element fehlt ${sel}`); }
 
 export async function shot(win, file) {
