@@ -111,6 +111,15 @@ async function main() {
   // Multiple Choice: große Kacheln; falsche Antwort wird zurückgenommen, gezählt wird der erste Versuch
   await next();
   await waitFor(host, `document.querySelectorAll('.btile').length === 4`, 5000, 'Kacheln der Multiple-Choice-Frage');
+  // Mit der neuen Folie ist niemand mehr „dran“; das Rad lässt sich direkt bei der Aufgabe drehen
+  check(await js(host, `!document.querySelector('.whobadge') && !document.querySelector('.whonow')`), 'Das zuletzt gezogene Kind bleibt auf der nächsten Folie stehen');
+  check(await js(host, `!!document.querySelector('.stats.board [data-action="wheel"]')`), '„Wer ist dran?“ fehlt bei der Aufgabe');
+  await mustClick(host, '.stats.board [data-action="wheel"]', 'Wer ist dran? bei der Aufgabe');
+  await waitFor(host, `document.querySelector('.wheel-name')`, 8000, 'Rad bei der Aufgabe');
+  const atTask = await js(host, `document.querySelector('.wheel-name').textContent`);
+  await mustClick(host, '#ov [data-w="ok"]', 'An die Tafel!');
+  await waitFor(host, `document.querySelector('.whonow b') && document.querySelector('.whonow b').textContent === ${JSON.stringify('')} + document.querySelector('.whobadge b').textContent`, 3000, 'Name steht bei der Aufgabe');
+  check((await js(host, `document.querySelector('.whonow b').textContent`)) === atTask, 'Gezogenes Kind steht nicht bei der Aufgabe');
   await big('.btile', 28, 'Kacheln'); await big('.bq', 30, 'Frage');
   check(await noScroll(host), 'Multiple Choice scrollt an der Tafel');
   await mustClick(host, '.btile:nth-child(2)', 'falsche Antwort antippen');

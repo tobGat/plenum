@@ -133,9 +133,15 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
   }
 
   function statsStrip(s) {
-    if (!SELF.includes(s.type) && !['task', 'gap', 'scale', 'wordcloud', 'open'].includes(s.type)) return '';
-    // Tafelmodus: keine Zählung „n von m Geräten“, nur Zurücksetzen
-    if (isBoard()) return html`<div class="stats board" id="stats"><div class="stat-actions"><button class="btn" data-action="reset">${ic('refresh')}${BOARD_TASKS.includes(s.type) ? 'Nochmal' : 'Zurücksetzen'}</button></div></div>`;
+    const own = SELF.includes(s.type) || ['task', 'gap', 'scale', 'wordcloud', 'open'].includes(s.type);
+    // Tafelmodus: bei jeder Aufgabe das Glücksrad und wer gerade dran ist; keine Zählung „n von m Geräten“
+    if (isBoard()) {
+      if (!TYPES[s.type].accept) return '';
+      const ss = boardSession(), wheel = ss && ss.students.length;
+      if (!wheel && !own) return '';
+      return html`<div class="stats board" id="stats">${wheel ? html`<button class="btn primary" data-action="wheel" title="Glücksrad drehen (Taste G)">${ic('refresh')}Wer ist dran?</button>${ss.current ? html`<span class="whonow">${ic('user')}An der Tafel: <b>${ss.current}</b></span>` : ''}` : ''}${own ? html`<div class="stat-actions"><button class="btn" data-action="reset">${ic('refresh')}${BOARD_TASKS.includes(s.type) ? 'Nochmal' : 'Zurücksetzen'}</button></div>` : ''}</div>`;
+    }
+    if (!own) return '';
     const a = S.aggs[s.id] || {}, done = a.done || 0, p = prefs[s.id] || {};
     return html`<div class="stats" id="stats"><div class="stat">${ring(S.online ? done / S.online : 0, `pr:${s.id}`, 42)}<div><b>${done}</b> von ${S.online}<small>${s.type === 'task' ? 'fertig' : s.type === 'gap' ? 'haben alle Lücken richtig' : SELF.includes(s.type) ? 'fertig' : 'haben geantwortet'}</small></div></div>
       ${SELF.includes(s.type) && a.total ? html`<div class="stat plain"><div><span class="big">${fmt((a.ok / a.total) * 100)} %</span><small>im Schnitt richtig</small></div></div>` : ''}
@@ -204,7 +210,9 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
   }
 
   // ---------- Steuerung ----------
-  function goto(id) { if (!S.lesson.slides.some((s) => s.id === id)) return; S.slideId = id; S.locked = 0; socket.emit('host:slide', id); render(); content.scrollTop = 0; }
+  // Tafelmodus: Mit jeder neuen Folie ist niemand mehr „dran“ – das Glücksrad wird für jede Aufgabe neu gedreht
+  const clearWho = () => { const ss = boardSession(); if (ss) ss.current = ''; };
+  function goto(id) { if (!S.lesson.slides.some((s) => s.id === id)) return; if (id !== S.slideId) clearWho(); S.slideId = id; S.locked = 0; socket.emit('host:slide', id); render(); content.scrollTop = 0; }
   const go = (d) => { const i = S.lesson.slides.indexOf(cur()) + d; if (i >= 0 && i < S.lesson.slides.length) goto(S.lesson.slides[i].id); else if (d > 0 && nextOptions().length) askNext(false); };
 
   async function showJoin() {
@@ -244,7 +252,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     moderation: () => { window.open('/host#/moderation', 'plenum-moderation', 'width=1100,height=760'); },
     eval: () => { const s = cur(), p = prefs[s.id] || (prefs[s.id] = {}); p.eval = !p.eval; resetSegs(`${s.id}|`); refresh(); },
     // Tafelmodus
-    wheel: () => { const s = cur(); showWheel({ team: s.type === 'quiz' && S.board && S.board.teams.length ? S.board.turn : -1, onPick: () => renderRoom() }); },
+    wheel: () => { const s = cur(); showWheel({ team: s.type === 'quiz' && S.board && S.board.teams.length ? S.board.turn : -1, onPick: () => { renderRoom(); renderBody(false); } }); },
     nextTeam: () => { if (S.board && S.board.teams.length) socket.emit('host:boardTeam', (S.board.turn + 1) % S.board.teams.length); },
     bcount: (el) => {
       const s = cur(), counts = currentCounts(s), d = +el.dataset.d, i = +el.dataset.i, bump = (v) => Math.max(0, Math.min(99, v + d));
@@ -344,7 +352,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     on('locked', (d) => { if (S && d.slideId === S.slideId && S.locked !== d.n) { S.locked = d.n; renderRoom(); } }),
     on('players', (p) => { if (S) S.players = p; }),
     on('saved', (d) => { savedAt = d.at; if (S) { S.slot = d.slot || S.slot; renderRoom(); } }),
-    on('slideChanged', (d) => { if (S && d.slideId !== S.slideId) { S.slideId = d.slideId; S.locked = 0; render(); } }),
+    on('slideChanged', (d) => { if (S && d.slideId !== S.slideId) { clearWho(); S.slideId = d.slideId; S.locked = 0; render(); } }),
     on('syncChanged', (d) => { if (S) { S.sync = d.sync; renderRoom(); } }),
     on('board', (b) => { if (S) { S.board = b; render(); } }),
   ];

@@ -160,3 +160,6 @@ body.print .bcount,body.print .badd{display:none}
 .present.board .badd label{font-size:22px}
 @keyframes bshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
 @media (prefers-reduced-motion:reduce){.btile.no,.bchoice.no,.bcol.shake,.bcard.back,.bgap.shake{animation:none}}
+
+.whonow{display:inline-flex;align-items:center;gap:8px;font-size:20px;color:var(--text)}.whonow b{font-family:var(--head);font-size:24px;color:var(--c-d)}
+.present.board .stats.board .btn.primary{min-height:48px;font-size:18px}
