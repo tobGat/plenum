@@ -40,7 +40,7 @@ let joinSeq = 0;
 function join() {
   clearTimeout(waitTimer);
   if (!socket.connected) { socket.connect(); return; } // „connect“ ruft join erneut auf
-  const seq = ++joinSeq;
+  const seq = ++joinSeq, sentAt = Date.now();
   socket.timeout(6000).emit('join', { cid: cid(), proto: PROTO }, (err, r) => {
     if (seq !== joinSeq) return; // von einem neueren Versuch überholt
     if (err) { reconnect(); return; }
@@ -59,15 +59,32 @@ function join() {
     joined = true; outline = r.outline || []; nick = r.nick || ''; freeNicks = true;
     $('hchap').textContent = r.title || 'Plenum';
     if (waitShown) { waitShown = false; closeOv(); }
-    if (!same) show(r.slide);
+    // Wurde seit dem Absenden dieser Anfrage geantwortet (oder ist eine Antwort noch unterwegs), kennt r.slide sie noch nicht:
+    // die eigene Eingabe behalten statt sie als „zurückgesetzt“ zu verwerfen
+    if (!same) show(r.slide, pendingSubs > 0 || lastSubAt >= sentAt);
     awaySent = false; checkAway();
-    if (r.needNick && !nickOpen) askNick(); // beim erneuten Beitreten (z. B. Rückkehr zur Seite) bleibt der offene Dialog samt Eingabe stehen
+    if (r.needNick && !nickOpen) reuseNick(); // beim erneuten Beitreten (z. B. Rückkehr zur Seite) bleibt der offene Dialog samt Eingabe stehen
   });
 }
 
 // Spitzname fürs Quiz: Das Kind wählt ihn selbst (2–16 Zeichen, mit Wortfilter, jeder Name nur einmal).
 // Ohne Namen geht es nicht weiter; die Lehrkraft kann ihn im Moderationsfenster ändern oder entfernen.
 let nickOpen = false;
+// Der gewählte Spitzname bleibt im Browser dieses Geräts gemerkt: Startet die Lehrkraft die Präsentation neu oder geht es mit dem
+// nächsten Thema weiter, meldet das Gerät ihn von selbst wieder an. Nur wenn das nicht klappt (z. B. Name vergeben), wird gefragt.
+const NICK_KEY = 'plenum_nick';
+const savedNick = () => { try { return localStorage.getItem(NICK_KEY) || ''; } catch { return ''; } };
+const saveNick = (n) => { try { if (n) localStorage.setItem(NICK_KEY, n); else localStorage.removeItem(NICK_KEY); } catch { /* kein Speicher */ } };
+function reuseNick() {
+  const old = savedNick();
+  if (!old) return askNick();
+  nickOpen = true; // währenddessen nicht doppelt fragen
+  socket.timeout(5000).emit('nick', old, (err, r) => {
+    nickOpen = false;
+    if (!err && r && r.ok) { nick = r.nick; renderRoom(); return; }
+    askNick(err ? '' : 'Dein bisheriger Spitzname geht hier nicht – bitte wähle einen neuen.', err ? old : '');
+  });
+}
 function askNick(error = '', value = '') {
   nickOpen = true;
   const box = overlay(html`<div class="ov-ic">${ic('user')}</div><h2>Wähle einen Spitznamen</h2><p class="ov-sub">Er steht in der Rangliste, und deine Lehrerin oder dein Lehrer sieht damit, wie du die Aufgaben gelöst hast. Bitte nicht deinen vollen Namen verwenden.</p>
@@ -80,7 +97,7 @@ function askNick(error = '', value = '') {
     const n = inp.value.replace(/\s+/g, ' ').trim();
     if (n.length < 2) { box.querySelector('.nickerr').textContent = 'Mindestens 2 Zeichen.'; return; }
     socket.timeout(5000).emit('nick', n, (err, r) => {
-      if (!err && r && r.ok) { nick = r.nick; nickOpen = false; closeOv(); renderRoom(); return; }
+      if (!err && r && r.ok) { nick = r.nick; saveNick(nick); nickOpen = false; closeOv(); renderRoom(); return; }
       box.querySelector('.nickerr').textContent = err ? 'Keine Verbindung – bitte nochmal versuchen.' : (r && r.error) || 'Dieser Name geht leider nicht.';
       inp.focus(); inp.select();
     });
@@ -101,14 +118,16 @@ function checkAway() {
 document.addEventListener('visibilitychange', checkAway);
 ['blur', 'focus', 'pageshow'].forEach((ev) => window.addEventListener(ev, checkAway));
 
-function show(p) {
+let pendingSubs = 0, lastSubAt = 0; // Antworten, die noch auf die Bestätigung des Dienstes warten / Zeitpunkt der letzten Antwort
+function show(p, keepLocal = false) {
   if (!p) return;
   const prevSame = P && P.id === p.id;
+  if (keepLocal && prevSame && p.data && p.data.mine == null && P.data && P.data.mine != null) p.data.mine = P.data.mine;
   P = p; hostIndex = p.hostIndex;
   const L = local[p.id] || (local[p.id] = {});
   // Lehrkraft hat zurückgesetzt oder das Quiz neu gestartet → eigene Eingaben verwerfen
   // … oder die Antwort ist fixiert (zu oft geändert) → die gezählte Antwort vom Server zeigen
-  if (prevSame && ((p.data.mine == null && L._sub) || (p.lock && p.lock.locked) || (p.type === 'quiz' && (p.data.phase === 'ready' || p.data.phase === 'idle')))) for (const k in L) delete L[k];
+  if (prevSame && !keepLocal && ((p.data.mine == null && L._sub) || (p.lock && p.lock.locked) || (p.type === 'quiz' && (p.data.phase === 'ready' || p.data.phase === 'idle')))) for (const k in L) delete L[k];
   render(p.id !== lastId);
 }
 
@@ -147,7 +166,9 @@ function ctx() {
     render: () => { content.classList.remove('enter'); render(false); },
     submit: (data) => new Promise((resolve) => {
       local[p.id]._sub = true;
+      pendingSubs++; lastSubAt = Date.now();
       socket.timeout(5000).emit('submit', { slideId: p.id, data }, (err, r) => {
+        pendingSubs = Math.max(0, pendingSubs - 1);
         if (!err && r && r.locked) toast('Deine Antwort ist fixiert – sie lässt sich bei dieser Aufgabe nicht mehr ändern.');
         else if (err || !r || !r.ok) toast(err ? 'Keine Verbindung – bitte nochmal versuchen.' : 'Das hat nicht geklappt. Ist die Frage noch offen?', 'err');
         // Sperre gegen ständiges Umstimmen: verbleibende Änderungen merken und ansagen
@@ -168,7 +189,7 @@ const actions = {
   toHost: () => { const o = outline[hostIndex]; if (o) socket.emit('goto', o.id); },
   nick: async () => {
     const n = await prompt('Spitznamen ändern', 'Erscheint in der Rangliste. Bitte keinen echten vollen Namen verwenden.', nick, { max: 16, ok: 'Übernehmen' });
-    if (n) socket.emit('nick', n, (r) => { if (r && r.ok) { nick = r.nick; renderRoom(); } else toast(r?.error || 'Nicht möglich', 'err'); });
+    if (n) socket.emit('nick', n, (r) => { if (r && r.ok) { nick = r.nick; saveNick(nick); renderRoom(); } else toast(r?.error || 'Nicht möglich', 'err'); });
   },
 };
 const typeAct = (kind) => (el, e) => { const fn = (RENDER[P.type][`studentActions`] || {})[el.dataset[kind].slice(2)]; if (fn) fn(el, ctx(), e); };
@@ -183,7 +204,7 @@ socket.on('start', join);
 socket.on('slide', show);
 socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textContent = d.title || 'Plenum'; });
 socket.on('hostSlide', (i) => { hostIndex = i; renderRoom(); });
-socket.on('nick', (n) => { nick = n || ''; renderRoom(); if (!nick && joined && outline.some((o) => NAMED.includes(o.type))) askNick('Bitte wähle einen neuen Spitznamen.'); });
+socket.on('nick', (n) => { nick = n || ''; saveNick(nick); renderRoom(); if (!nick && joined && outline.some((o) => NAMED.includes(o.type))) askNick('Bitte wähle einen neuen Spitznamen.'); });
 socket.on('nickRules', (d) => { freeNicks = !!d.freeNicks; renderRoom(); });
 socket.on('stopped', () => { joined = false; waiting('Die Präsentation ist beendet', 'Sobald die Lehrkraft wieder startet, verbindet sich diese Seite automatisch.'); });
 socket.on('disconnect', (reason) => {
@@ -200,7 +221,8 @@ function reconnect() { joinSeq++; socket.disconnect(); socket.connect(); }
 function checkConnection() {
   if (document.hidden || Date.now() - lastCheck < 1500) return;
   lastCheck = Date.now();
-  if (!socket.connected) { socket.io.reconnectionAttempts(Infinity); if (socket.io.backoff) socket.io.backoff.reset(); reconnect(); } else join();
+  if (!socket.connected) { socket.io.reconnectionAttempts(Infinity); if (socket.io.backoff) socket.io.backoff.reset(); reconnect(); }
+  else join(); // prüft zugleich, ob die Verbindung noch lebt (ohne Antwort wird sie neu aufgebaut)
 }
 document.addEventListener('visibilitychange', checkConnection);
 ['pageshow', 'focus', 'online'].forEach((ev) => window.addEventListener(ev, checkConnection));

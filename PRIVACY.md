@@ -54,6 +54,9 @@ verantwortlich.
    richtig oder falsch beantwortet wurden. Diese Datei liegt dort, wo die Lehrkraft sie
    speichert. Spitznamen werden **nur während der Präsentation** im Arbeitsspeicher gehalten
    und **nicht** in Stände gespeichert; nach dem Beenden ist die Zuordnung nicht mehr möglich.
+   Das Gerät des Kindes merkt sich den gewählten Spitznamen im Browser (Local Storage), damit er
+   beim nächsten Thema nicht neu eingegeben werden muss; er verschwindet mit den Website-Daten
+   der Seite.
 5. **Anwesenheit** – die Schülerseite meldet, ob sie gerade im Vordergrund ist oder ob auf
    einen anderen Tab oder ein anderes Programm gewechselt wurde. Die Lehrkraft sieht daraus
    **nur eine Anzahl** („3 nicht in Plenum“), nicht, welches Gerät es ist. Plenum sieht

@@ -2,13 +2,14 @@
 // Geprüft werden: vom Server getrennt, Leitung gekappt, „tote“ Verbindung (Gerät hält sie für offen, der Server hört nicht mehr zu).
 // Aufruf: node main/launch.cjs test/ui/reconnect.mjs [Ausgabeordner]
 import { app } from 'electron';
-import { sleep, report, makeWin, js, waitFor, mustClick, startTestServer, finish } from './lib.mjs';
+import { sleep, report, makeWin, js, waitFor, mustClick, startTestServer, finish, pickNick } from './lib.mjs';
 
 const check = (c, m) => { if (!c) report(m); };
 const LESSON = { title: 'Pause-Test', sections: [{ name: 'Einstieg' }], slides: [
   { type: 'poll', section: 'Einstieg', title: 'Erste Frage', question: 'A oder B?', options: ['A', 'B'] },
   { type: 'wordcloud', section: 'Einstieg', title: 'Zweite Frage', question: 'Ein Begriff?', maxWords: 2 },
   { type: 'poll', section: 'Einstieg', title: 'Dritte Frage', question: 'C oder D?', options: ['C', 'D'] },
+  { type: 'quiz', section: 'Einstieg', title: 'Quiz', question: 'Welche Antwort stimmt?', options: [{ text: 'falsch eins', correct: false }, { text: 'richtig', correct: true }, { text: 'falsch zwei', correct: false }], time: 30, points: 1000 },
 ] };
 
 async function main() {
@@ -25,6 +26,7 @@ async function main() {
 
   const tab = makeWin(420, 820, 'persist:x', 'Handy');
   await tab.loadURL(`${base}/`);
+  await pickNick(tab, 'Pausenkind'); // die Lektion enthält eine Quizfrage
   await waitFor(tab, `document.querySelectorAll('.vopt').length === 2`, 8000, 'Umfrage am Gerät');
   const students = () => [...srv.io.sockets.sockets.values()].filter((s) => s.data.cid);
   const next = () => js(host, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))`);
@@ -65,18 +67,40 @@ async function main() {
   await next();
   await waitFor(tab, `document.querySelectorAll('.vopt').length === 2 && !document.getElementById('ov').innerHTML`, 6000, 'Dritte Folie nach toter Verbindung');
   // Antwort kommt an
-  await js(tab, `document.querySelectorAll('.vopt')[1].click()`);
-  await sleep(500);
+  // Der erste Klick in ein Fenster ohne Fokus löst erst „focus“ (erneutes Beitreten) und dann die Antwort aus.
+  // Die Antwort des Beitretens kennt die Stimme noch nicht – die Auswahl darf dadurch nicht wieder verschwinden.
+  await sleep(1600);
+  await js(tab, `(()=>{ window.dispatchEvent(new Event('focus')); document.querySelectorAll('.vopt')[1].click(); })()`);
+  await sleep(900);
+  check(await js(tab, `document.querySelectorAll('.vopt')[1].classList.contains('sel') && /gezählt/.test(document.getElementById('content').innerText)`), 'Antwort beim ersten Klick nach dem Zurückkehren verschwindet wieder (es sieht aus, als wäre nichts passiert)');
   const slide3 = L.slides[2].id;
   check(srv.rooms.hostState().aggs[slide3]?.n === 1, 'Antwort nach dem Wiederverbinden kommt nicht an');
   check(!(await overlayText()), `Hinweis steht noch da: ${await overlayText()}`);
+
+  // Quiz: Der erste Klick in ein Fenster ohne Fokus löst erst „focus“ (erneutes Beitreten) und dann die Antwort aus. Weil sich die
+  // Restzeit laufend ändert, zeichnete die Antwort des Beitretens die Folie neu und verwarf dabei die eben gewählte Antwort –
+  // es sah aus, als ließe sich die Antwort nicht antippen.
+  await next();
+  const quizId = L.slides[3].id;
+  srv.rooms.quiz(quizId, 'start');
+  await waitFor(tab, `document.querySelectorAll('.qopts.student .qopt').length === 3`, 8000, 'Quizantworten am Gerät');
+  await sleep(1600);
+  await js(tab, `(()=>{ window.dispatchEvent(new Event('focus')); document.querySelectorAll('.qopts.student .qopt')[0].click(); })()`);
+  await sleep(1200);
+  check(await js(tab, `/Antwort gespeichert/.test(document.getElementById('content').innerText) && !document.querySelector('.qopts.student')`), 'Quiz: eine (falsche) Antwort beim ersten Klick nach dem Zurückkehren wird am Gerät wieder verworfen');
+  check(Object.keys(srv.rooms.room.subs[quizId] || {}).length === 1, 'Quizantwort kommt nicht beim Dienst an');
+  srv.rooms.quiz(quizId, 'reveal');
+  await waitFor(tab, `/Leider falsch/.test(document.getElementById('content').innerText)`, 4000, 'Auflösung am Gerät: falsche Antwort');
 
   // 4. Präsentation beendet und neu gestartet: Gerät steigt von selbst wieder ein
   await js(host, `fetch('/api/host/info').then(()=>0)`);
   srv.rooms.stop();
   await waitFor(tab, `/beendet/.test(document.getElementById('ov').innerText)`, 4000, 'Hinweis „beendet“');
   srv.rooms.present(L.id);
-  await waitFor(tab, `!document.getElementById('ov').innerHTML && document.querySelectorAll('.vopt').length === 2`, 6000, 'Wiedereinstieg nach Neustart');
+  await waitFor(tab, `!document.getElementById('ov').innerHTML && document.querySelectorAll('.vopt').length === 2`, 6000, 'Wiedereinstieg nach Neustart (ohne erneute Frage nach dem Spitznamen)');
+  const t9 = Date.now();
+  while (Date.now() - t9 < 4000 && !Object.values(srv.rooms.room.nicks).includes('Pausenkind')) await sleep(150);
+  check(Object.values(srv.rooms.room.nicks).includes('Pausenkind'), 'Gemerkter Spitzname wird nach dem Neustart nicht wieder angemeldet');
   finish(srv);
 }
 app.whenReady().then(() => main().catch((e) => { console.error(e); app.exit(2); }));
