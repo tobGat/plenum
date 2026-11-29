@@ -1,6 +1,6 @@
 # Datenschutzrichtlinie – Plenum
 
-**Stand: 23. November 2026**
+**Stand: 29. November 2026**
 
 Plenum ist eine Unterrichts-App für Lehrkräfte: Folien, Aufgaben, Umfragen, Wortwolken,
 offene Antworten und Quizfragen, bei denen die Klasse mit ihren eigenen Geräten im
@@ -34,19 +34,26 @@ verantwortlich.
    Wortwolke, offene Antworten (Freitext), Lösungen von Aufgaben und Quizantworten mit
    Punkten. Sie werden während der Präsentation verarbeitet und als **„Stand“** auf dem
    Computer der Lehrkraft gespeichert (automatisch und auf Wunsch unter einem Namen), damit
-   eine Stunde später fortgesetzt werden kann. Exportiert die Lehrkraft Folien „mit
-   Ergebnissen“ als PDF, enthält diese Datei die ausgewerteten Antworten (ohne Namen;
-   Begriffe und Freitexte nur, soweit sie freigegeben sind) und liegt dort, wo die Lehrkraft
-   sie speichert.
+   eine Stunde später fortgesetzt werden kann. Stände enthalten keine Namen und keine
+   Spitznamen. Exportiert die Lehrkraft Folien „mit Ergebnissen“ als PDF, enthält diese
+   Datei die zusammengefassten Antworten (ohne Namen und Spitznamen; Begriffe und
+   Freitexte nur, soweit sie freigegeben sind) und liegt dort, wo die Lehrkraft sie speichert.
+   **Umfragen, Skalen, Wortwolken und offene Antworten** werden immer nur zusammengefasst
+   gezeigt und keiner Person zugeordnet.
 3. **Zufällige Gerätekennung** – jedes Schülergerät erzeugt beim ersten Besuch eine
    zufällige Zeichenfolge und speichert sie im Browser (Local Storage). Damit bleiben
    Antworten nach dem Neuladen der Seite zugeordnet. Die Kennung enthält **keinen Namen**
    und keine Gerätedaten.
-4. **Spitznamen im Quiz** – enthält eine Lektion Quizfragen, wählen die Schüler:innen beim
-   Beitreten selbst einen Spitznamen (2–16 Zeichen, mit Wortfilter; die Lehrkraft kann ihn
-   ändern oder entfernen). Die Seite bittet darum, nicht den vollen Namen zu verwenden.
-   Spitznamen werden **nur während der Präsentation** im Arbeitsspeicher gehalten und
-   **nicht** in Stände gespeichert.
+4. **Spitznamen und Auswertung je Spitzname** – enthält eine Lektion Aufgaben mit richtig
+   oder falsch (Multiple Choice, Richtig/Falsch, Zuordnen, Lückentext) oder Quizfragen,
+   wählen die Schüler:innen beim Beitreten selbst einen Spitznamen (2–16 Zeichen, mit
+   Wortfilter; die Lehrkraft kann ihn ändern oder entfernen). Die Seite bittet darum, nicht
+   den vollen Namen zu verwenden. Der Spitzname erscheint in der Rangliste des Quiz. Die
+   Lehrkraft kann außerdem, solange die Präsentation läuft, eine Übersicht „Ergebnisse je
+   Spitzname“ als PDF speichern: Sie zeigt je Spitzname, welche Aufgaben und Quizfragen
+   richtig oder falsch beantwortet wurden. Diese Datei liegt dort, wo die Lehrkraft sie
+   speichert. Spitznamen werden **nur während der Präsentation** im Arbeitsspeicher gehalten
+   und **nicht** in Stände gespeichert; nach dem Beenden ist die Zuordnung nicht mehr möglich.
 5. **Anwesenheit** – die Schülerseite meldet, ob sie gerade im Vordergrund ist oder ob auf
    einen anderen Tab oder ein anderes Programm gewechselt wurde. Die Lehrkraft sieht daraus
    **nur eine Anzahl** („3 nicht in Plenum“), nicht, welches Gerät es ist. Plenum sieht
@@ -112,7 +119,9 @@ Plenum stellt von sich aus **keine Verbindung ins Internet** her. Ausnahmen:
   Löschen einer Lektion werden auch ihre Stände gelöscht.
 - **Klassenlisten** lassen sich im Dialog „An der Tafel präsentieren“ einzeln löschen
   (Papierkorb neben der Klasse).
-- **„Rangliste löschen“** (Moderationsfenster) entfernt alle Quizpunkte und Spitznamen.
+- **Übersichten je Kind oder je Spitzname** (PDF) sind gewöhnliche Dateien auf dem Computer der
+  Lehrkraft; sie werden gelöscht wie jede andere Datei.
+- **„Rangliste löschen“** (Moderationsfenster) entfernt alle Quizpunkte. Einzelne Spitznamen kann die Lehrkraft dort entfernen; mit dem Beenden der Präsentation sind alle Spitznamen gelöscht.
 - **Deinstallation:** Windows entfernt die App-Daten (Stände, Einstellungen, Protokoll).
   Lektionen im Ordner *Dokumente\Plenum-Lektionen* bleiben erhalten und können dort gelöscht werden.
 - **Schülergeräte:** Die Gerätekennung verschwindet, wenn die Website-Daten der

@@ -236,7 +236,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
       overlay(html`<div class="ov-ic">${ic('save')}</div><h2>Stand speichern</h2><p class="ov-sub">Sichert Folie, Abstimmungen und Ergebnisse – zum Beispiel für jede Klasse einen eigenen Stand. Mit Namen wird danach laufend automatisch gespeichert.</p>
         <form class="saveform" data-action="saveState"><input class="field" name="n" maxlength="40" required placeholder="Name, z. B. Klasse 4a" value="${S.slot ? S.slot.name : ''}" aria-label="Name des Stands"><button class="btn primary">${ic('save')}Speichern</button></form>
         <div class="slots-h">Gespeicherte Stände dieser Lektion</div><div class="slots">${rows.length ? rows : html`<div class="slot-empty">Noch keine gespeicherten Stände.</div>`}</div>
-        <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() && boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
+        <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() ? (boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : '') : S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type)) ? html`<button class="btn" data-action="childPdf" title="Aufgaben und Quizfragen: richtig oder falsch je Spitzname. Umfragen, Skalen, Wortwolken und offene Antworten bleiben anonym.">${ic('users')}Ergebnisse je Spitzname (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
     });
   }
   const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; for (const k in local) delete local[k]; lastId = null; render(); } };
@@ -249,14 +249,15 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     // Tafelmodus: Übersicht, welches Kind was (beim ersten Versuch) geantwortet hat – das PDF entsteht nur auf diesem Computer
     childPdf: async () => {
       closeOv();
-      if (!boardLog().length) return toast('Es wurde noch keine Aufgabe an der Tafel gelöst.');
       if (!window.plenumApp || !window.plenumApp.exportPdf) return toast('Der PDF-Export ist nur in der Plenum-App verfügbar.', 'err');
-      const rep = boardReport(S.lesson.title);
+      // an der Tafel: Protokoll aus dem Programmfenster (Namen der Klassenliste); mit Geräten: Auswertung je Spitzname vom Dienst
+      const rep = isBoard() ? boardReport(S.lesson.title) : await new Promise((res) => socket.emit('host:report', (r) => res(r && r.ok ? r : { rows: [] })));
+      if (!rep.rows.length) return toast(isBoard() ? 'Es wurde noch keine Aufgabe an der Tafel gelöst.' : 'Es gibt noch keine Antworten zu Aufgaben oder Quizfragen.');
       let r;
-      try { r = await window.plenumApp.exportPdf({ report: rep, name: `${S.lesson.title} – Ergebnisse je Kind${rep.className ? ` ${rep.className}` : ''}` }); } catch (e) { r = { ok: false, error: e.message }; }
+      try { r = await window.plenumApp.exportPdf({ report: rep, name: `${S.lesson.title} – Ergebnisse je ${isBoard() ? 'Kind' : 'Spitzname'}${rep.className ? ` ${rep.className}` : ''}` }); } catch (e) { r = { ok: false, error: e.message }; }
       if (!r || r.canceled) return;
       if (!r.ok) return toast(r.error || 'Das PDF konnte nicht erstellt werden.', 'err');
-      overlay(html`<div class="ov-ic">${ic('check')}</div><h2>PDF gespeichert</h2><p class="ov-sub">${r.path}</p><p class="muted small">Die Datei enthält die Namen der Kinder – bitte entsprechend aufbewahren.</p><div class="ov-actions"><button class="btn" data-action="close">Schließen</button><button class="btn primary" data-action="openPdf">${ic('file')}Öffnen</button></div>`);
+      overlay(html`<div class="ov-ic">${ic('check')}</div><h2>PDF gespeichert</h2><p class="ov-sub">${r.path}</p><p class="muted small">${isBoard() ? 'Die Datei enthält die Namen der Kinder' : 'Die Datei enthält die Spitznamen der Kinder und ihre Antworten'} – bitte entsprechend aufbewahren.</p><div class="ov-actions"><button class="btn" data-action="close">Schließen</button><button class="btn primary" data-action="openPdf">${ic('file')}Öffnen</button></div>`);
     },
     openPdf: () => { closeOv(); window.plenumApp.openPdf(); },
     pdfResults: async () => { closeOv(); const { showPdfExport } = await import('../editor/pdf.js'); showPdfExport({ api, lessonId: S.lesson.id, title: S.lesson.title, live: true, preset: { variant: 'results', state: '_live' } }); },
@@ -298,6 +299,14 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
       // Tafelmodus mit Antworten: vor dem Beenden die Übersicht je Kind anbieten (danach sind die Zuordnungen weg)
       if (isBoard() && boardLog().length && boardLog().some((r) => r.child)) {
         const go = await new Promise((res) => { const box = overlay(html`<h2>Präsentation beenden?</h2><p class="ov-sub">Der Stand bleibt gespeichert. Wer an der Tafel was geantwortet hat, merkt sich Plenum nur bis zum Beenden – speichere vorher die Übersicht, wenn du sie brauchst.</p><div class="ov-actions"><button class="btn" data-x="0">Abbrechen</button><span class="bs-go"><button class="btn" data-x="pdf">${ic('users')}Ergebnisse je Kind (PDF)</button><button class="btn primary" data-x="1">Beenden</button></span></div>`, { onclose: () => res('0') }); box.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) res(b.dataset.x); }); });
+        if (go === 'pdf') return actions.childPdf();
+        closeOv();
+        if (go !== '1') return;
+        return socket.emit('host:stop', () => (nextOptions().length ? askNext(true) : onExit()));
+      }
+      // Mit Geräten: Spitznamen gibt es nur, solange die Präsentation läuft – die Auswertung je Spitzname vorher anbieten
+      if (!isBoard() && window.plenumApp && window.plenumApp.exportPdf && (S.players || []).length && S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type) && S.aggs[x.id] && (S.aggs[x.id].done || S.aggs[x.id].n || S.aggs[x.id].students))) {
+        const go = await new Promise((res) => { const box = overlay(html`<h2>Präsentation beenden?</h2><p class="ov-sub">Die Geräte der Klasse werden getrennt. Der Stand bleibt gespeichert – die Spitznamen aber nicht: Die Auswertung je Spitzname lässt sich nur jetzt noch speichern.</p><div class="ov-actions"><button class="btn" data-x="0">Abbrechen</button><span class="bs-go"><button class="btn" data-x="pdf">${ic('users')}Ergebnisse je Spitzname (PDF)</button><button class="btn primary" data-x="1">Beenden</button></span></div>`, { onclose: () => res('0') }); box.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) res(b.dataset.x); }); });
         if (go === 'pdf') return actions.childPdf();
         closeOv();
         if (go !== '1') return;

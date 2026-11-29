@@ -85,23 +85,24 @@ async function seriesMain() {
 // direkt in diese Seite gegeben (window.plenumReport) – sie verlassen den Computer nicht.
 const REPORT = q.get('report') === '1';
 function renderReport(R) {
-  page.textContent = '@page{size:A4 portrait;margin:14mm 13mm 15mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt Inter,system-ui,sans-serif;color:#6b7280}@bottom-left{content:"Plenum · Ergebnisse je Kind – enthält Namen";font:9pt Inter,system-ui,sans-serif;color:#9ca3af}}';
+  const dev = R.mode === 'devices', WHO = dev ? 'Spitzname' : 'Kind'; // mit Geräten: je Spitzname; an der Tafel: je Kind der Klassenliste
+  page.textContent = `@page{size:A4 portrait;margin:14mm 13mm 15mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt Inter,system-ui,sans-serif;color:#6b7280}@bottom-left{content:"Plenum · Ergebnisse je ${WHO} – enthält ${dev ? 'Spitznamen' : 'Namen'}";font:9pt Inter,system-ui,sans-serif;color:#9ca3af}}`;
   document.body.classList.remove('f-slides'); document.body.classList.add('f-report');
-  document.title = `${R.title} – Ergebnisse je Kind`;
+  document.title = `${R.title} – Ergebnisse je ${WHO}`;
   pages.innerHTML = '';
   const rows = Array.isArray(R.rows) ? R.rows : [], by = new Map();
   for (const n of R.students || []) by.set(n, []);
   for (const r of rows) { const k = r.child || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
   const names = [...by.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')), anon = by.get('') || [];
   const head = el('div', 'phead'), left = el('div');
-  left.append(el('div', 'pkick', 'An der Tafel · Ergebnisse je Kind'), el('h1', '', R.title || 'Lektion'));
-  left.append(el('p', 'pdesc', 'Gezählt ist jeweils der erste Versuch an der Tafel. Wer nicht gezogen wurde, hat keine Einträge.'));
+  left.append(el('div', 'pkick', dev ? 'Mit Geräten · Ergebnisse je Spitzname' : 'An der Tafel · Ergebnisse je Kind'), el('h1', '', R.title || 'Lektion'));
+  left.append(el('p', 'pdesc', dev ? 'Aufgaben mit richtig/falsch und Quizfragen, so wie sie auf den Geräten beantwortet wurden. Umfragen, Skalen, Wortwolken und offene Antworten sind keinem Spitznamen zugeordnet und stehen nicht in dieser Übersicht.' : 'Gezählt ist jeweils der erste Versuch an der Tafel. Wer nicht gezogen wurde, hat keine Einträge.'));
   const right = el('div', 'pmeta');
-  [[R.className, 'Klasse'], [R.date, 'Datum'], [String(rows.length), 'Antworten']].filter(([v]) => v).forEach(([v, l]) => { const d = el('div'); d.append(el('span', '', l), el('b', '', v)); right.append(d); });
+  [[R.className, dev ? 'Stand' : 'Klasse'], [R.date, 'Datum'], [String(rows.length), 'Antworten']].filter(([v]) => v).forEach(([v, l]) => { const d = el('div'); d.append(el('span', '', l), el('b', '', v)); right.append(d); });
   head.append(left, right); pages.append(head);
   // Übersicht
   const sum = el('table', 'ptable rsum'), sh = el('tr');
-  ['Kind', 'Antworten', 'richtig', 'falsch', 'Anteil richtig'].forEach((t) => sh.append(el('th', '', t)));
+  [WHO, 'Antworten', 'richtig', 'falsch', 'Anteil richtig'].forEach((t) => sh.append(el('th', '', t)));
   const sth = el('thead'); sth.append(sh); const stb = el('tbody'); sum.append(sth, stb);
   const line = (name, list) => { const ok = list.filter((r) => r.right).length, tr = el('tr'); [name, String(list.length), String(ok), String(list.length - ok), list.length ? `${Math.round((ok / list.length) * 100)} %` : '–'].forEach((t, i) => tr.append(el('td', i ? 'num' : 'rname', t))); stb.append(tr); };
   names.forEach((n) => line(n, by.get(n)));

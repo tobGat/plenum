@@ -33,7 +33,7 @@ EINE STUNDE MIT PLENUM
 • Abschluss: Quiz mit Countdown und Rangliste, Zusammenfassung
 
 BEITRETEN IN SEKUNDEN
-Die Schüler:innen öffnen einen kurzen Link oder scannen den QR-Code – ohne App, ohne Anmeldung, ohne Namen. Plenum läuft im Browser der Laptops und Tablets, die in der Klasse ohnehin vorhanden sind. Alle Geräte im selben WLAN können mitmachen; die Klasse braucht dafür kein Internet.
+Die Schüler:innen öffnen einen kurzen Link oder scannen den QR-Code – ohne App, ohne Konto, ohne Anmeldung; bei Aufgaben und Quiz wählen sie einen Spitznamen. Plenum läuft im Browser der Laptops und Tablets, die in der Klasse ohnehin vorhanden sind. Alle Geräte im selben WLAN können mitmachen; die Klasse braucht dafür kein Internet.
 
 DU BEHÄLTST DIE FÜHRUNG
 • Alle Geräte zeigen die Folie, die gerade dran ist – oder die Klasse arbeitet im eigenen Tempo
@@ -114,7 +114,7 @@ Unterricht · Umfrage · Quiz · Wortwolke · interaktive Präsentation · Klass
 Empfohlene Reihenfolge mit Bildunterschriften (je ≤ 200 Zeichen):
 
 1. Live-Umfrage am Beamer – „Die Klasse stimmt ab, das Diagramm wächst live mit.“
-2. Schüleransicht am Tablet (Umfrage) – „Mitmachen im Browser: ohne App, ohne Anmeldung, ohne Namen.“
+2. Schüleransicht am Tablet (Umfrage) – „Mitmachen im Browser: ohne App, ohne Konto, ohne Anmeldung.“
 3. Wortwolke – „Vorwissen sammeln: Jede Antwort zählt.“
 4. Aufgabe mit Rückmeldung am Laptop – „Sofort sehen, was sitzt – und was noch einmal erklärt werden muss.“
 5. Lückentext mit Wortkasten – „Wörter in die Lücken ziehen und selbst prüfen.“

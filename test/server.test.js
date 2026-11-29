@@ -171,6 +171,16 @@ test('Quiz: Server-Uhr, erste Antwort zählt, Lösung erst bei Auflösung, Rangl
   host.emit('host:nick', { cid: 'nickAAAxyz', name: null });
   assert.equal(await gone, '', 'nach dem Entfernen wird das Kind erneut gefragt');
   q3.disconnect();
+  // Auswertung je Spitzname: Aufgaben und Quiz mit richtig/falsch; Umfragen, Wortwolke, offene Antworten kommen nicht vor
+  const rp = await emit(host, 'host:report');
+  assert.equal(rp.ok, true); assert.equal(rp.mode, 'devices');
+  const mine = rp.rows.filter((x) => x.child === 'Max');
+  assert.ok(mine.some((x) => x.kind === 'Quizfrage' && x.right === true && x.task === s.question), 'Quizantwort von Max steht in der Auswertung');
+  assert.ok(rp.rows.some((x) => x.kind === 'Multiple Choice' && /^Gast \d+$/.test(x.child)), 'Antworten ohne Spitznamen stehen unter „Gast n“');
+  assert.ok(!rp.rows.some((x) => ['Umfrage', 'Skala', 'Wortwolke', 'Offene Antworten'].includes(x.kind)), 'Meinungen und Freitexte sind keinem Spitznamen zugeordnet');
+  assert.ok(rp.students.includes('Max'));
+  const noHost = await conn(false); sockets.push(noHost);
+  assert.equal(await Promise.race([emit(noHost, 'host:report'), wait(300).then(() => 'TIMEOUT')]), 'TIMEOUT', 'nur die Lehrkraft bekommt die Auswertung');
 });
 
 test('Wortwolke und offene Antworten: Filter hält zurück, Freigabe zeigt', async () => {

@@ -266,6 +266,7 @@ export async function startServer(opts) {
       on('host:nick', (d) => rooms.setNick(d?.cid, d?.name ?? null, true));
       on('host:clearRanking', () => rooms.clearRanking());
       on('host:states', () => rooms.listStates());
+      on('host:report', () => rooms.report());
       on('host:saveAs', (name) => rooms.saveAs(name));
       on('host:loadState', (id) => rooms.loadState(id));
       on('host:deleteState', (id) => rooms.deleteState(id));

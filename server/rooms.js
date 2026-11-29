@@ -5,6 +5,11 @@ import { outline, fingerprint, sectionOf } from '../shared/schema.js';
 import { QUIZ_READY_MS } from '../shared/types/quiz.js';
 import { newId, hash, isObj, slug } from '../shared/util.js';
 import { isFlagged } from '../shared/filter.js';
+import { gapAlts } from '../shared/types/content.js';
+
+// Folientypen mit richtig/falsch: Für sie wählen die Kinder einen Spitznamen, und die Lehrkraft kann eine Auswertung je Spitzname speichern.
+// Umfrage, Skala, Wortwolke und offene Antworten bleiben ohne Zuordnung.
+export const NAMED_TYPES = ['mc', 'truefalse', 'sort', 'gap', 'quiz', 'leaderboard'];
 
 export const PROTO = 1; // Protokollversion: passt sie nicht, laden Schülerseiten neu
 const MAX_CLIENTS = 150;
@@ -73,7 +78,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   // ---------- Spitznamen & Rangliste ----------
   // Spitznamen wählen die Kinder selbst (beim Beitritt, wenn die Lektion ein Quiz enthält). Ohne Namen steht „Gast“ in der Rangliste.
   const nickOf = (cid) => room.nicks[cid] || '';
-  const hasQuiz = () => room.lesson.slides.some((s) => s.type === 'quiz' || s.type === 'leaderboard');
+  const hasQuiz = () => room.lesson.slides.some((s) => NAMED_TYPES.includes(s.type));
   function ranking() {
     const tot = {};
     if (room.board) room.board.teams.forEach((t, i) => { tot[teamCid(i)] = 0; }); // Tafelmodus: alle Teams, auch ohne Punkte
@@ -282,7 +287,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       studentSockets().filter((so) => so.data.cid === cid).forEach((so) => so.emit('nick', room.nicks[cid] || ''));
       return { ok: true, nick: room.nicks[cid] || '' };
     },
-    clearRanking() { if (!room) return; room.lesson.slides.filter((s) => s.type === 'quiz').forEach((s) => { delete room.subs[s.id]; delete room.meta[s.id]; }); room.nicks = {}; seedTeams(); if (room.board) { room.board.turn = 0; pushBoard(); } else attachConnected(); dirty(); room.lesson.slides.forEach((s) => { if (s.type === 'quiz' || s.type === 'leaderboard') { pushAgg(s); pushOnSlide(s.id); } }); toHost('players', players()); },
+    clearRanking() { if (!room) return; room.lesson.slides.filter((s) => s.type === 'quiz').forEach((s) => { delete room.subs[s.id]; delete room.meta[s.id]; }); /* die selbst gewählten Spitznamen bleiben – nur die Punkte werden gelöscht */ seedTeams(); if (room.board) { room.board.turn = 0; pushBoard(); } else attachConnected(); dirty(); room.lesson.slides.forEach((s) => { if (s.type === 'quiz' || s.type === 'leaderboard') { pushAgg(s); pushOnSlide(s.id); } }); toHost('players', players()); },
 
     // Stände
     listStates() { return room ? store.statesOf(room.lesson.id) : []; },
@@ -368,6 +373,27 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       if (isChange && sid === room.slideId) pushLocked();
       if (s.type === 'quiz') return { ok: true };
       return { ok: true, lock: lockOf(s, cid), mine: s.type === 'open' ? v.map((a) => a.text) : s.type === 'poll' ? v.c : v };
+    },
+    // Auswertung je Spitzname (Modus mit Geräten): nur Aufgaben mit richtig/falsch und Quizfragen, aus den Antworten der
+    // laufenden Präsentation. Spitznamen stehen nur im Arbeitsspeicher – deshalb gibt es diese Übersicht nur, solange die Präsentation läuft.
+    report() {
+      if (!room || room.board) return { ok: false };
+      const rows = [], guests = {}, name = (cid) => room.nicks[cid] || (guests[cid] || (guests[cid] = `Gast ${Object.keys(guests).length + 1}`));
+      room.lesson.slides.forEach((s, idx) => {
+        const subs = room.subs[s.id];
+        if (!subs || !['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(s.type)) return;
+        const base = { no: idx + 1, slide: s.title, kind: TYPES[s.type].label };
+        for (const [cid, v] of Object.entries(subs)) {
+          const child = name(cid), add = (task, answer, right) => rows.push({ ...base, child, task, answer, right: !!right });
+          if (s.type === 'mc') add(s.question, s.options[v].text, s.options[v].correct);
+          else if (s.type === 'quiz') add(s.question, s.options[v.c].text, s.options[v.c].correct);
+          else if (s.type === 'truefalse') { const lab = s.labels || ['Richtig', 'Falsch']; v.forEach((a, i) => { if (a !== null) add(s.items[i].text, lab[a ? 0 : 1], a === s.items[i].correct); }); }
+          else if (s.type === 'sort') { let k = 0; s.categories.forEach((cat, ci) => cat.items.forEach((text) => { const a = v[k++]; if (a !== null && a !== undefined && s.categories[a]) add(text, s.categories[a].name, a === ci); })); }
+          else if (s.type === 'gap') { const alts = gapAlts(s.text), ok = alts.filter((al, i) => typeof v[i] === 'string' && al.includes(v[i])).length; add('Lückentext', `${ok} von ${alts.length} Lücken richtig gefüllt`, ok === alts.length); }
+        }
+      });
+      const students = [...new Set([...Object.values(room.nicks).filter((n, i, arr) => arr.indexOf(n) === i), ...Object.values(guests)])];
+      return { ok: true, mode: 'devices', title: room.lesson.title, className: room.slot ? room.slot.name : '', date: new Date().toLocaleDateString('de-AT'), students, rows };
     },
     // ---------- Tafelmodus ----------
     // Aufgabe an der Tafel gelöst (Multiple Choice, Richtig/Falsch, Zuordnen, Arbeitsauftrag) oder Quizantwort des Teams, das dran ist

@@ -4,7 +4,7 @@
 import { app } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
-import { ROOT, OUT, sleep, report, makeWin, js, waitFor, click, mustClick, shot, startTestServer, finish, pickNick } from './lib.mjs';
+import { ROOT, OUT, sleep, report, makeWin, js, waitFor, click, mustClick, shot, startTestServer, finish, pickNick, pdfCalls } from './lib.mjs';
 
 const N_STUDENTS = 6;
 const HOST_W = +(process.env.UI_W || 1280), HOST_H = +(process.env.UI_H || 720);
@@ -152,6 +152,16 @@ async function main() {
   // 5) Stand speichern über den Dialog
   await mustClick(host, '[data-action="states"]', 'Stände-Dialog');
   await sleep(500); await shot(host, '99-staende');
+  // Auswertung je Spitzname: nur Aufgaben und Quiz, mit den selbst gewählten Spitznamen
+  if (!(await click(host, '#ov [data-action="childPdf"]'))) report('„Ergebnisse je Spitzname (PDF)“ fehlt im Speichern-Dialog');
+  for (let i = 0; i < 30 && !pdfCalls.length; i++) await sleep(100);
+  const rp = pdfCalls.length ? pdfCalls[pdfCalls.length - 1].report : null;
+  if (!rp || rp.mode !== 'devices' || !rp.rows.length) report(`Auswertung je Spitzname: ${rp ? `${rp.rows.length} Zeilen` : 'fehlt'}`);
+  else {
+    if (!rp.rows.some((r) => /^Kind \d$/.test(r.child))) report('Auswertung nennt die gewählten Spitznamen nicht: ' + [...new Set(rp.rows.map((r) => r.child))].join(', '));
+    if (rp.rows.some((r) => ['Umfrage', 'Skala', 'Wortwolke', 'Offene Antworten'].includes(r.kind))) report('Auswertung je Spitzname enthält Umfragen oder Freitexte');
+    if (!rp.rows.some((r) => r.kind === 'Quizfrage') || !rp.rows.some((r) => r.kind === 'Multiple Choice')) report('Auswertung je Spitzname ohne Quiz oder Multiple Choice');
+  }
 
   finish(srv, `Handy: ${phoneScroll} Folien mit Scrollen im Inhaltsbereich (erlaubt).`);
 }

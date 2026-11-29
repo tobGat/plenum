@@ -9,6 +9,8 @@ import { CH, chartReset } from './charts.js';
 import { RENDER } from './types/index.js';
 
 const PROTO = 1;
+// Lektionen mit Aufgaben (richtig/falsch) oder Quiz: Das Kind wählt einen Spitznamen
+const NAMED = ['mc', 'truefalse', 'sort', 'gap', 'quiz', 'leaderboard'];
 function cid() {
   let c;
   try { c = localStorage.getItem('plenum_cid'); if (!c) { const a = new Uint8Array(12); crypto.getRandomValues(a); c = 'c' + Array.from(a, (b) => (b % 36).toString(36)).join(''); localStorage.setItem('plenum_cid', c); } }
@@ -68,7 +70,7 @@ function join() {
 let nickOpen = false;
 function askNick(error = '', value = '') {
   nickOpen = true;
-  const box = overlay(html`<div class="ov-ic">${ic('user')}</div><h2>Wähle einen Spitznamen</h2><p class="ov-sub">Er erscheint im Quiz und in der Rangliste. Bitte nicht deinen vollen Namen verwenden.</p>
+  const box = overlay(html`<div class="ov-ic">${ic('user')}</div><h2>Wähle einen Spitznamen</h2><p class="ov-sub">Er steht in der Rangliste, und deine Lehrerin oder dein Lehrer sieht damit, wie du die Aufgaben gelöst hast. Bitte nicht deinen vollen Namen verwenden.</p>
     <form class="saveform nickform"><input class="field" id="nickIn" value="${value}" maxlength="16" minlength="2" required autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="z. B. Blitz, Luna, Mathe-Fuchs" aria-label="Spitzname"><button class="btn primary">${ic('check')}Los geht’s</button></form>
     <p class="nickerr" role="alert">${error}</p>`, { closable: false });
   const inp = box.querySelector('#nickIn');
@@ -133,7 +135,7 @@ function render(fresh) {
   animWidths(content);
 }
 function renderRoom() {
-  const showNick = outline.some((o) => o.type === 'quiz' || o.type === 'leaderboard');
+  const showNick = outline.some((o) => NAMED.includes(o.type));
   $('hroom').innerHTML = String(html`<span class="livebadge"><span class="pulse"></span>Verbunden</span>
     ${showNick && nick ? html`<button class="hbtn nickbtn" data-action="nick" title="Spitznamen ändern">${ic('user')}<span>${nick}</span></button>` : ''}
     ${P && !P.sync && P.index !== hostIndex ? html`<button class="hbtn" data-action="toHost">${ic('arrow')}<span>Zur Folie vorne</span></button>` : ''}`);
@@ -181,7 +183,7 @@ socket.on('start', join);
 socket.on('slide', show);
 socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textContent = d.title || 'Plenum'; });
 socket.on('hostSlide', (i) => { hostIndex = i; renderRoom(); });
-socket.on('nick', (n) => { nick = n || ''; renderRoom(); if (!nick && joined && outline.some((o) => o.type === 'quiz' || o.type === 'leaderboard')) askNick('Bitte wähle einen neuen Spitznamen.'); });
+socket.on('nick', (n) => { nick = n || ''; renderRoom(); if (!nick && joined && outline.some((o) => NAMED.includes(o.type))) askNick('Bitte wähle einen neuen Spitznamen.'); });
 socket.on('nickRules', (d) => { freeNicks = !!d.freeNicks; renderRoom(); });
 socket.on('stopped', () => { joined = false; waiting('Die Präsentation ist beendet', 'Sobald die Lehrkraft wieder startet, verbindet sich diese Seite automatisch.'); });
 socket.on('disconnect', (reason) => {
