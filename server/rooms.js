@@ -56,10 +56,21 @@ export function stateAggs(lesson, d, { extraWords = [] } = {}) {
 export function createRooms({ io, store, extraWords = () => [], maxChanges = () => 2 }) {
   let room = null;
   const sockS = () => io.sockets.adapter.rooms.get('s') || new Set();
-  const online = () => sockS().size;
+  const online = () => (room && room.board ? 0 : sockS().size);
   const slideOf = (id) => room && room.lesson.slides.find((s) => s.id === id);
   const groupOf = (cid, sid) => (((room.order[cid] ?? 0) + parseInt(hash(sid), 36)) % 2 ? 'b' : 'a');
   const toHost = (ev, d) => io.to('h').emit(ev, d);
+
+  // ---------- Tafelmodus (ohne Geräte) ----------
+  // room.board = { teams: [Name …], turn, seq }. Eingaben kommen von der Lehrkraft-Seite und werden als anonyme, virtuelle
+  // Teilnehmer gezählt: „tafel-0“ (gemeinsam gelöste Aufgaben), „team-1…4“ (Quiz), „hand-…“ (Handzeichen), „wort-…“ (Begriffe, Antworten).
+  // Namen von Kindern kommen hier nie an – nur Teamnamen.
+  const teamCid = (i) => `team-${i + 1}`;
+  const BOARD_CID = 'tafel-0';
+  const cleanTeam = (v) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+  function seedTeams() { if (room && room.board) room.board.teams.forEach((t, i) => { room.nicks[teamCid(i)] = t; }); }
+  const boardState = () => (room && room.board ? { teams: room.board.teams, turn: room.board.turn } : null);
+  const pushBoard = () => toHost('board', boardState());
 
   // ---------- Spitznamen & Rangliste ----------
   function autoNick() {
@@ -70,6 +81,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   const nickOf = (cid) => room.nicks[cid] || (room.nicks[cid] = autoNick());
   function ranking() {
     const tot = {};
+    if (room.board) room.board.teams.forEach((t, i) => { tot[teamCid(i)] = 0; }); // Tafelmodus: alle Teams, auch ohne Punkte
     for (const s of room.lesson.slides) if (s.type === 'quiz') for (const [cid, sub] of Object.entries(room.subs[s.id] || {})) tot[cid] = (tot[cid] || 0) + (sub.p || 0);
     const list = Object.entries(tot).map(([cid, total]) => ({ cid, total, nick: nickOf(cid) })).sort((a, b) => b.total - a.total || a.nick.localeCompare(b.nick, 'de'));
     let rank = 0, prev = null;
@@ -130,7 +142,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     if (!room) return { presenting: false };
     const aggs = {};
     for (const s of room.lesson.slides) { const a = aggOf(s); if (a) aggs[s.id] = a; }
-    return { presenting: true, lesson: room.lesson, slideId: room.slideId, sync: room.sync, aggs, online: online(), away: away(), locked: lockedOn(room.slideId), slot: room.slot, changed: room.changed, freeNicks: room.freeNicks, players: players() };
+    return { presenting: true, lesson: room.lesson, slideId: room.slideId, sync: room.sync, aggs, online: online(), away: away(), locked: lockedOn(room.slideId), slot: room.slot, changed: room.changed, freeNicks: room.freeNicks, players: players(), board: boardState() };
   }
 
   // ---------- Stände (automatisch und benannt) ----------
@@ -191,14 +203,16 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     get room() { return room; },
     online, hostState, flush, PROTO,
 
-    present(lessonId, stateId) {
+    present(lessonId, stateId, board) {
       const lesson = store.get(lessonId);
       if (!lesson || !lesson.slides.length) return { error: 'Lektion nicht gefunden oder leer' };
       if (room) { flush(); stopTimers(); }
       room = { lesson, slideId: lesson.slides[0].id, sync: true, subs: {}, meta: {}, chg: {}, cids: new Set(), order: {}, nextIdx: 0, nicks: {}, pos: {},
-        slot: null, changed: [], orphans: {}, orphanFps: {}, timers: {}, saveTimer: null, freeNicks: false, autoSaved: false };
+        slot: null, changed: [], orphans: {}, orphanFps: {}, timers: {}, saveTimer: null, freeNicks: false, autoSaved: false,
+        board: board ? { teams: [...new Set((Array.isArray(board.teams) ? board.teams : []).map(cleanTeam).filter(Boolean))].slice(0, 4), turn: 0, seq: 0 } : null };
       if (stateId) loadState(stateId);
-      attachConnected();
+      if (room.board) { seedTeams(); for (const so of studentSockets()) { so.leave('s'); so.join('w'); } } // im Tafelmodus sind keine Geräte dabei
+      else attachConnected();
       io.to('w').emit('start');
       io.to('s').emit('lesson', { outline: outline(lesson), title: lesson.title, theme: lesson.theme || 'standard' });
       pushAll();
@@ -275,7 +289,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       studentSockets().filter((so) => so.data.cid === cid).forEach((so) => so.emit('nick', room.nicks[cid]));
       return { ok: true, nick: room.nicks[cid] };
     },
-    clearRanking() { if (!room) return; room.lesson.slides.filter((s) => s.type === 'quiz').forEach((s) => { delete room.subs[s.id]; delete room.meta[s.id]; }); room.nicks = {}; attachConnected(); dirty(); room.lesson.slides.forEach((s) => { if (s.type === 'quiz' || s.type === 'leaderboard') { pushAgg(s); pushOnSlide(s.id); } }); toHost('players', players()); },
+    clearRanking() { if (!room) return; room.lesson.slides.filter((s) => s.type === 'quiz').forEach((s) => { delete room.subs[s.id]; delete room.meta[s.id]; }); room.nicks = {}; seedTeams(); if (room.board) { room.board.turn = 0; pushBoard(); } else attachConnected(); dirty(); room.lesson.slides.forEach((s) => { if (s.type === 'quiz' || s.type === 'leaderboard') { pushAgg(s); pushOnSlide(s.id); } }); toHost('players', players()); },
 
     // Stände
     listStates() { return room ? store.statesOf(room.lesson.id) : []; },
@@ -329,6 +343,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       if (d.proto !== PROTO) return { ok: false, reload: true };
       socket.data.cid = d.cid;
       if (!room) { socket.join('w'); return { ok: false, wait: true }; }
+      if (room.board) { socket.join('w'); return { ok: false, board: true }; } // läuft an der Tafel, ohne Geräte
       if (!room.cids.has(d.cid) && room.cids.size >= MAX_CLIENTS) return { ok: false, full: true };
       room.cids.add(d.cid);
       if (!(d.cid in room.order)) room.order[d.cid] = room.nextIdx++;
@@ -361,6 +376,66 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       if (s.type === 'quiz') return { ok: true };
       return { ok: true, lock: lockOf(s, cid), mine: s.type === 'open' ? v.map((a) => a.text) : s.type === 'poll' ? v.c : v };
     },
+    // ---------- Tafelmodus ----------
+    // Aufgabe an der Tafel gelöst (Multiple Choice, Richtig/Falsch, Zuordnen, Arbeitsauftrag) oder Quizantwort des Teams, das dran ist
+    boardAnswer(sid, data) {
+      const s = slideOf(sid);
+      if (!room || !room.board || !s) return { ok: false };
+      const def = TYPES[s.type];
+      if (!def.accept || ['poll', 'scale', 'wordcloud', 'open'].includes(s.type)) return { ok: false };
+      const isQuiz = s.type === 'quiz', teams = room.board.teams.length, turn = room.board.turn;
+      const cid = isQuiz && teams ? teamCid(turn) : BOARD_CID;
+      if (isQuiz && !teams) room.nicks[BOARD_CID] = 'Klasse';
+      const prev = room.subs[sid]?.[cid];
+      const v = def.accept(s, data, { cid, prev, group: 'a', meta: room.meta[sid] || {}, now: Date.now(), newId: () => newId('a') });
+      if (v == null) return { ok: false };
+      (room.subs[sid] || (room.subs[sid] = {}))[cid] = v;
+      dirty();
+      if (isQuiz) { // eine Antwort je Frage: Zeit anhalten, das nächste Team ist dran
+        if (teams) room.board.turn = (turn + 1) % teams;
+        api.quiz(sid, 'stop');
+        pushBoard();
+        return { ok: true, team: teams ? turn : -1, right: !!s.options[v.c].correct, points: v.p };
+      }
+      pushAgg(s);
+      return { ok: true, mine: v };
+    },
+    // Handzeichen: gezählte Stimmen ersetzen die bisherigen (Umfrage: je Antwort, bei zwei Fragevarianten { a: […], b: […] }; Skala: je Aussage und Stufe)
+    boardCounts(sid, counts) {
+      const s = slideOf(sid);
+      if (!room || !room.board || !s || !['poll', 'scale'].includes(s.type)) return { ok: false };
+      const num = (v) => (Number.isInteger(v) && v > 0 ? Math.min(v, 99) : 0), subs = {};
+      if (s.type === 'poll') {
+        const groups = s.splitA ? [['a', isObj(counts) ? counts.a : null], ['b', isObj(counts) ? counts.b : null]] : [['a', counts]];
+        for (const [g, list] of groups) (Array.isArray(list) ? list : []).slice(0, s.options.length).forEach((n, i) => { for (let k = 0; k < num(n); k++) subs[`hand-${g}-${i}-${k}`] = s.splitA ? { c: [i], g } : { c: [i] }; });
+      } else {
+        const rows = s.statements.map((_, i) => { const row = Array.isArray(counts) && Array.isArray(counts[i]) ? counts[i] : [], out = []; for (let st = 0; st < s.steps; st++) for (let k = 0; k < num(row[st]); k++) out.push(st + 1); return out; });
+        const people = Math.max(0, ...rows.map((r) => r.length));
+        for (let k = 0; k < people; k++) subs[`hand-s-${k}`] = rows.map((r) => (k < r.length ? r[k] : null));
+      }
+      if (Object.keys(subs).length) room.subs[sid] = subs; else delete room.subs[sid];
+      dirty(); pushAgg(s);
+      return { ok: true };
+    },
+    // Wortwolke und offene Antworten: jede Eingabe an der Tafel zählt als eigene Stimme
+    boardAdd(sid, data) {
+      const s = slideOf(sid);
+      if (!room || !room.board || !s || !['wordcloud', 'open'].includes(s.type)) return { ok: false };
+      if (Object.keys(room.subs[sid] || {}).length >= 200) return { ok: false, error: 'Mehr Einträge sind nicht möglich.' };
+      const cid = `wort-${++room.board.seq}-${newId('')}`.slice(0, 40);
+      const v = TYPES[s.type].accept(s, data, { cid, prev: undefined, group: 'a', meta: room.meta[sid] || {}, now: Date.now(), newId: () => newId('a') });
+      if (v == null) return { ok: false };
+      (room.subs[sid] || (room.subs[sid] = {}))[cid] = v;
+      // An der Tafel entsteht der Eintrag vor den Augen der Klasse – er braucht keine Freigabe mehr. Nur Filterwörter bleiben zurückgehalten.
+      if (s.approval) {
+        const m = room.meta[sid] || (room.meta[sid] = {});
+        m.approved = m.approved || []; m.hidden = m.hidden || [];
+        for (const x of v) { const text = typeof x === 'string' ? x : x.text, key = typeof x === 'string' ? x.toLowerCase() : x.id; if (!isFlagged(text, extraWords()) && !m.approved.includes(key)) m.approved.push(key); }
+      }
+      dirty(); pushAgg(s);
+      return { ok: true };
+    },
+    boardTeam(i) { if (!room || !room.board || !Number.isInteger(i) || i < 0 || i >= room.board.teams.length) return { ok: false }; room.board.turn = i; pushBoard(); return { ok: true }; },
     setAway(socket, on) {
       const v = on === true;
       if (!socket.data.cid || !!socket.data.away === v) return;

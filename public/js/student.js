@@ -47,6 +47,7 @@ function join() {
     if (!r.ok) {
       joined = false;
       if (r.full) return waiting('Die Klasse ist voll', 'Es sind bereits sehr viele Geräte verbunden.');
+      if (r.board) return waiting('Heute ohne Geräte', 'Diese Stunde läuft an der Tafel. Schau nach vorne – du brauchst dein Gerät gerade nicht.');
       waiting('Gleich geht es los', 'Die Präsentation ist noch nicht gestartet. Diese Seite verbindet sich automatisch, sobald es losgeht.');
       waitTimer = setTimeout(join, 4000);
       return;

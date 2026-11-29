@@ -1,0 +1,162 @@
+/* Plenum – Tafelmodus (ohne Geräte der Klasse): Start-Dialog, Glücksrad, Eingaben an der Tafel */
+
+/* ---------- Kopfleiste ---------- */
+.boardbadge{display:inline-flex;align-items:center;gap:7px;font-size:14px;font-weight:600;color:#0b1220;background:#fde68a;border-radius:999px;padding:5px 13px;white-space:nowrap;margin-right:4px}
+.whobadge{display:inline-flex;align-items:center;gap:8px;font-size:17px;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);border-radius:999px;padding:4px 16px 4px 12px;white-space:nowrap}
+.whobadge b{font-family:var(--head);font-weight:700;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.teambadge b{font-weight:700}
+
+/* ---------- Start-Dialog ---------- */
+.bsetup{display:grid;gap:14px;text-align:left;margin-top:14px}
+.bs-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}.bs-row .fl{flex:1;min-width:220px}
+.bs-edit{display:grid;gap:12px;padding:14px;border-radius:14px;background:var(--track,#f1f3f7)}.bs-edit .btn{justify-self:start}
+.bs-names{display:flex;flex-wrap:wrap;gap:6px;max-height:150px;overflow:auto;padding:2px}
+.bs-name{border:1px solid var(--line2);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:15px;font-weight:600;color:var(--ink)}
+.bs-name.off{background:var(--track,#eef0f4);color:var(--muted);text-decoration:line-through;border-style:dashed}
+.bs-teamsel{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.bs-teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:10px}
+.bs-team{border:1px solid color-mix(in srgb,var(--lc) 40%,var(--line));border-top:6px solid var(--lc);border-radius:12px;padding:9px 11px 11px;background:var(--lcs)}
+.bs-team b{display:block;font-family:var(--head);color:var(--ink);margin-bottom:6px}
+.bs-team>div{display:flex;flex-wrap:wrap;gap:5px}
+.bs-mem{border:1px solid color-mix(in srgb,var(--lc) 35%,transparent);background:#fff;border-radius:999px;padding:3px 10px;font-size:13.5px;color:var(--ink)}
+.bs-priv{display:flex;align-items:flex-start;gap:9px;margin:0;padding:11px 14px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#064e3b;font-size:13.5px;line-height:1.45}
+.bs-priv .ic{flex:none;margin-top:2px}
+.bs-go{display:inline-flex;flex-wrap:wrap;gap:10px}
+
+/* ---------- Glücksrad ---------- */
+.wheelov{max-width:720px}
+.wheelbox{display:grid;place-items:center;margin:8px 0 4px}
+.wheel{width:min(54vh,430px);height:auto;filter:drop-shadow(0 14px 26px rgba(15,23,42,.28))}
+.wheel-g{transform-origin:200px 200px;transform-box:view-box}
+.wheel-t{fill:#fff;font-family:var(--head);font-weight:600}
+.wheel-res{min-height:66px;display:grid;place-items:center;font-size:17px}
+.wheel-name{font-family:var(--head);font-size:46px;font-weight:700;line-height:1.1;color:var(--c-d);animation:rise .4s var(--ease) both;overflow-wrap:anywhere}
+.wheel-act{margin-top:10px}
+
+/* ---------- Aufgaben direkt an der Tafel: große Flächen für den Finger ---------- */
+.present.board .boardtask .opt{min-height:68px;font-size:21px}
+.present.board .boardtask .choice{min-height:52px;min-width:110px;font-size:19px}
+.present.board .boardtask .item{font-size:19px}
+.present.board .boardtask .btn.big{min-height:60px;font-size:20px}
+.present.board .stats.board{margin:-6px 0 12px}
+.present.board button.qopt.tap{width:100%;text-align:left;font:inherit;border:none;color:inherit}
+.present.board button.qopt.tap:hover{filter:brightness(1.05)}
+.qopt.picked{outline:4px solid var(--ink);outline-offset:2px}
+.qpick{margin-left:auto;font-size:14px;font-weight:700;background:rgba(255,255,255,.9);color:#0b1220;border-radius:999px;padding:3px 11px}
+
+/* ---------- Handzeichen zählen, Begriffe eintippen ---------- */
+.bcount{margin-top:14px;padding:14px 18px 16px;border:2px dashed color-mix(in srgb,var(--c) 45%,transparent)}
+.bc-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 12px;margin-bottom:10px;font-size:18px;color:var(--ink)}
+.bc-h .ic{align-self:center;color:var(--c)}.bc-h small{font-size:15px;color:var(--muted)}
+.bc-g{font-size:16px;margin:10px 0 6px;color:var(--text)}
+.bc-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:8px 22px}
+.bc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.bc-l{font-size:18px;font-weight:600;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc-step{display:inline-flex;align-items:center;gap:6px;flex:none}
+.bc-b{width:46px;height:46px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);font-size:26px;font-weight:700;line-height:1;color:var(--ink);cursor:pointer}
+.bc-b.plus{background:var(--c);border-color:var(--c);color:#fff}
+.bc-b:disabled{opacity:.35;cursor:default}
+.bc-b:active:not(:disabled){transform:scale(.94)}
+.bc-n{min-width:42px;text-align:center;font-family:var(--head);font-size:26px;font-weight:700;color:var(--ink)}
+.bc-scale{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 18px;padding:7px 0;border-top:1px solid var(--line)}
+.bc-scale:first-of-type{border-top:none}
+.bc-steps{display:flex;flex-wrap:wrap;gap:10px}
+.bc-cell{display:grid;justify-items:center;gap:2px}.bc-cell small{font-size:14px;font-weight:700;color:var(--muted)}
+.bc-scale .bc-b{width:38px;height:38px;font-size:22px}.bc-scale .bc-n{min-width:30px;font-size:22px}
+.badd{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:14px;padding:12px 18px;border:2px dashed color-mix(in srgb,var(--c) 45%,transparent)}
+.badd label{display:inline-flex;align-items:center;gap:8px;font-size:18px;color:var(--ink)}.badd label .ic{color:var(--c)}
+.badd .field{flex:1;min-width:220px;font-size:20px;padding:11px 14px}
+.badd .btn{min-height:50px;font-size:18px}
+body.print .bcount,body.print .badd{display:none}
+
+/* ================= Tafel-Ansichten der Aufgaben =================
+   Groß genug zum Lesen aus der Klasse; Frage oben, alles Antippbare in der unteren Hälfte. */
+.bview{display:flex;flex-direction:column;gap:16px;max-width:1500px;margin:0 auto}
+.bq{background:var(--surface);border-radius:18px;border:var(--edge);box-shadow:var(--sh);padding:20px 28px;font-family:var(--head);font-size:34px;font-weight:600;line-height:1.3;color:var(--ink)}
+.bq.small{font-size:28px;padding:14px 24px}
+.bhint{display:flex;align-items:center;gap:10px;font-size:22px;font-weight:600;color:var(--text)}
+.bhint.no,.bpool-h .no{color:var(--no-d)}
+.bnav{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px;margin-top:4px}
+.bnav .btn.big,.bview .btn.big{min-height:64px;padding:12px 26px;font-size:22px}
+.boardtask .fb{font-size:22px;padding:16px 20px;margin-top:0}
+.boardtask .tip{font-size:20px}
+
+/* Multiple Choice: große Kacheln */
+.btiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.btiles.n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.btile{position:relative;display:flex;align-items:center;gap:18px;min-height:112px;padding:18px 24px;border-radius:20px;border:3px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-size:30px;font-weight:600;line-height:1.25;text-align:left;cursor:pointer;box-shadow:var(--sh);transition:transform .12s,border-color .15s,background .15s}
+.btile:active:not(:disabled){transform:scale(.98)}
+.btile:hover:not(:disabled){border-color:var(--c)}
+.btile .bl{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:var(--c-s);color:var(--c-d);font-family:var(--head);font-size:28px;font-weight:700}
+.btile .bt{flex:1;min-width:0;overflow-wrap:anywhere}
+.btile .mk{flex:none;font-size:34px}
+.btile.ok{border-color:var(--ok);background:var(--ok-s);color:var(--ok-d)}.btile.ok .bl{background:var(--ok);color:#fff}
+.btile.no{border-color:var(--no-l);background:var(--no-s);color:var(--no-d);opacity:.75;animation:bshake .4s}
+.btile.no .bl{background:var(--no-l);color:var(--no-d)}
+.btile:disabled{cursor:default}
+
+/* Richtig/Falsch und Skala: eine Aussage groß */
+.bstep{display:flex;align-items:center;gap:14px;font-size:20px;font-weight:600;color:var(--muted)}
+.bdots{display:inline-flex;gap:7px}.bdots i{width:16px;height:16px;border-radius:50%;background:var(--line2)}
+.bdots i.ok{background:var(--ok)}.bdots i.cur{box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 40%,transparent);background:var(--c)}.bdots i.cur.ok{background:var(--ok)}
+.bstate{background:var(--surface);border-radius:22px;border:var(--edge);box-shadow:var(--sh);padding:34px 36px;text-align:center;font-family:var(--head);font-size:42px;font-weight:600;line-height:1.25;color:var(--ink);min-height:150px;display:grid;place-items:center}
+.bchoices{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.bchoice{display:flex;align-items:center;justify-content:center;gap:12px;min-height:118px;border-radius:22px;border:3px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-family:var(--head);font-size:38px;font-weight:700;cursor:pointer;box-shadow:var(--sh);transition:transform .12s,border-color .15s}
+.bchoice:hover:not(:disabled){border-color:var(--c)}.bchoice:active:not(:disabled){transform:scale(.98)}
+.bchoice.ok{border-color:var(--ok);background:var(--ok);color:#fff}
+.bchoice.no{border-color:var(--no-l);background:var(--no-s);color:var(--no-d);animation:bshake .4s}
+.bchoice:disabled{cursor:default}.bchoice:disabled:not(.ok):not(.no){opacity:.45}
+.bsum{display:grid;gap:8px}
+.bsum-row{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:14px;border:var(--edge);padding:10px 18px;font-size:24px;line-height:1.3}
+.bsum-m{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;font-size:22px}
+.bsum-m.ok{background:var(--ok-s);color:var(--ok-d)}.bsum-m.no{background:#fff7e6;color:#b45309}
+.bsum-t{flex:1;min-width:0;color:var(--ink)}.bsum-a{flex:none;color:var(--c-d)}
+
+/* Zuordnen: Spalten oben, Kartenvorrat unten */
+.bcols{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.bcols.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.bcols.n4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bcol{display:flex;flex-direction:column;min-height:210px;border-radius:20px;border:3px dashed var(--line2);background:color-mix(in srgb,var(--surface) 78%,transparent);cursor:default;transition:border-color .15s,background .15s}
+.bcol.target{border-color:var(--c);cursor:pointer}.bcol.target:hover,.bcol.bover{background:var(--c-s);border-style:solid;border-color:var(--c)}
+.bcol.shake{animation:bshake .4s;border-color:var(--no)}
+.bcol-h{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 18px;border-radius:17px 17px 0 0;background:var(--c);color:#fff;font-family:var(--head);font-size:26px;font-weight:700;line-height:1.2}
+.bcol-h small{flex:none;font-size:18px;font-weight:700;background:rgba(255,255,255,.25);border-radius:999px;padding:2px 12px}
+.bcol-b{display:flex;flex-wrap:wrap;align-content:flex-start;gap:10px;padding:14px}
+.bcard{display:inline-flex;align-items:center;gap:8px;min-height:64px;padding:10px 22px;border-radius:16px;border:3px solid var(--line2);background:var(--surface);color:var(--ink);font:inherit;font-size:28px;font-weight:600;line-height:1.2;box-shadow:var(--sh);cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.bcard.on{border-color:var(--c);background:var(--c-s);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 28%,transparent)}
+.bcard.ok{border-color:var(--ok-l);background:var(--ok-s);color:var(--ok-d);cursor:default;box-shadow:none;min-height:52px;font-size:25px;padding:7px 16px}
+.bcard.ok.new{animation:rise .35s var(--ease) both}
+.bcard.back{animation:bshake .4s;border-color:var(--no-l)}
+.bcard.dragging{opacity:.3}
+.bcol.dense .bcard.ok{font-size:21px;min-height:44px;padding:5px 12px}
+.bghost{position:fixed;z-index:60;transform:translate(-50%,-50%) rotate(-2deg);pointer-events:none;box-shadow:var(--sh-lg)!important;opacity:.95;margin:0}
+.bpool{border-radius:20px;background:var(--surface);border:var(--edge);box-shadow:var(--sh);padding:14px 18px 18px}
+.bpool-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 18px;margin-bottom:12px;font-size:21px;color:var(--text)}
+.bpool-h small{font-size:17px;color:var(--muted)}
+.bpool-c{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}
+
+/* Lückentext */
+.btext{background:var(--surface);border-radius:20px;border:var(--edge);box-shadow:var(--sh);padding:24px 30px;font-size:32px;line-height:2;color:var(--ink)}
+.bgap{display:inline-block;min-width:150px;min-height:54px;margin:0 6px;padding:2px 16px;border-radius:12px;vertical-align:middle;font:inherit;font-weight:700;line-height:1.5;text-align:center}
+.bgap.blank{border:3px dashed var(--line2);background:var(--track,#f1f3f7);cursor:default}
+.bgap.blank.target{border-color:var(--c);cursor:pointer}.bgap.blank.target:hover,.bgap.bover{background:var(--c-s);border-style:solid;border-color:var(--c)}
+.bgap.ok{border:3px solid var(--ok-l);background:var(--ok-s);color:var(--ok-d);animation:rise .35s var(--ease) both}
+.bgap.shake{animation:bshake .4s;border-color:var(--no)}
+
+/* Skala: Handzeichen je Stufe, eine Aussage nach der anderen */
+.bsteps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.bsteps.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.bsteps.n4{grid-template-columns:repeat(4,minmax(0,1fr))}.bsteps.n6{grid-template-columns:repeat(6,minmax(0,1fr))}.bsteps.n7{grid-template-columns:repeat(7,minmax(0,1fr))}
+.bstepc{display:grid;justify-items:center;gap:4px;padding:12px 8px 14px;border-radius:18px;background:var(--surface);border:var(--edge);box-shadow:var(--sh)}
+.bstep-k{font-family:var(--head);font-size:34px;font-weight:700;color:var(--c-d);line-height:1}
+.bstepc small{min-height:20px;font-size:16px;color:var(--muted);text-align:center}
+.bscalev .bc-b{width:58px;height:58px;font-size:32px;border-radius:14px}.bscalev .bc-n{min-width:52px;font-size:36px}
+
+/* Umfrage, Wortwolke: größere Bedienelemente */
+.present.board .bcount .bc-b{width:56px;height:56px;font-size:30px}
+.present.board .bcount .bc-n{min-width:52px;font-size:32px}
+.present.board .bcount .bc-l{font-size:24px}
+.present.board .bc-rows{grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:10px 28px}
+.present.board .badd .field{font-size:26px;padding:14px 18px}
+.present.board .badd .btn{min-height:62px;font-size:22px;padding:12px 24px}
+.present.board .badd label{font-size:22px}
+@keyframes bshake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+@media (prefers-reduced-motion:reduce){.btile.no,.bchoice.no,.bcol.shake,.bcard.back,.bgap.shake{animation:none}}

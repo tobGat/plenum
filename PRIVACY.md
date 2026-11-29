@@ -51,7 +51,15 @@ verantwortlich.
    einen anderen Tab oder ein anderes Programm gewechselt wurde. Die Lehrkraft sieht daraus
    **nur eine Anzahl** („3 nicht in Plenum“), nicht, welches Gerät es ist. Plenum sieht
    nicht, was auf dem Gerät sonst geöffnet ist, und speichert diese Angabe nicht.
-6. **Fehlerprotokoll** – eine lokale Textdatei mit technischen Meldungen (z. B. Start,
+6. **Klassenlisten im Tafelmodus** – präsentiert die Lehrkraft ohne Geräte der Klasse („An der
+   Tafel“), kann sie eine Liste mit Vornamen eingeben, damit ein Glücksrad auswählt, wer an die
+   Tafel kommt. Diese Listen liegen **nur auf dem Computer der Lehrkraft** im Datenordner der
+   App (`klassen.json`) – nicht im Lektionsordner, also auch nicht in einem Cloud-Ordner. Sie
+   werden an kein anderes Gerät und nicht ins Internet gesendet und stehen in keiner Lektion,
+   keinem Stand, keiner Sicherung, keinem PDF und nicht im Fehlerprotokoll. Wer gezogen wurde
+   und wer in welchem Team ist, steht nur im Arbeitsspeicher, solange die Präsentation läuft.
+   Antworten an der Tafel werden ohne Namen gezählt. Empfehlung: nur Vornamen verwenden.
+7. **Fehlerprotokoll** – eine lokale Textdatei mit technischen Meldungen (z. B. Start,
    Fehler), höchstens etwa 1 MB, ältere Einträge werden überschrieben. Sie enthält keine
    Antworten der Klasse.
 
@@ -99,6 +107,8 @@ Plenum stellt von sich aus **keine Verbindung ins Internet** her. Ausnahmen:
 
 - **Stände** lassen sich in der Präsentation über *Speichern* einzeln löschen. Beim
   Löschen einer Lektion werden auch ihre Stände gelöscht.
+- **Klassenlisten** lassen sich im Dialog „An der Tafel präsentieren“ einzeln löschen
+  (Papierkorb neben der Klasse).
 - **„Rangliste löschen“** (Moderationsfenster) entfernt alle Quizpunkte und Spitznamen.
 - **Deinstallation:** Windows entfernt die App-Daten (Stände, Einstellungen, Protokoll).
   Lektionen im Ordner *Dokumente\Plenum-Lektionen* bleiben erhalten und können dort gelöscht werden.

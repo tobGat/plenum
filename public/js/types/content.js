@@ -4,7 +4,7 @@ import { ic } from '../core/icons.js';
 import { chartBox, withChart, srcLine, colorOf, themeCols, gfxHtml, isPhoto } from '../core/parts.js';
 import { svgBar } from '../charts.js';
 import { CHART_COLORS } from '/shared/palette.js';
-import { gapAlts, videoInfo, fmtTime } from '/shared/types/content.js';
+import { gapAlts, videoInfo, fmtTime, cardIcon, cardColor } from '/shared/types/content.js';
 import { shuffled } from '/shared/types/common.js';
 import { takeDrop } from '../core/drag.js';
 
@@ -51,12 +51,17 @@ export const title = {
   },
 };
 
-function infoCard(k, i) {
+// Info-Karte: Symbol passend zum Inhalt (oder das gewählte); „1 · Titel“ behält die Nummer. Eigene Farbe als Akzent und zarter Hintergrund.
+function infoCard(k, i, o) {
   const mm = k.title.match(/^(\d+)\s*·\s*(.+)$/), t = mm ? mm[2] : k.title, call = /^(Merke|Regel|Achtung|Wichtig|Tipp|Was heißt das)/i.test(t);
-  return html`<div class="card info anim${call ? ' callout' : ''}" style="--i:${i}"><div class="ihead">${call ? html`<span class="inum ico">${ic(/^Achtung/i.test(t) ? 'alert' : 'bulb')}</span>` : html`<span class="inum">${mm ? mm[1] : String(i + 1).padStart(2, '0')}</span>`}<h3>${t}</h3></div>${richLines(k.text)}</div>`;
+  const colName = cardColor(k, i, o.colors, o.section), col = colName ? themeCols(colorOf(colName), o.theme) : null;
+  const badge = mm && !k.icon ? html`<span class="inum">${mm[1]}</span>` : html`<span class="inum ico${call ? '' : ' soft'}">${ic(cardIcon({ ...k, title: t }))}</span>`;
+  return html`<div class="card info anim${call ? ' callout' : ''}${col ? ' tinted' : ''}" style="--i:${i}${col ? `;--c:${col.c};--c-d:${col.d};--c-s:${col.s};--c-l:${col.l}` : ''}"><div class="ihead">${badge}<h3>${t}</h3></div>${richLines(k.text)}</div>`;
 }
-const infoBody = (s, key) => withChart(s.chart, key, html`<div class="grid${s.chart ? ' one' : ''}">${(s.cards || []).map(infoCard)}</div>`, s.source);
-export const info = { host: (s, c) => infoBody(s, c.key), student: (d, c) => infoBody(d, c.key) };
+// c: Kontext am Beamer (c.sec.color, c.theme) oder am Schülergerät (c.p.section.color, c.p.theme)
+const infoBody = (s, c) => { const o = { colors: !!s.colors, section: (c.sec && c.sec.color) || (c.p && c.p.section && c.p.section.color) || 'indigo', theme: c.theme || (c.p && c.p.theme) || 'standard' };
+  return withChart(s.chart, c.key, html`<div class="grid${s.chart ? ' one' : ''}">${(s.cards || []).map((k, i) => infoCard(k, i, o))}</div>`, s.source); };
+export const info = { host: (s, c) => infoBody(s, c), student: (d, c) => infoBody(d, c) };
 
 // Video: am Beamer zuerst nur ein Startbild – erst der Klick lädt das Video (bei YouTube also erst dann eine Verbindung dorthin).
 // Die Geräte der Klasse zeigen nur die Beobachtungsaufträge.

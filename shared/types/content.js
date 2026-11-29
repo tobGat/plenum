@@ -1,8 +1,62 @@
 // Inhaltsfolien ohne Antworten der Klasse: Titel, Info, Lückentext, Labor, Zusammenfassung, Quellen
 import { F, shuffled, fp } from './common.js';
-import { ICON_NAMES } from '../palette.js';
+import { ICON_NAMES, COLOR_NAMES, COLORS } from '../palette.js';
 
 const iconSelect = { key: 'icon', kind: 'select', label: 'Icon', options: ICON_NAMES.map((v) => ({ value: v, label: v })), default: 'star' };
+
+// Info-Karten: Symbol und Farbe sind freiwillig – ohne Angabe wählt Plenum ein zum Text passendes Symbol (cardIcon).
+const cardIconSelect = { key: 'icon', kind: 'select', label: 'Symbol', options: [{ value: '', label: 'automatisch' }, ...ICON_NAMES.map((v) => ({ value: v, label: v }))], default: '' };
+const cardColorSelect = { key: 'color', kind: 'select', label: 'Farbe', options: [{ value: '', label: 'wie der Abschnitt' }, ...COLOR_NAMES.map((v) => ({ value: v, label: COLORS[v].name }))], default: '' };
+// Stichwörter (Wortanfänge, kleingeschrieben) → Symbol. Die Reihenfolge entscheidet: Besonderes vor Allgemeinem.
+const ICON_RULES = [
+  ['alert', 'achtung|vorsicht|gefahr|gefähr|warn|fehler|risiko|verbot|nicht vergessen|stolper'],
+  ['bulb', 'merke|merksatz|regel|tipp|idee|wichtig|trick|eselsbrücke|was heißt das'],
+  ['target', 'ziel|lernziel|darum geht|zweck|auftrag|aufgabe'],
+  ['calc', 'rechn|formel|zahl|mathe|bruch|brüche|prozent|gleichung|summe|berechn|multipli|divi|addier|subtra'],
+  ['flask', 'versuch|experiment|chemi|stoff|labor|reaktion|physik|energie|kraft|strom|elektr'],
+  ['leaf', 'pflanz|natur|umwelt|baum|bäume|blatt|blätter|tier|ökolog|klima|wald|photosynth|biolog|zelle|lebensraum'],
+  ['cloud', 'wetter|wolke|regen|niederschlag|wasser|verdunst|luft|atmosph'],
+  ['music', 'musik|lied|rhythm|kompon|instrument|oper|melodie|klang|noten'],
+  ['vote', 'wahl|wahlen|abstimm|demokrat|politik|parlament|partei|regierung'],
+  ['scale', 'recht|gesetz|gerecht|vorteil|nachteil|pro und|contra|abwäg|fair|gericht'],
+  ['globe', 'land|länder|welt|erde|europa|kontinent|geograf|österreich|international|sprache|stadt|städte|region|kultur'],
+  ['clock', 'zeit|dauer|wann|jahr|datum|geschicht|früher|epoche|chronolog|uhr|verlauf|damals|heute|zukunft'],
+  ['bars', 'diagramm|statistik|daten|säule|balken|tabelle|umfrage|messwert'],
+  ['line', 'entwicklung|trend|wachstum|steig|sink|veränder|zunahme|abnahme'],
+  ['pie', 'verteilung|anteil|kreisdiagramm|prozentsatz'],
+  ['users', 'gruppe|team|gemeinsam|gesellschaft|familie|menschen|bevölkerung|partner|klasse|zusammenarbeit'],
+  ['user', 'person|biograf|leben von|autor|erfinder|künstler|wer war|wer ist|steckbrief'],
+  ['mic', 'präsent|vortrag|referat|rede|sprechen|aussprache|hören'],
+  ['chat', 'diskut|meinung|gespräch|frage|dialog|kommunik|argument|interview|besprech'],
+  ['pen', 'schreib|aufsatz|notier|formulier|stil|satz|sätze|rechtschreib|grammatik|text'],
+  ['book', 'lesen|buch|bücher|literatur|quelle|definition|begriff|bedeutung|was ist|was sind|was bedeutet|fachwort|wortschatz'],
+  ['search', 'untersuch|forsch|analys|beobacht|such|merkmal|erkenn|prüf|genauer'],
+  ['link', 'zusammenhang|verbind|ursache|folge|wirkung|deshalb|netz|internet|web|verknüpf'],
+  ['list', 'schritt|ablauf|reihenfolge|vorgehen|anleitung|so geht|struktur|überblick|zusammenfass|gliederung|aufbau'],
+  ['puzzle', 'beispiel|teile|baustein|bestandteil|element|art|arten|typ|typen|form|formen'],
+  ['heart', 'gesund|gefühl|herz|körper|wohl|emotion|ernähr|sport|bewegung'],
+  ['trophy', 'erfolg|sieg|rekord|leistung|gewinn|meister'],
+  ['eye', 'sehen|schau|bild|blick|wahrnehm|aussehen|farbe'],
+  ['hash', 'nummer|code|zeichen|symbol|ziffer'],
+  ['notebook', 'heft|notiz|übung|hausübung|wiederhol|lernen'],
+  ['compass', 'orient|richtung|weg|plan|einstieg|start|beginn'],
+  ['flag', 'ergebnis|fazit|abschluss|ende|ausblick'],
+  ['spark', 'neu|besonder|überrasch|wusstest|spannend|rekord'],
+].map(([icon, words]) => [icon, new RegExp(`(^|[^a-zäöüß])(${words})`, 'i')]);
+// Passendes Symbol für eine Info-Karte: eigenes Symbol, sonst Stichwörter im Titel, dann im Text, sonst „info“
+export function cardIcon(card) {
+  if (card && ICON_NAMES.includes(card.icon)) return card.icon;
+  for (const src of [card && card.title, card && card.text]) { const t = String(src || ''); if (!t) continue; for (const [icon, re] of ICON_RULES) if (re.test(t)) return icon; }
+  return 'info';
+}
+// Farbe einer Info-Karte: eigene Farbe; mit „Karten farbig“ reihum ab der Abschnittsfarbe; sonst '' (Abschnittsfarbe)
+const CARD_CYCLE = COLOR_NAMES.filter((c) => c !== 'slate');
+export function cardColor(card, i, colors, sectionColor) {
+  if (card && COLOR_NAMES.includes(card.color)) return card.color;
+  if (!colors) return '';
+  const at = Math.max(0, CARD_CYCLE.indexOf(sectionColor));
+  return CARD_CYCLE[(at + i) % CARD_CYCLE.length];
+}
 
 export const title = {
   type: 'title', label: 'Titelfolie', icon: 'flag', group: 'Inhalt', passive: true,
@@ -24,14 +78,15 @@ export const title = {
 
 export const info = {
   type: 'info', label: 'Info-Folie', icon: 'info', group: 'Inhalt', passive: true,
-  desc: 'Erklärung in 1–6 Karten (Titel + Text; Zeilen werden zu Aufzählungspunkten, „1. …“ zu nummerierten Schritten). Karten mit dem Titel „Merke“, „Regel“ oder „Achtung“ werden hervorgehoben. Optional ein Diagramm.',
+  desc: 'Erklärung in 1–6 Karten (Titel + Text; Zeilen werden zu Aufzählungspunkten, „1. …“ zu nummerierten Schritten). Karten mit dem Titel „Merke“, „Regel“ oder „Achtung“ werden hervorgehoben. Jede Karte bekommt automatisch ein passendes Symbol; „icon“ und „color“ je Karte nur angeben, wenn es etwas Bestimmtes sein soll. Mit colors=true haben die Karten unterschiedliche Farben. Optional ein Diagramm.',
   fields: [F.title,
     { key: 'cards', kind: 'objlist', label: 'Karten', min: 1, max: 6, fields: [
       { key: 'title', kind: 'text', label: 'Kartentitel', max: 60, required: true },
-      { key: 'text', kind: 'textarea', label: 'Text', max: 420 }] },
+      { key: 'text', kind: 'textarea', label: 'Text', max: 420 }, cardIconSelect, cardColorSelect] },
+    { key: 'colors', kind: 'bool', label: 'Karten farbig unterscheiden (jede Karte eine eigene Farbe)', default: false },
     F.chart, F.source, F.notes],
   sample: { type: 'info', title: 'Der Wasserkreislauf', cards: [{ title: 'Verdunsten', text: 'Die Sonne erwärmt Wasser.\nWasserdampf steigt auf.' }, { title: 'Merke', text: 'Wasser geht nicht verloren, es wechselt nur seinen Zustand.' }] },
-  toStudent: (s) => ({ title: s.title, cards: s.cards, chart: s.chart, source: s.source }),
+  toStudent: (s) => ({ title: s.title, cards: s.cards, colors: !!s.colors, chart: s.chart, source: s.source }),
 };
 
 // ---------- Video ----------

@@ -33,7 +33,7 @@ async function boot() {
     destroy(); setHash(`#/serie/${id}`); kind = 'series'; fromSeries = null;
     const { createSeriesEditor } = await import('./editor/series.js');
     const v = await createSeriesEditor({ root, api, info, seriesId: id, onClose: showLibrary,
-      onPresent: (lessonId, stateId) => { fromSeries = id; present(lessonId, stateId); }, onEdit: (lessonId) => { fromSeries = id; showEditor(lessonId, true); } });
+      onPresent: (lessonId, stateId, board) => { fromSeries = id; present(lessonId, stateId, board); }, onEdit: (lessonId) => { fromSeries = id; showEditor(lessonId, true); } });
     if (kind === 'series') view = v; else if (v && v.destroy) v.destroy();
   }
   async function showEditor(id, keep) {
@@ -44,7 +44,7 @@ async function boot() {
   }
   function showPresenter(state) {
     destroy(); setHash('#/present'); kind = 'present';
-    view = createPresenter({ root, socket, api, info, onExit: goBack, seriesId: fromSeries, onNext: (lessonId) => present(lessonId) });
+    view = createPresenter({ root, socket, api, info, onExit: goBack, seriesId: fromSeries, onNext: (lessonId, sid, board) => present(lessonId, undefined, board) });
     view.show(state);
   }
   async function showModeration() {
@@ -52,8 +52,9 @@ async function boot() {
     const { createModeration } = await import('./present/moderation.js');
     view = createModeration({ root, socket });
   }
-  function present(lessonId, stateId) {
-    socket.emit('host:present', { lessonId, stateId }, (st) => {
+  // board: Tafelmodus ohne Geräte ({ teams: [Teamnamen] }) – sonst die Präsentation mit Geräten der Klasse
+  function present(lessonId, stateId, board) {
+    socket.emit('host:present', { lessonId, stateId, board }, (st) => {
       if (!st || st.error) return toast(st?.error || 'Präsentation konnte nicht gestartet werden', 'err');
       showPresenter(st);
     });

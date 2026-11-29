@@ -218,6 +218,10 @@ export async function startServer(opts) {
     if (!path.isAbsolute(dir)) return fail(res, 400, 'Ungültiger Ordner');
     try { store.setLessonsDir(dir); res.json({ lessonsDir: store.lessonsDir }); } catch (e) { fail(res, 400, e.message); }
   });
+  // Klassenlisten für den Tafelmodus: nur für die Lehrkraft am eigenen PC; nicht Teil von Sicherung, Export oder Fehlerbericht
+  api.get('/classes', (req, res) => res.json(store.listClasses()));
+  api.put('/classes', (req, res) => { try { res.json(store.saveClass(req.body)); } catch (e) { fail(res, 400, e.message); } });
+  api.delete('/classes/:id', (req, res) => (store.removeClass(req.params.id) ? res.json({ ok: true }) : fail(res, 404, 'Klassenliste nicht gefunden')));
   api.get('/settings', (req, res) => res.json(store.settings));
   // Ende des lokalen Fehlerprotokolls (für „Fehlerbericht kopieren“ in der Hilfe)
   api.get('/log', (req, res) => {
@@ -246,7 +250,12 @@ export async function startServer(opts) {
     if (isHost) {
       socket.join('h');
       on('host:state', () => rooms.hostState());
-      on('host:present', (d) => rooms.present(d?.lessonId, d?.stateId));
+      on('host:present', (d) => rooms.present(d?.lessonId, d?.stateId, d?.board));
+      // Tafelmodus (ohne Geräte): Eingaben direkt am Smartboard
+      on('host:boardAnswer', (d) => rooms.boardAnswer(d?.slideId, d?.data));
+      on('host:boardCounts', (d) => rooms.boardCounts(d?.slideId, d?.counts));
+      on('host:boardAdd', (d) => rooms.boardAdd(d?.slideId, d?.data));
+      on('host:boardTeam', (i) => rooms.boardTeam(i));
       on('host:stop', () => rooms.stop());
       on('host:slide', (sid) => rooms.setSlide(sid));
       on('host:sync', (v) => rooms.setSync(v));

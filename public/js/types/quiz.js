@@ -19,18 +19,22 @@ export const quiz = {
           return html`<div class="qopt${right ? ' right' : ''}${dim ? ' dim' : ''}" style="--qc:${QCOLORS[i % QCOLORS.length]}"><span class="qshape">${SHAPES[i % SHAPES.length]}</span><span class="qtext">${o.text}</span>${right ? ic('check', 'mk') : ''}</div>`; })}</div>
         ${c.solution && s.explanation ? fb(true, s.explanation) : ''}`;
     }
-    if (ph === 'idle') return html`<div class="quiz-idle anim"><div class="qbadge">${ic('trophy')}Quizfrage</div><p>${s.time} Sekunden · bis zu ${s.points} Punkte</p>${ctl('start', 'Quiz starten', 'play', true)}<small class="muted">Die Frage erscheint erst nach dem Start – auf allen Geräten gleichzeitig.</small></div>`;
+    if (ph === 'idle') return html`<div class="quiz-idle anim"><div class="qbadge">${ic('trophy')}Quizfrage</div><p>${s.time} Sekunden · bis zu ${s.points} Punkte</p>${ctl('start', 'Quiz starten', 'play', true)}<small class="muted">${c.board ? `Die Frage erscheint nach dem Start${c.board.teams.length ? ` – ${c.board.teams[c.board.turn]} antwortet an der Tafel` : ' – geantwortet wird an der Tafel'}.` : 'Die Frage erscheint erst nach dem Start – auf allen Geräten gleichzeitig.'}</small></div>`;
     if (ph === 'ready') return html`<div class="quiz-ready anim"><div class="qcount" style="--ms:${a.readyMs}ms">Bereit?</div><p>Gleich geht’s los …</p></div>`;
     const revealed = ph === 'revealed', closed = ph === 'closed' || revealed;
     const opts = s.options.map((o, i) => {
       const v = (a.counts || {})[i] || 0, right = revealed && a.correct === i, dim = revealed && a.correct !== i;
-      return html`<div class="qopt${right ? ' right' : ''}${dim ? ' dim' : ''}" style="--qc:${QCOLORS[i % QCOLORS.length]}"><span class="qshape">${SHAPES[i % SHAPES.length]}</span><span class="qtext">${o.text}</span>${closed ? html`<span class="qcnt">${v}</span>` : ''}${right ? ic('check', 'mk') : ''}
-        ${closed ? html`<div class="ebar qdist">${seg(`${s.id}|q${i}`, v, a.n || 0, QCOLORS[i % QCOLORS.length], '')}</div>` : ''}</div>`;
+      // Tafelmodus: solange die Frage läuft, sind die Antworten an der Tafel antippbar
+      if (c.board && ph === 'running') return html`<button type="button" class="qopt tap" style="--qc:${QCOLORS[i % QCOLORS.length]}" data-action="boardQuiz" data-i="${i}"><span class="qshape">${SHAPES[i % SHAPES.length]}</span><span class="qtext">${o.text}</span></button>`;
+      const picked = c.board && closed && c.prefs.boardResult && c.prefs.boardResult.choice === i;
+      return html`<div class="qopt${right ? ' right' : ''}${dim ? ' dim' : ''}${picked ? ' picked' : ''}" style="--qc:${QCOLORS[i % QCOLORS.length]}"><span class="qshape">${SHAPES[i % SHAPES.length]}</span><span class="qtext">${o.text}</span>${closed && !c.board ? html`<span class="qcnt">${v}</span>` : ''}${picked ? html`<span class="qpick">gewählt</span>` : ''}${right ? ic('check', 'mk') : ''}
+        ${closed && !c.board ? html`<div class="ebar qdist">${seg(`${s.id}|q${i}`, v, a.n || 0, QCOLORS[i % QCOLORS.length], '')}</div>` : ''}</div>`;
     });
     return html`<div class="quiz-head anim"><div class="qq">${md(s.question)}</div>${ph === 'running' ? countdown(a.remainingMs, s.time * 1000) : html`<div class="qdone">${ic(revealed ? 'check' : 'clock')}${revealed ? 'Aufgelöst' : 'Zeit um'}</div>`}</div>
       <div class="qopts anim" style="--i:1">${opts}</div>
-      <div class="quiz-foot"><span class="part-n small">${a.n}<small> von ${c.online} haben geantwortet</small></span>
+      <div class="quiz-foot">${c.board ? html`<span class="part-n small"><small>${ph === 'running' ? (c.board.teams.length ? `${c.board.teams[c.board.turn]} ist dran – Antwort an der Tafel antippen` : 'Antwort an der Tafel antippen') : a.n ? 'Antwort abgegeben' : 'Keine Antwort'}</small></span>` : html`<span class="part-n small">${a.n}<small> von ${c.online} haben geantwortet</small></span>`}
         ${ph === 'running' ? ctl('stop', 'Frage beenden', 'stop') : ph === 'closed' ? ctl('reveal', 'Auflösen', 'eye', true) : ctl('start', 'Nochmal starten', 'refresh')}</div>
+      ${revealed && c.board && c.prefs.boardResult ? fb(c.prefs.boardResult.right, `${c.prefs.boardResult.team ? `${c.prefs.boardResult.team}: ` : ''}${c.prefs.boardResult.right ? `Richtig! +${fmt(c.prefs.boardResult.points)} Punkte` : 'Leider falsch – keine Punkte'}`) : ''}
       ${revealed && s.explanation ? fb(true, s.explanation) : ''}`;
   },
   student(d, c) {
@@ -56,7 +60,7 @@ export const leaderboard = {
     return html`${a.ranking.length ? html`<div class="lboard">${a.ranking.map((r, i) => html`<div class="lrow anim p${r.rank}" style="--i:${a.ranking.length - i}"><span class="lrank">${r.rank}</span><span class="lnick">${r.nick}</span>
         <span class="lbarwrap"><span class="wbar lbar" data-w="${((r.total / max) * 100).toFixed(1)}" style="width:0%"></span></span><span class="lpts">${fmt(r.total)}</span></div>`)}</div>`
       : html`<div class="card quiz-wait anim">${ic('trophy')}<h3>Noch keine Punkte</h3><p>Die Rangliste füllt sich mit den Quizfragen.</p></div>`}
-      <div class="esum anim">${a.players} ${a.players === 1 ? 'Person' : 'Personen'} im Quiz</div>`;
+      <div class="esum anim">${c.board ? `${a.players} ${a.players === 1 ? 'Team' : 'Teams'}` : `${a.players} ${a.players === 1 ? 'Person' : 'Personen'} im Quiz`}</div>`;
   },
   student(d) {
     const me = d.me || {};

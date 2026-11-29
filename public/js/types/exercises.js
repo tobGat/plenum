@@ -119,7 +119,7 @@ export const task = {
   host: taskBody,
   student(d, c) {
     const done = c.local.done ?? d.mine;
-    return html`${taskBody(d, c)}${done ? fb(true, `Erledigt. ${c.p.sync ? 'Warte, bis es vorne weitergeht.' : 'Weiter geht es mit „Weiter“.'}`) : html`<button class="btn primary big" data-action="t:done">${ic('check')}Ich bin fertig</button>`}`;
+    return html`${taskBody(d, c)}${done ? fb(true, c.board ? 'Erledigt.' : `Erledigt. ${c.p.sync ? 'Warte, bis es vorne weitergeht.' : 'Weiter geht es mit „Weiter“.'}`) : html`<button class="btn primary big" data-action="t:done">${ic('check')}Ich bin fertig</button>`}`;
   },
   studentActions: { done(el, c) { c.local.done = true; c.render(); c.submit({ done: true }); } },
 };

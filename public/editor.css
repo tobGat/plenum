@@ -288,3 +288,6 @@ body.preview{overflow:hidden}
 .pdfcol #pdfStateRow[hidden],.pdfcol .fl-check[hidden]{display:none}
 .pdfcol .fl-check{margin-top:4px}
 @media(max-width:760px){.pdfform{grid-template-columns:1fr}}
+
+.iconopt.wide{grid-column:span 3;gap:8px;font-size:14px;font-weight:600}
+.iconpick.auto{color:var(--muted)}

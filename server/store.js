@@ -43,6 +43,9 @@ function cardMeta(card) {
 export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }) {
   const statesDir = path.join(dataDir, 'states');
   const settingsFile = path.join(dataDir, 'settings.json');
+  const classesFile = path.join(dataDir, 'klassen.json');
+  const cleanName = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const cleanClass = (c) => { if (!isObj(c) || !okId(c.id)) return null; const name = cleanName(c.name, 40); if (!name) return null; return { id: c.id, name, students: [...new Set((Array.isArray(c.students) ? c.students : []).map((n) => cleanName(n, 40)).filter(Boolean))].slice(0, 60) }; };
   fs.mkdirSync(dataDir, { recursive: true });
   let settings = {};
   try { settings = readJson(settingsFile); } catch { settings = {}; }
@@ -232,6 +235,21 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
     },
     loadState(lessonId, stateId) { try { return readJson(path.join(statesDir, lessonId, `${stateId}.json`)); } catch { return null; } },
     deleteState(lessonId, stateId) { fs.rmSync(path.join(statesDir, lessonId, `${stateId}.json`), { force: true }); },
+
+    // ---------- Klassenlisten für den Tafelmodus ----------
+    // Namen der Kinder liegen NUR hier: im App-Datenordner dieses Computers (klassen.json) – nie im Lektionsordner
+    // (der in OneDrive liegen kann), nie in Lektionen, Ständen, Sicherungen, Exporten oder im Fehlerbericht.
+    listClasses() { try { const l = readJson(classesFile); return Array.isArray(l) ? l.map(cleanClass).filter(Boolean) : []; } catch { return []; } },
+    saveClass(c) {
+      const k = cleanClass({ ...c, id: okId(c && c.id) ? c.id : `K${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}` });
+      if (!k) throw new Error('Ungültige Klassenliste');
+      const list = store.listClasses().filter((x) => x.id !== k.id);
+      if (list.length >= 60) throw new Error('Es sind höchstens 60 Klassenlisten möglich.');
+      list.push(k);
+      writeAtomic(classesFile, JSON.stringify(list.sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true })), null, 2));
+      return k;
+    },
+    removeClass(id) { const list = store.listClasses(), rest = list.filter((x) => x.id !== id); if (rest.length === list.length) return false; writeAtomic(classesFile, JSON.stringify(rest, null, 2)); return true; },
 
     // ---------- Einstellungen ----------
     get settings() { return settings; },

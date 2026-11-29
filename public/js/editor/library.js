@@ -86,7 +86,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       <div class="lc-info">${ic('list')}${L.slides} ${L.slides === 1 ? 'Folie' : 'Folien'} · geändert ${whenStr(L.updatedAt)}</div>
       ${h && h.slides ? html`<div class="lc-hit">${ic('search')}<span><b>Folie ${h.slides.slice(0, 4).join(', ')}${h.slides.length > 4 ? ` und ${h.slides.length - 4} weitere` : ''}:</b> ${h.snippet}</span></div>` : ''}
       ${st ? html`<div class="lc-state">${ic('save')}Letzter Stand: <b>${st.name}</b> · ${whenStr(st.savedAt)}</div>` : ''}</div>
-      <div class="lc-actions"><button class="btn primary" data-action="present" data-id="${L.id}">${ic('play')}Präsentieren</button><button class="btn" data-action="edit" data-id="${L.id}">${ic('edit')}Bearbeiten</button>
+      <div class="lc-actions"><button class="btn primary" data-action="present" data-id="${L.id}">${ic('play')}Präsentieren</button><button class="btn" data-action="presentBoard" data-id="${L.id}" title="An der Tafel präsentieren – ohne Geräte der Klasse, mit Glücksrad">${ic('monitor')}Tafel</button><button class="btn icon" data-action="edit" data-id="${L.id}" title="Bearbeiten" aria-label="„${L.title}“ bearbeiten">${ic('edit')}</button>
         <button class="btn icon" data-action="more" data-id="${L.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen für ${L.title}">${ic('more')}</button></div></article>`;
   }
   function toolbar() {
@@ -359,6 +359,13 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     },
     clearSearch: () => { query = ''; render(); const inp = root.querySelector('#libsearch'); if (inp) inp.focus(); },
     present: (el) => choosePresent(el.dataset.id),
+    presentBoard: async (el) => {
+      const L = lessons.find((x) => x.id === el.dataset.id);
+      let states = [];
+      try { states = await api(`/states/${L.id}`); } catch { /* keine */ }
+      const { showBoardSetup } = await import('../present/board.js');
+      showBoardSetup({ api, lessonId: L.id, title: L.title, states, onStart: (stateId, board) => onPresent(L.id, stateId, board) });
+    },
     presentNew: (el) => { closeOv(); onPresent(el.dataset.id); },
     presentState: (el) => { closeOv(); onPresent(el.dataset.id, el.dataset.state); },
     delState: async (el) => {

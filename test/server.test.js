@@ -361,6 +361,88 @@ test('Themenserien: anlegen, speichern, duplizieren, exportieren, importieren, l
   assert.equal((await (await api('/series')).json()).length, 1);
 });
 
+test('Tafelmodus: Klassenlisten bleiben lokal, Geräte können nicht beitreten, Handzeichen, Tafel-Antworten, Teams', async () => {
+  // Klassenlisten: nur mit Token, nicht in Sicherung oder Fehlerbericht
+  assert.equal((await fetch(`${base}/api/host/classes`)).status, 403);
+  const K = await (await api('/classes', { method: 'PUT', body: JSON.stringify({ name: ' 4a ', students: ['Zeynep', ' Maximilian ', 'Zeynep', '', 'Jonas<b>'] }) })).json();
+  assert.equal(K.name, '4a'); assert.deepEqual(K.students, ['Zeynep', 'Maximilian', 'Jonasb']);
+  await api('/classes', { method: 'PUT', body: JSON.stringify({ ...K, students: [...K.students, 'Ayşe'] }) });
+  const list = await (await api('/classes')).json();
+  assert.equal(list.length, 1); assert.equal(list[0].students.length, 4);
+  assert.ok(fs.existsSync(path.join(dir, 'daten', 'klassen.json')));
+  assert.ok(!fs.readdirSync(path.join(dir, 'lektionen')).some((f) => /klassen/i.test(f)), 'Klassenliste liegt nicht im Lektionsordner');
+  for (const p of ['/backup', '/log', '/lessons', '/series']) assert.ok(!(await (await api(p)).text()).includes('Zeynep'), `${p} enthält keine Namen`);
+
+  // Präsentation an der Tafel mit zwei Teams
+  const st = await emit(host, 'host:present', { lessonId, board: { teams: ['Team Blau', 'Team Rot', 'Team Blau', ''] } });
+  assert.deepEqual(st.board, { teams: ['Team Blau', 'Team Rot'], turn: 0 }); assert.equal(st.online, 0);
+  L = st.lesson;
+  const { r: jr } = await student('boardAAAxyz');
+  assert.equal(jr.ok, false); assert.equal(jr.board, true, 'Geräte können im Tafelmodus nicht beitreten');
+  assert.equal((await emit(host, 'host:state')).online, 0);
+
+  // Handzeichen bei der Umfrage
+  const poll = await goto('poll');
+  const counts = poll.splitA ? { a: [3, 1], b: [0, 2] } : [3, 1];
+  assert.equal((await emit(host, 'host:boardCounts', { slideId: poll.id, counts })).ok, true);
+  let agg = (await emit(host, 'host:state')).aggs[poll.id];
+  assert.equal(agg.n, poll.splitA ? 6 : 4); assert.equal(agg.counts[0], 3);
+  if (poll.splitA) { assert.equal(agg.A.n, 4); assert.equal(agg.B.counts[1], 2); }
+  await emit(host, 'host:boardCounts', { slideId: poll.id, counts: poll.splitA ? { a: [1, 0], b: [0, 0] } : [1, 0] }); // Zählung ersetzt, nicht addiert
+  assert.equal((await emit(host, 'host:state')).aggs[poll.id].n, 1);
+  // Skala: je Aussage unabhängig gezählt
+  const sc = await goto('scale');
+  const rows = sc.statements.map((_, i) => Array.from({ length: sc.steps }, (_, k) => (i === 0 ? (k === 0 ? 2 : k === sc.steps - 1 ? 2 : 0) : k === 1 ? 3 : 0)));
+  await emit(host, 'host:boardCounts', { slideId: sc.id, counts: rows });
+  agg = (await emit(host, 'host:state')).aggs[sc.id];
+  assert.equal(agg.items[0].n, 4); assert.equal(agg.items[0].mean, (2 * 1 + 2 * sc.steps) / 4);
+  if (sc.statements.length > 1) { assert.equal(agg.items[1].n, 3); assert.equal(agg.items[1].mean, 2); }
+  // Wortwolke: jede Eingabe eine Stimme
+  const wc = await goto('wordcloud');
+  host.emit('host:reset', wc.id); await wait(60);
+  for (const w of ['Meer', 'Regen', 'meer']) assert.equal((await emit(host, 'host:boardAdd', { slideId: wc.id, data: { words: [w] } })).ok, true);
+  agg = (await emit(host, 'host:state')).aggs[wc.id];
+  assert.equal(agg.students, 3); assert.equal(agg.words.find((x) => x.key === 'meer').n, 2);
+  assert.equal((await emit(host, 'host:boardAdd', { slideId: poll.id, data: { words: ['x'] } })).ok, false);
+  // Offene Antworten mit Freigabe: an der Tafel getippt erscheinen sie sofort, Filterwörter bleiben zurückgehalten
+  const op = await goto('open');
+  host.emit('host:reset', op.id); await wait(60);
+  await emit(host, 'host:boardAdd', { slideId: op.id, data: { text: 'Duschen statt baden' } });
+  await emit(host, 'host:boardAdd', { slideId: op.id, data: { text: 'So eine Scheiße' } });
+  agg = (await emit(host, 'host:state')).aggs[op.id];
+  assert.equal(op.approval, true); assert.deepEqual(agg.items.map((x) => x.visible).sort(), [false, true], 'nur der Eintrag ohne Filterwort ist sofort sichtbar');
+  // Aufgabe an der Tafel: gleiche Prüfung wie am Gerät
+  const mc = await goto('mc');
+  host.emit('host:reset', mc.id); await wait(60);
+  assert.equal((await emit(host, 'host:boardAnswer', { slideId: mc.id, data: { choice: 99 } })).ok, false);
+  const ba = await emit(host, 'host:boardAnswer', { slideId: mc.id, data: { choice: 0 } });
+  assert.equal(ba.ok, true); assert.equal(ba.mine, 0);
+  // Quiz: Punkte gehen ans Team, das dran ist; danach wechselt die Reihenfolge; Rangliste zeigt alle Teams
+  const qz = await goto('quiz');
+  assert.equal((await emit(host, 'host:boardAnswer', { slideId: qz.id, data: { choice: 0 } })).ok, false, 'vor dem Start keine Antwort');
+  host.emit('host:quiz', { slideId: qz.id, action: 'start' }); await wait(QUIZ_READY_MS + 250);
+  const right = qz.options.findIndex((o) => o.correct);
+  const qa = await emit(host, 'host:boardAnswer', { slideId: qz.id, data: { choice: right } });
+  assert.equal(qa.ok, true); assert.equal(qa.team, 0); assert.equal(qa.right, true); assert.ok(qa.points > 0);
+  let hs = await emit(host, 'host:state');
+  assert.equal(hs.board.turn, 1); assert.equal(hs.aggs[qz.id].phase, 'closed', 'nach der Antwort ist die Frage beendet');
+  const lb = L.slides.find((x) => x.type === 'leaderboard');
+  assert.deepEqual(hs.aggs[lb.id].ranking.map((r) => [r.nick, r.total > 0]), [['Team Blau', true], ['Team Rot', false]]);
+  assert.equal((await emit(host, 'host:boardTeam', 0)).ok, true); assert.equal((await emit(host, 'host:boardTeam', 5)).ok, false);
+  // Stand speichern: keine Namen von Kindern in irgendeiner Datei außer der Klassenliste
+  assert.equal((await emit(host, 'host:saveAs', 'Tafel 4a')).ok, true);
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+  for (const f of walk(dir)) if (!f.endsWith('klassen.json')) assert.ok(!/Zeynep|Maximilian|Ayşe/.test(fs.readFileSync(f, 'utf8')), `${f} enthält keine Namen`);
+  // Ohne Tafelmodus sind die Tafel-Eingaben gesperrt
+  await emit(host, 'host:present', { lessonId });
+  assert.equal((await emit(host, 'host:boardCounts', { slideId: poll.id, counts: [1, 1] })).ok, false);
+  assert.equal((await emit(host, 'host:state')).board, null);
+  assert.equal((await (await api(`/classes/${K.id}`, { method: 'DELETE' })).json()).ok, true);
+  assert.equal((await api('/classes/gibt-es-nicht', { method: 'DELETE' })).status, 404);
+  host.emit('host:stop');
+  await wait(80);
+});
+
 test('Port belegt → nächster Port im Bereich', async () => {
   const blocker = net.createServer().listen(3190, '127.0.0.1');
   await new Promise((r) => blocker.once('listening', r));

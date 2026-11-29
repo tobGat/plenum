@@ -178,7 +178,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     if (!c) return '';
     const k = cardLook(c, byId);
     return html`<span class="sbar-t">${k.title}</span>
-      ${k.L ? html`<button class="btn primary" data-action="presentCard">${ic('play')}Präsentieren</button><button class="btn" data-action="editCard">${ic('edit')}Bearbeiten</button>` : ''}
+      ${k.L ? html`<button class="btn primary" data-action="presentCard">${ic('play')}Präsentieren</button><button class="btn" data-action="boardCard" title="An der Tafel präsentieren – ohne Geräte der Klasse">${ic('monitor')}Tafel</button><button class="btn" data-action="editCard">${ic('edit')}Bearbeiten</button>` : ''}
       ${k.free ? html`<button class="btn primary" data-action="fillNew" title="Neue Präsentation mit diesem Titel anlegen und hier einsetzen">${ic('plus')}Neues Thema erstellen</button><button class="btn" data-action="fillPick" title="Eine vorhandene Lektion hier einsetzen">${ic('book')}Lektion einsetzen</button><button class="btn" data-action="textCard">${ic('edit')}Öffnen</button>` : ''}
       <button class="btn" data-action="connect" title="Danach die Zielkarte antippen">${ic('arrow')}Verbinden</button><button class="btn danger" data-action="remove">${ic('trash')}Entfernen</button>`;
   }
@@ -448,6 +448,15 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     plan: async () => { await flush(); if (!S.cards.length) return toast('Die Serie hat noch keine Karten.'); exportSeriesImage({ id: S.id, title: S.title, plan: true }); },
     image: async () => { await flush(); if (!S.cards.length) return toast('Die Serie hat noch keine Karten.'); exportSeriesImage({ id: S.id, title: S.title }); },
     export: async () => { await flush(); download(`/series/${S.id}/export`); },
+    boardCard: async () => {
+      const c = sel && cardOf(sel.card), L = c && c.lesson ? byId[c.lesson] : null;
+      if (!L) return;
+      await flush();
+      let states = [];
+      try { states = await api(`/states/${L.id}`); } catch { /* keine */ }
+      const { showBoardSetup } = await import('../present/board.js');
+      showBoardSetup({ api, lessonId: L.id, title: L.title, states, onStart: (stateId, board) => onPresent(L.id, stateId, board) });
+    },
     presentCard: () => { const c = sel && cardOf(sel.card); if (c && c.lesson) presentLesson(c.lesson); },
     editCard: async () => { const c = sel && cardOf(sel.card); if (c && c.lesson && byId[c.lesson]) { await flush(); onEdit(c.lesson); } },
     fillNew: () => { if (sel && sel.card) fillNew(sel.card); },

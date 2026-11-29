@@ -86,7 +86,8 @@ Erste Veröffentlichung.
 15. Bibliothek nach Fach und Schulstufe filtern und sortieren
 16. Folien als PDF: nur die Fragen, mit Lösungen oder mit den Ergebnissen der Klasse
 17. Videos (z. B. von YouTube) am Beamer – mit Beobachtungsaufträgen auf den Geräten der Klasse
-18. Keine Cloud, kein Konto, keine Werbung, kein Tracking
+18. Tafelmodus für Klassen ohne Geräte: Aufgaben am Smartboard lösen, Glücksrad, Handzeichen zählen, Quiz in Teams
+19. Keine Cloud, kein Konto, keine Werbung, kein Tracking
 
 ---
 

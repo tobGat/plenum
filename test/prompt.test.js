@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildPrompt, buildRevisePrompt, templateJson, exampleLesson, DEFAULT_TYPES, parseVideos } from '../shared/prompt.js';
-import { videoInfo, parseTime } from '../shared/types/content.js';
+import { videoInfo, parseTime, cardIcon, cardColor } from '../shared/types/content.js';
 import { normalizeLesson } from '../shared/schema.js';
 import { TYPE_LIST } from '../shared/types/index.js';
 import { scaleBefore } from '../shared/types/live.js';
@@ -144,4 +144,21 @@ test('Skala vorher/nachher: frühere Folie mit gleichen Aussagen und gleicher St
   assert.equal(scaleBefore(L, L.slides[0]), null, 'die erste Skala hat keinen Vergleich');
   assert.equal(scaleBefore(L, L.slides[2]), null, 'andere Aussagen');
   assert.equal(scaleBefore(L, L.slides[4]), null, 'andere Stufenzahl');
+});
+
+test('Info-Karten: passendes Symbol aus Titel und Text, eigene Angaben gehen vor, Farben reihum', () => {
+  const ic = (title, text = '', icon = '') => cardIcon({ title, text, icon });
+  assert.equal(ic('Verdunsten', 'Die Sonne erwärmt Wasser.'), 'cloud');
+  assert.equal(ic('Merke'), 'bulb'); assert.equal(ic('Achtung'), 'alert'); assert.equal(ic('Zeitleiste'), 'clock');
+  assert.equal(ic('Pflanzen brauchen Licht'), 'leaf'); assert.equal(ic('Brüche addieren'), 'calc'); assert.equal(ic('Die Wahl'), 'vote');
+  assert.equal(ic('Mozart', 'Er komponierte über 600 Werke.'), 'music', 'Stichwort im Text, wenn der Titel nichts hergibt');
+  assert.equal(ic('Xyz', 'Qwertz'), 'info', 'ohne Treffer das neutrale Symbol');
+  assert.equal(ic('Merke', '', 'heart'), 'heart', 'eigenes Symbol geht vor');
+  assert.equal(ic('Erkenntnis'), 'search'); assert.notEqual(ic('Verlandung'), 'globe', 'nur Wortanfänge zählen');
+  assert.equal(cardColor({ color: 'rose' }, 0, false, 'teal'), 'rose');
+  assert.equal(cardColor({}, 0, false, 'teal'), '');
+  const cols = [0, 1, 2, 3].map((i) => cardColor({}, i, true, 'teal'));
+  assert.equal(cols[0], 'teal'); assert.equal(new Set(cols).size, 4, 'jede Karte eine andere Farbe');
+  const L = normalizeLesson({ slides: [{ type: 'info', title: 'T', colors: 'ja', cards: [{ title: 'A', text: 'x', icon: 'leaf', color: 'amber' }, { title: 'B', icon: 'gibtsnicht', color: 'pink' }] }] }).lesson;
+  assert.deepEqual(L.slides[0].cards.map((c) => [c.icon, c.color]), [['leaf', 'amber'], ['', '']]); assert.equal(L.slides[0].colors, true);
 });

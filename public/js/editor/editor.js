@@ -307,7 +307,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       case 'int': return html`<label class="fl fl-inline">${lab}<input class="field num" type="number" data-f="${path}" data-k="int" value="${v ?? f.default ?? ''}" min="${f.min ?? ''}" max="${f.max ?? ''}"></label>`;
       case 'bool': return html`<label class="fl fl-check"><input type="checkbox" data-f="${path}" data-k="bool" ${v ? 'checked' : ''}><span class="sw"></span><span>${f.label}</span></label>`;
       case 'select':
-        if (f.key === 'icon') return html`<div class="fl fl-inline"><span class="fl-l">${f.label}</span><button type="button" class="iconpick" data-action="pickIcon" data-f="${path}" title="Symbol wählen">${ic(v || f.default || 'star')}</button></div>`;
+        if (f.key === 'icon') { const auto = f.options[0].value === '' && !v; return html`<div class="fl fl-inline"><span class="fl-l">${f.label}</span><button type="button" class="iconpick${auto ? ' auto' : ''}" data-action="pickIcon" data-f="${path}" title="Symbol wählen">${ic(auto ? 'sparkles' : v || f.default || 'star')}</button>${auto ? html`<small class="muted">automatisch – passend zum Text</small>` : ''}</div>`; }
         return html`<label class="fl">${lab}<select class="field" data-f="${path}" data-k="select">${f.options.map((o) => html`<option value="${o.value}" ${o.value === v ? 'selected' : ''}>${o.label}</option>`)}</select></label>`;
       case 'strlist': return listField(f, v || [], path, (x, p, i) => html`<input class="field" data-f="${p}" data-k="text" value="${x}" maxlength="${f.itemMax || 200}" aria-label="${f.label} ${i + 1}">`);
       case 'choices': return listField(f, v || [], path, (x, p, i) => html`<label class="corr" title="Als richtige Antwort markieren"><input type="radio" name="r-${path}" data-f="${path}" data-k="correct" data-i="${i}" ${x.correct ? 'checked' : ''} aria-label="Antwort ${i + 1} ist richtig"><span>${ic('check')}</span></label><input class="field" data-f="${p}.text" data-k="text" value="${x.text}" maxlength="${f.itemMax || 140}" placeholder="Antwort ${i + 1}">`);
@@ -436,8 +436,8 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   const chartOp = (el, fn) => structural((o) => { const c = getAt(o, el.dataset.f); if (c) fn(c, +el.dataset.i, el.dataset.v); });
 
   function pickIcon(path) {
-    const curIcon = getAt(formRoot(), path);
-    const box = overlay(html`<h2>Symbol wählen</h2><div class="icongrid">${ICON_NAMES.map((n) => html`<button type="button" class="iconopt${n === curIcon ? ' on' : ''}" data-icon="${n}" title="${n}" aria-label="${n}">${ic(n)}</button>`)}</div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`);
+    const curIcon = getAt(formRoot(), path), fd = FDEF.get(path), canAuto = !!(fd && fd.options && fd.options[0].value === '');
+    const box = overlay(html`<h2>Symbol wählen</h2>${canAuto ? html`<p class="ov-sub">„Automatisch“ wählt ein Symbol, das zum Titel und Text der Karte passt.</p>` : ''}<div class="icongrid">${canAuto ? html`<button type="button" class="iconopt wide${curIcon ? '' : ' on'}" data-icon="" title="automatisch" aria-label="automatisch">${ic('sparkles')}<span>Automatisch</span></button>` : ''}${ICON_NAMES.map((n) => html`<button type="button" class="iconopt${n === curIcon ? ' on' : ''}" data-icon="${n}" title="${n}" aria-label="${n}">${ic(n)}</button>`)}</div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`);
     box.addEventListener('click', (e) => { const b = e.target.closest('[data-icon]'); if (!b) return; closeOv(); structural((o) => setAt(o, path, b.dataset.icon)); });
   }
 
