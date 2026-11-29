@@ -118,7 +118,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       const r = await api(`/lessons/${L.id}`, { method: 'PUT', body: L });
       saveErr = '';
       if (r.presenting !== presenting) { presenting = r.presenting; banner(); }
-    } catch (e) { dirty = true; saveErr = e.message || 'Fehler'; clearTimeout(saveTimer); saveTimer = setTimeout(save, 4000); }
+    } catch (e) { dirty = true; saveErr = e.message || 'Fehler'; clearTimeout(saveTimer); if (alive) saveTimer = setTimeout(save, 4000); } // nach dem Schließen nicht weiter versuchen
     saving = false;
     if (again) { again = false; return save(); }
     setSave();
@@ -550,7 +550,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     aiRevise: async () => {
       await flush();
       const { showAiRevise } = await import('./ai.js');
-      showAiRevise({ api, lessonId: L.id, lesson: clone(L), onApply: (nl) => { snap(); L = nl; if (sel !== 'lesson' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
+      showAiRevise({ api, lessonId: L.id, lesson: clone(L), onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }; L = nl; if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
     },
     pvMode: (el) => { mode = el.dataset.v; root.querySelectorAll('[data-action="pvMode"]').forEach((b) => b.classList.toggle('on', b.dataset.v === mode)); layoutPreview(); preview(); },
     pvDemo: () => { demoOn = !demoOn; $('pvdemo').classList.toggle('on', demoOn); preview(); },

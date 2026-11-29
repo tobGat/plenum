@@ -211,7 +211,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
   async function check() {
     let r;
     try { r = await api('/import/parse', { method: 'POST', body: { text: answer, baseLessonId: L0.id } }); } catch (e) { return toast(e.message, 'err'); }
-    const N = r.lesson && !r.bundle ? { ...r.lesson, id: L0.id, createdAt: L0.createdAt } : null;
+    const N = r.lesson && !r.bundle ? { ...r.lesson, id: L0.id, createdAt: L0.createdAt, ...(L0.card ? { card: L0.card } : {}) } : null; // Farbe und Bild der Karte bleiben
     const d = N ? diffLessons(L0, N) : null;
     const row = (s, kind) => html`<li class="dr ${kind}"><span class="dk">${kind === 'add' ? 'neu' : kind === 'chg' ? 'geändert' : 'entfernt'}</span>${ic(TYPES[s.type] ? TYPES[s.type].icon : 'file')}<span>${s.title}</span></li>`;
     const box = overlay(html`<div class="ov-ic">${ic(N ? 'check' : 'alert')}</div><h2>${N ? 'Vergleich vor dem Übernehmen' : 'Die Antwort konnte nicht gelesen werden'}</h2>

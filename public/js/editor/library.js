@@ -21,7 +21,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   const distinct = (key, cmp) => [...new Set(lessons.map((l) => (l[key] || '').trim()).filter(Boolean))].sort(cmp);
   // Stichwortsuche: alle Wörter müssen vorkommen – in Titel, Fach, Schulstufe, Beschreibung oder im Text einer Folie.
   // Groß-/Kleinschreibung, Akzente und Umlaut-Punkte spielen keine Rolle („blatter“ findet „Blätter“; „blaetter“ nicht).
-  let query = '';
+  let query = '', lastImportText = ''; // zuletzt eingefügter Import-Text (für „Zurück“ aus der Vorschau)
   const words = () => norm(query).split(/\s+/).filter(Boolean);
   // null = kein Treffer; sonst { slides: [Foliennummern mit Treffer], snippet: Textstelle der ersten Folie }
   function hit(L, ws) {
@@ -330,7 +330,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       ${r.lesson ? html`<p class="ov-sub">${r.lesson.slides.length} Folien in ${r.lesson.sections.length} Abschnitten${r.truncated ? ' (Antwort war abgeschnitten)' : ''}</p>` : ''}
       ${r.errors.length ? html`<div class="warn">${ic('alert')}<div><b>Probleme</b><ul class="replist">${r.errors.map((x) => html`<li>${x}</li>`)}</ul></div></div>` : ''}
       ${r.repairs.length ? html`<details class="repairs"${r.repairs.length < 6 ? ' open' : ''}><summary>${r.repairs.length} automatische Anpassungen</summary><ul class="replist">${r.repairs.map((x) => html`<li>${x}</li>`)}</ul></details>` : ''}
-      <div class="ov-actions"><button class="btn" data-action="import">Zurück</button>${r.lesson ? html`${exists ? html`<button class="btn" data-action="commit" data-mode="replace">Vorhandene ersetzen</button>` : ''}<button class="btn primary" data-action="commit" data-mode="${exists ? 'copy' : 'new'}">${ic('check')}${exists ? 'Als Kopie importieren' : 'Importieren'}</button>` : ''}</div>`, { wide: true });
+      <div class="ov-actions"><button class="btn" data-action="import" data-keep="1">Zurück</button>${r.lesson ? html`${exists ? html`<button class="btn" data-action="commit" data-mode="replace">Vorhandene ersetzen</button>` : ''}<button class="btn primary" data-action="commit" data-mode="${exists ? 'copy' : 'new'}">${ic('check')}${exists ? 'Als Kopie importieren' : 'Importieren'}</button>` : ''}</div>`, { wide: true });
   }
   let pending = null;
 
@@ -395,8 +395,8 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       if (!(await ask(`„${L.title}“ löschen?`, `Die Lektion und ihre gespeicherten Stände werden gelöscht. Das lässt sich nicht rückgängig machen.${inSeries.length ? ` Sie ist Teil der ${inSeries.length === 1 ? 'Themenserie' : 'Themenserien'} ${inSeries.join(', ')} – ihre Karte bleibt dort als Platzhalter stehen.` : ''}`, { ok: 'Löschen', danger: true }))) return;
       try { await api(`/lessons/${L.id}`, { method: 'DELETE' }); toast('Gelöscht'); load(); } catch (e) { toast(e.message, 'err'); }
     },
-    import: () => showImport(),
-    parseImport: () => { const t = document.getElementById('impText').value; if (t.trim()) parseAndPreview(t); },
+    import: (el) => showImport(el && el.dataset.keep ? lastImportText : ''),
+    parseImport: () => { const t = document.getElementById('impText').value; if (t.trim()) { lastImportText = t; parseAndPreview(t); } },
     commit: async (el) => {
       try { const L = await api('/import/commit', { method: 'POST', body: { lesson: pending.lesson, mode: el.dataset.mode } }); closeOv(); toast(`„${L.title}“ importiert`); load(); } catch (e) { toast(e.message, 'err'); }
     },
@@ -406,7 +406,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
         if (pending.series) body.series = pending.series;
         await api('/import/commit', { method: 'POST', body });
         closeOv(); toast(pending.backup ? 'Sicherung importiert' : 'Themenserie importiert');
-        if (pending.series && !pending.backup) { view.tab = 'series'; saveView(); }
+        if (pending.series && !pending.backup) { view.tab = 'series'; query = ''; saveView(); }
         load();
       } catch (e) { toast(e.message, 'err'); }
     },

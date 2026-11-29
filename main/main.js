@@ -87,15 +87,17 @@ async function start() {
   await session.defaultSession.cookies.set({ url: base, name: 'plenum_host', value: token, httpOnly: true, sameSite: 'strict' });
   app.on('browser-window-created', (e, w) => shortcuts(w));
 
+  // Aufrufe nur aus dem eigenen Programmfenster (Adresse samt Schrägstrich prüfen: „…:3080.example“ oder „…:30800“ zählen nicht)
+  const fromApp = (e) => !!(e.senderFrame && typeof e.senderFrame.url === 'string' && e.senderFrame.url.startsWith(`${base}/`));
   ipcMain.on('presenting', (e, on) => {
-    if (!e.senderFrame || !e.senderFrame.url.startsWith(base)) return;
+    if (!fromApp(e)) return;
     if (on && blocker === null) blocker = powerSaveBlocker.start('prevent-display-sleep');
     if (!on && blocker !== null) { powerSaveBlocker.stop(blocker); blocker = null; }
   });
   // Vollbild des aufrufenden Fensters: 'toggle', 'off' oder 'get' – liefert den neuen Zustand
   ipcMain.handle('fullScreen', (e, mode) => {
     const w = BrowserWindow.fromWebContents(e.sender);
-    if (!w || !e.senderFrame.url.startsWith(base)) return false;
+    if (!w || !fromApp(e)) return false;
     if (mode === 'get') return w.isFullScreen();
     const on = mode === 'toggle' ? !w.isFullScreen() : false;
     if (on !== w.isFullScreen()) w.setFullScreen(on);
@@ -107,7 +109,7 @@ async function start() {
     // Tafelmodus „Ergebnisse je Kind“: Die Daten (mit Namen) kommen aus dem Programmfenster und gehen direkt in die Druckseite –
     // nicht über den lokalen Dienst und nicht ins Netz.
     if (o && o.report) {
-      if (!e.senderFrame || !e.senderFrame.url.startsWith(base)) return { ok: false, error: 'Nicht erlaubt.' };
+      if (!fromApp(e)) return { ok: false, error: 'Nicht erlaubt.' };
       let json = '';
       try { json = JSON.stringify(o.report); } catch { return { ok: false, error: 'Ungültige Daten.' }; }
       if (json.length > 600000) return { ok: false, error: 'Zu viele Einträge für ein PDF.' };
@@ -127,7 +129,7 @@ async function start() {
       } catch (err) { log('PDF-Bericht', String(err && err.message)); return { ok: false, error: 'Das PDF konnte nicht erstellt werden.' }; } finally { if (!rw.isDestroyed()) rw.destroy(); }
     }
     const isSeries = !!(o && o.series); // Themenserie: die Matrix als PDF oder Bild
-    if (!e.senderFrame || !e.senderFrame.url.startsWith(base) || !o || !/^[\w-]{1,80}$/.test(String(isSeries ? o.series : o.lesson))) return { ok: false, error: 'Nicht erlaubt.' };
+    if (!fromApp(e) || !o || !/^[\w-]{1,80}$/.test(String(isSeries ? o.series : o.lesson))) return { ok: false, error: 'Nicht erlaubt.' };
     const name = String(o.name || 'Plenum').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Plenum';
     const dir = lastPdf && fs.existsSync(path.dirname(lastPdf)) ? path.dirname(lastPdf) : app.getPath('documents');
     const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { title: isSeries && !o.plan ? 'Bild speichern' : 'PDF speichern', defaultPath: path.join(dir, `${name}.${isSeries && !o.plan ? 'png' : 'pdf'}`), filters: isSeries && !o.plan ? [{ name: 'Bild (PNG)', extensions: ['png'] }] : [{ name: 'PDF', extensions: ['pdf'] }] });
@@ -153,14 +155,14 @@ async function start() {
         return { ok: false, error: err.code === 'EBUSY' || err.code === 'EPERM' ? 'Die Datei ist gerade in einem anderen Programm geöffnet. Bitte dort schließen oder einen anderen Namen wählen.' : `Die Datei konnte nicht gespeichert werden: ${err.message}` };
       }
       lastPdf = r.filePath;
-      return { ok: true, path: r.filePath, slides: res.slides, over: res.over || [] };
+      return { ok: true, path: r.filePath, slides: res.slides, over: res.over || [], clipped: !!(asPng && ((res.width || 0) > 8000 || (res.height || 0) > 8000)) };
     } catch (err) { log('PDF-Export', err); return { ok: false, error: `Das PDF konnte nicht erstellt werden: ${err.message}` }; } finally { if (!pw.isDestroyed()) pw.destroy(); }
   });
-  ipcMain.handle('openPdf', (e) => (e.senderFrame.url.startsWith(base) && lastPdf ? shell.openPath(lastPdf) : 'nicht erlaubt'));
-  ipcMain.handle('openPath', (e, p) => (e.senderFrame.url.startsWith(base) && path.resolve(p) === path.resolve(srv.store.lessonsDir) ? shell.openPath(p) : 'nicht erlaubt'));
-  ipcMain.handle('copyText', (e, t) => { if (!e.senderFrame.url.startsWith(base)) return false; clipboard.writeText(String(t).slice(0, 2e6)); return true; });
+  ipcMain.handle('openPdf', (e) => (fromApp(e) && lastPdf ? shell.openPath(lastPdf) : 'nicht erlaubt'));
+  ipcMain.handle('openPath', (e, p) => (fromApp(e) && path.resolve(p) === path.resolve(srv.store.lessonsDir) ? shell.openPath(p) : 'nicht erlaubt'));
+  ipcMain.handle('copyText', (e, t) => { if (!fromApp(e)) return false; clipboard.writeText(String(t).slice(0, 2e6)); return true; });
   ipcMain.handle('chooseFolder', async (e, def) => {
-    if (!e.senderFrame.url.startsWith(base)) return null;
+    if (!fromApp(e)) return null;
     const r = await dialog.showOpenDialog(win, { title: 'Ordner für Lektionen wählen', defaultPath: def || app.getPath('documents'), properties: ['openDirectory', 'createDirectory'] });
     return r.canceled ? null : r.filePaths[0];
   });

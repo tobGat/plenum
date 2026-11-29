@@ -23,7 +23,8 @@ export async function exportSeriesImage({ id, title, plan = false }) {
   try { r = await window.plenumApp.exportPdf(plan ? { series: id, plan: true, name: `${title} – Planung` } : { series: id, name: title }); } catch (e) { r = { ok: false, error: e.message }; }
   if (!r || r.canceled) return;
   if (!r.ok) { toast(r.error || 'Der Export hat nicht geklappt.', 'err'); return; }
-  overlay(html`<div class="ov-ic">${ic('check')}</div><h2>Gespeichert</h2><p class="ov-sub">${r.path}</p><div class="ov-actions"><button class="btn" data-x="close">Schließen</button><button class="btn primary" data-x="open">${ic('file')}Öffnen</button></div>`)
+  if (ovOpen()) { toast(`Gespeichert: ${r.path}`); return; }
+  overlay(html`<div class="ov-ic">${ic('check')}</div><h2>Gespeichert</h2><p class="ov-sub">${r.path}</p>${r.clipped ? html`<div class="hint">${ic('info')}<span>Die Matrix ist sehr groß – das Bild zeigt nur den Ausschnitt links oben. Die Planung als PDF enthält alle Karten.</span></div>` : ''}<div class="ov-actions"><button class="btn" data-x="close">Schließen</button><button class="btn primary" data-x="open">${ic('file')}Öffnen</button></div>`)
     .addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (!b) return; if (b.dataset.x === 'open') window.plenumApp.openPdf(); closeOv(); });
 }
 
@@ -415,9 +416,14 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
   undel.push(() => root.removeEventListener('dblclick', onDbl));
   root.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onMove, { passive: false });
+  // Abgebrochen (z. B. der Browser übernimmt das Wischen): nichts ablegen und nichts als Klick werten
+  const onCancel = () => { if (!drag) return; const d = drag; drag = null; if (d.ghost) d.ghost.remove(); document.body.classList.remove('sdragging'); scroll.classList.remove('panning'); if (d.moved) renderMap(); };
   window.addEventListener('pointerup', onUp);
-  window.addEventListener('pointercancel', onUp);
-  undel.push(() => { root.removeEventListener('pointerdown', onDown); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); });
+  window.addEventListener('pointercancel', onCancel);
+  // Fenster wird geschlossen oder neu geladen: letzte Änderungen noch losschicken
+  const onUnload = () => { if (dirty) try { fetch(`/api/host/series/${S.id}`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(S), keepalive: true }); } catch { /* zu groß für keepalive */ } };
+  window.addEventListener('beforeunload', onUnload);
+  undel.push(() => { root.removeEventListener('pointerdown', onDown); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onCancel); window.removeEventListener('beforeunload', onUnload); });
   const onWheel = (e) => { if (e.ctrlKey) { e.preventDefault(); stepZoom(e.deltaY < 0 ? 1 : -1); } };
   scroll.addEventListener('wheel', onWheel, { passive: false });
 
@@ -426,7 +432,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
   meta('stitle', 'title', 90); meta('ssubject', 'subject', 40); meta('sgrade', 'grade', 40);
   $('stitle').addEventListener('blur', (e) => { if (!e.target.value.trim()) { S.title = 'Neue Themenserie'; e.target.value = S.title; changed(); } });
   const onKey = (e) => {
-    if (ovOpen()) return;
+    if (ovOpen() || e.defaultPrevented) return; // Esc hat eben einen Dialog geschlossen
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
     if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'z') { e.preventDefault(); restore(e.shiftKey ? redoStack : undoStack, e.shiftKey ? undoStack : redoStack); return; }
     if ((e.ctrlKey || e.metaKey) && !typing && e.key.toLowerCase() === 'y') { e.preventDefault(); restore(redoStack, undoStack); return; }
@@ -440,6 +446,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
   undel.push(() => document.removeEventListener('keydown', onKey));
 
   const actions = {
+    close: () => closeOv(), // „Abbrechen“ in den Dialogen (Tafel, Mit KI erstellen)
     back: async () => { await flush(); onClose(); },
     undo: () => restore(undoStack, redoStack),
     redo: () => restore(redoStack, undoStack),

@@ -21,7 +21,7 @@ export function initOverlay() {
   let downOnBg = false;
   ov.addEventListener('mousedown', (e) => { downOnBg = e.target.classList.contains('ov'); });
   ov.addEventListener('click', (e) => { const ok = downOnBg; downOnBg = false; if (ok && e.target.classList.contains('ov') && e.target.dataset.ovbg) closeOv(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ov.querySelector('[data-ovbg="1"]')) closeOv(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && ov.querySelector('[data-ovbg="1"]')) { e.preventDefault(); closeOv(); } }); // preventDefault: die Seite dahinter wertet dieselbe Taste nicht noch einmal aus
 }
 
 // Bestätigung als Promise (statt window.confirm, passt zum Design)

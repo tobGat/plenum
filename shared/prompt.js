@@ -163,7 +163,7 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
   const used = [...new Set(lesson.slides.map((s) => s.type))], vids = cleanVideos(videos);
   const list = pickTypes([...new Set([...used, ...(types.length ? types : DEFAULT_TYPES), ...(vids.length ? ['video'] : [])])]);
   const L = { ...lesson };
-  delete L.createdAt; delete L.updatedAt; delete L.appVersion; delete L.media; // eingebettete Bilder bleiben in Plenum
+  delete L.createdAt; delete L.updatedAt; delete L.appVersion; delete L.media; delete L.card; // eingebettete Bilder und das Aussehen der Karte bleiben in Plenum
   return [
     'Du bist eine erfahrene Lehrkraft. Überarbeite die folgende Unterrichtsstunde für die App „Plenum“ (Folien am Beamer, die Klasse macht auf Handys mit).',
     '',

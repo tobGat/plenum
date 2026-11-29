@@ -16,7 +16,10 @@ export async function showPdfExport({ api, lessonId, title, live = false, preset
   let states = [];
   try { states = await api(`/states/${lessonId}`); } catch { /* keine */ }
   if (live) states = [{ id: '_live', name: 'Aktuelle Präsentation', savedAt: '', votes: null }, ...states];
-  const P = { variant: 'blank', format: 'slides', notes: true, light: false, ...loadPrefs(), ...preset };
+  const saved = loadPrefs();
+  const P = { variant: 'blank', format: 'slides', notes: true, light: false, ...saved, ...preset };
+  delete P.lightHandout;
+  if (P.format === 'handout' && preset.light === undefined) P.light = saved.lightHandout !== false; // Handzettel: druckfreundlich, außer es wurde abgewählt
   if (P.variant === 'results' && !states.length) P.variant = 'blank';
   let state = preset.state && states.some((x) => x.id === preset.state) ? preset.state : states[0] ? states[0].id : '';
   let busy = false;
@@ -45,7 +48,7 @@ export async function showPdfExport({ api, lessonId, title, live = false, preset
   box.addEventListener('change', (e) => {
     const t = e.target;
     if (t.name === 'variant') P.variant = t.value;
-    else if (t.name === 'format') { P.format = t.value; if (t.value === 'handout' && !('lightTouched' in P)) { P.light = true; $('#pdfLight').checked = true; } }
+    else if (t.name === 'format') { P.format = t.value; if (t.value === 'handout' && !('lightTouched' in P)) { P.light = saved.lightHandout !== false; $('#pdfLight').checked = P.light; } }
     else if (t.id === 'pdfState') state = t.value;
     else if (t.id === 'pdfNotes') P.notes = t.checked;
     else if (t.id === 'pdfLight') { P.light = t.checked; P.lightTouched = true; }
@@ -57,7 +60,7 @@ export async function showPdfExport({ api, lessonId, title, live = false, preset
     if (busy) return;
     busy = true;
     const go = $('#pdfGo'); go.disabled = true; go.innerHTML = String(html`<span class="dotspin"></span>PDF wird erstellt …`);
-    const { lightTouched, ...keep } = P; savePrefs({ variant: keep.variant === 'results' ? 'blank' : keep.variant, format: keep.format, notes: keep.notes, light: keep.format === 'handout' ? undefined : keep.light });
+    const { lightTouched, ...keep } = P; savePrefs({ variant: keep.variant === 'results' ? 'blank' : keep.variant, format: keep.format, notes: keep.notes, light: keep.format === 'handout' ? !!saved.light : keep.light, lightHandout: keep.format === 'handout' ? keep.light : saved.lightHandout });
     const st = states.find((x) => x.id === state);
     const name = `${title}${SUFFIX[P.variant]}${P.variant === 'results' && st && st.id !== '_live' && st.id !== '_auto' ? ` ${st.name}` : ''}${P.format === 'handout' ? ' – Handzettel' : ''}`;
     let r;
