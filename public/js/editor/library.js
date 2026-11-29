@@ -219,7 +219,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   }
   const tabsHtml = () => html`<div class="libtabs" role="tablist">${[['lessons', 'Lektionen', 'book', lessons.length], ['series', 'Themenserien', 'puzzle', series.length]].map(([k, l, i, n]) => html`<button type="button" role="tab" aria-selected="${view.tab === k ? 'true' : 'false'}" class="libtab${view.tab === k ? ' on' : ''}" data-action="tab" data-v="${k}">${ic(i)}${l}<small>${n}</small></button>`)}</div>`;
   function render() {
-    root.innerHTML = String(html`<div id="app" class="library"><header class="libhead"><div class="brand">${raw(logo())}<span class="chap">Plenum</span></div>${tabsHtml()}<div class="hspace"></div>
+    root.innerHTML = String(html`<div id="app" class="library${view.tab === 'series' ? ' tab-series' : ''}"><header class="libhead"><div class="brand">${raw(logo())}<span class="chap">Plenum</span></div>${tabsHtml()}<div class="hspace"></div>
       <button class="hbtn" data-action="help">${ic('info')}<span>Hilfe</span></button><button class="hbtn" data-action="settings">${ic('settings')}<span>Einstellungen</span></button></header>
       <main class="libmain"><div class="wrap">
         ${presenting ? html`<div class="hint anim">${ic('play')}<span>Eine Präsentation läuft gerade.</span><button class="btn primary" data-action="resume">Zurück zur Präsentation</button></div>` : ''}
@@ -342,7 +342,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     tab: (el) => { if (view.tab === el.dataset.v) return; view.tab = el.dataset.v === 'series' ? 'series' : 'lessons'; query = ''; saveView(); render(); },
     newSeries: async () => { try { const S = await api('/series', { method: 'POST', body: {} }); onSeries(S.id); } catch (e) { toast(e.message, 'err'); } },
     openSeries: (el) => onSeries(el.dataset.id),
-    aiSeries: async () => { const { showAiSeries } = await import('./aiseries.js'); showAiSeries({ api, onCreated: (S) => { toast(`„${S.title}“ angelegt – Karten jetzt mit Präsentationen füllen`); onSeries(S.id); } }); },
+    aiSeries: async () => { const { showAiSeries } = await import('./aiseries.js'); showAiSeries({ api, lessons, onCreated: (S) => { toast(`„${S.title}“ angelegt – Karten jetzt mit Präsentationen füllen`); onSeries(S.id); } }); },
     moreSeries: (el) => {
       const S = series.find((x) => x.id === el.dataset.id);
       overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button><button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="imageSeries" data-id="${S.id}">${ic('monitor')}Matrix als Bild speichern …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);

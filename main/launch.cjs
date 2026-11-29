@@ -14,5 +14,17 @@ const electron = require('electron');
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 const args = process.argv.slice(2);
-const child = spawn(electron, args.length ? args : [path.join(__dirname, '..')], { stdio: 'inherit', env });
-child.on('close', (code) => process.exit(code ?? 0));
+// Windows meldet beim Start manchmal kurz „spawn UNKNOWN“/EBUSY (z. B. wenn der Virenscanner electron.exe gerade prüft
+// oder ein Paket gebaut wird) – dann ein paar Mal neu versuchen statt mit einer Fehlermeldung abzubrechen.
+function start(attempt) {
+  let child;
+  const retry = (e) => {
+    if (['UNKNOWN', 'EBUSY', 'EPERM', 'EACCES'].includes(e.code) && attempt < 5) { console.log(`Electron ließ sich nicht starten (${e.code}) – neuer Versuch ${attempt + 1} von 5 …`); setTimeout(() => start(attempt + 1), 1500); return; }
+    console.error(`Electron konnte nicht gestartet werden (${e.code || e.message}).\nProgramm: ${electron}\nOft hilft: andere Plenum-Fenster schließen, kurz warten und es erneut versuchen – oder den Ordner node_modules\\electron löschen und „npm start“ noch einmal ausführen.`);
+    process.exit(1);
+  };
+  try { child = spawn(electron, args.length ? args : [path.join(__dirname, '..')], { stdio: 'inherit', env }); } catch (e) { retry(e); return; }
+  child.on('error', retry);
+  child.on('close', (code) => process.exit(code ?? 0));
+}
+start(1);

@@ -8,10 +8,14 @@ const text = (v, max) => str(v).replace(/\s+/g, ' ').trim().slice(0, max);
 
 // branch = false (Vorgabe): eine einfache Abfolge ohne Verzweigungen – die Themen stehen in der Reihenfolge des Unterrichts.
 // branch = true: die KI darf parallele Themen angeben („nach“).
-export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count = 8, notes = '', branch = false } = {}) {
-  const n = Math.max(2, Math.min(PLAN_MAX, parseInt(count, 10) || 8));
+// lessons: vorhandene Lektionen, die in die Serie eingebunden werden sollen – [{ key: 'L1', title, subject, grade, desc }].
+// Die KI ordnet sie an passender Stelle ein und kennzeichnet sie mit „lektion“: "L1".
+export const lessonKeys = (list) => (list || []).slice(0, PLAN_MAX).map((l, i) => ({ ...l, key: `L${i + 1}` }));
+export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count = 8, notes = '', branch = false, lessons = [] } = {}) {
+  const have = lessonKeys(lessons);
+  const n = Math.max(2, have.length, Math.min(PLAN_MAX, parseInt(count, 10) || 8));
   const example = { titel: 'Titel der Themenserie', fach: subject || 'Fach', schulstufe: grade || 'Schulstufe', beschreibung: 'Ein bis zwei Sätze: Worum geht es, was können die Schüler:innen am Ende?',
-    themen: ['Erstes Thema', 'Zweites Thema', 'Drittes Thema'].map((titel, i) => ({ nr: i + 1, titel, notiz: 'Schwerpunkt in Stichworten', ...(branch ? { nach: i ? [i] : [] } : {}) })) };
+    themen: ['Erstes Thema', have.length ? text(have[0].title, 60) : 'Zweites Thema', 'Drittes Thema'].map((titel, i) => ({ nr: i + 1, titel, notiz: 'Schwerpunkt in Stichworten', ...(have.length && i === 1 ? { lektion: have[0].key } : {}), ...(branch ? { nach: i ? [i] : [] } : {}) })) };
   return [
     'Du hilfst einer Lehrkraft, eine Themenserie (Unterrichtsreihe) zu planen. Sie wird in der Unterrichts-App „Plenum“ als Matrix aus Themenkarten angelegt.',
     '',
@@ -19,8 +23,10 @@ export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count 
     `Thema der Serie: ${text(topic, 200) || '(siehe Wünsche)'}`,
     ...(subject ? [`Fach: ${text(subject, 40)}`] : []),
     ...(grade ? [`Schulstufe / Klasse: ${text(grade, 40)}`] : []),
-    `Umfang: genau ${n} Themen. Ein Thema entspricht einer Unterrichtseinheit (eine Stunde oder Doppelstunde).`,
+    `Umfang: genau ${n} Themen${have.length ? ` (einschließlich der ${have.length === 1 ? 'vorhandenen Lektion' : `${have.length} vorhandenen Lektionen`})` : ''}. Ein Thema entspricht einer Unterrichtseinheit (eine Stunde oder Doppelstunde).`,
     ...(notes ? [`Wünsche der Lehrkraft: ${text(notes, 600)}`] : []),
+    ...(have.length ? ['', 'VORHANDENE LEKTIONEN (gibt es schon – jede kommt genau einmal in der Serie vor, an der fachlich passenden Stelle):',
+      ...have.map((l) => `${l.key}: ${text(l.title, 90)}${[l.subject, l.grade].filter(Boolean).length ? ` (${[l.subject, l.grade].filter(Boolean).join(', ')})` : ''}${l.desc ? ` – ${text(l.desc, 160)}` : ''}`)] : []),
     '',
     'REGELN:',
     '1. Erstelle KEINE Unterrichtsinhalte, Folien, Aufgaben oder Texte – nur die Abfolge der Themen.',
@@ -32,7 +38,8 @@ export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count 
         '6. Eine Verzweigung (zwei Themen mit demselben Vorgänger) nur, wenn die beiden Themen wirklich unabhängig sind und in beliebiger Reihenfolge unterrichtet werden können. Im Zweifel keine Verzweigung, sondern eine einfache Abfolge.']
       : ['5. Die Themen stehen in genau der Reihenfolge, in der sie unterrichtet werden – eine einfache Abfolge ohne Verzweigungen und ohne parallele Themen.',
         '6. Jedes Thema baut auf dem vorigen auf; gib keine Felder für Vorgänger oder Abhängigkeiten an.']),
-    '7. Antworte ausschließlich mit einem JSON-Codeblock in genau dieser Form, ohne Text davor oder danach:',
+    ...(have.length ? ['7. Für jede vorhandene Lektion gibt es genau ein Thema mit dem Feld „lektion“ (z. B. "lektion": "L1") und dem Titel dieser Lektion. Plane die übrigen Themen so, dass sie zu den vorhandenen passen und nichts doppelt vorkommt. Neue Themen haben kein Feld „lektion“.'] : []),
+    `${have.length ? 8 : 7}. Antworte ausschließlich mit einem JSON-Codeblock in genau dieser Form, ohne Text davor oder danach:`,
     '',
     '```json',
     JSON.stringify(example, null, 2),
@@ -42,16 +49,24 @@ export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count 
 
 // Aus der Antwort (schon als Objekt gelesen) eine Serie bauen. Liefert { series, errors, notes }.
 // linear = true: Angaben zu Vorgängern („nach“) werden ignoriert – die Themen bilden eine einfache Kette in der gegebenen Reihenfolge.
-export function seriesFromPlan(data, { subject = '', grade = '', linear = false } = {}) {
+// lessons: die im Auftrag genannten vorhandenen Lektionen [{ key, id, title }] – Themen mit „lektion“ (oder gleichem Titel) werden
+// Karten dieser Lektionen statt Platzhalter; nicht eingeordnete Lektionen werden am Ende angehängt.
+export function seriesFromPlan(data, { subject = '', grade = '', linear = false, lessons = [] } = {}) {
   const errors = [], notes = [];
   if (Array.isArray(data)) data = { themen: data };
   if (isObj(data) && isObj(data.serie)) data = data.serie;
   if (isObj(data) && isObj(data.themenserie)) data = data.themenserie;
   const raw = isObj(data) ? asArr(data.themen ?? data.topics ?? data.karten ?? data.cards) : [];
-  let topics = raw.map((t) => (typeof t === 'string' ? { titel: t } : t)).filter(isObj).map((t) => ({ title: text(t.titel ?? t.title ?? t.thema, 60), note: text(t.notiz ?? t.note ?? t.beschreibung ?? t.schwerpunkt, 160), nr: t.nr ?? t.nummer ?? t.id, after: t.nach ?? t.after ?? t.vorher }))
+  let topics = raw.map((t) => (typeof t === 'string' ? { titel: t } : t)).filter(isObj).map((t) => ({ title: text(t.titel ?? t.title ?? t.thema, 60), note: text(t.notiz ?? t.note ?? t.beschreibung ?? t.schwerpunkt, 160), nr: t.nr ?? t.nummer ?? t.id, after: t.nach ?? t.after ?? t.vorher, ref: text(t.lektion ?? t.lesson ?? t.vorhanden, 20) }))
     .filter((t) => t.title);
   if (!topics.length) { errors.push('In der Antwort wurden keine Themen gefunden (erwartet wird ein JSON-Objekt mit „themen“).'); return { series: null, errors, notes }; }
   if (topics.length > PLAN_MAX) { notes.push(`Mehr als ${PLAN_MAX} Themen – der Rest wurde weggelassen`); topics = topics.slice(0, PLAN_MAX); }
+  // Vorhandene Lektionen zuordnen: über das Kürzel, sonst über den gleichen Titel; jede nur einmal
+  const low = (v) => str(v).toLowerCase().replace(/\s+/g, ' ').trim(), left = [...lessons];
+  const take = (pred) => { const k = left.findIndex(pred); return k >= 0 ? left.splice(k, 1)[0] : null; };
+  topics.forEach((t) => { if (t.ref) { const L = take((l) => low(l.key) === low(t.ref)); if (L) { t.lesson = L.id; t.title = text(L.title, 90); } else notes.push(`„${t.title}“: Lektion ${t.ref} nicht gefunden oder doppelt – als Platzhalter angelegt`); } });
+  topics.forEach((t) => { if (!t.lesson) { const L = take((l) => low(l.title) === low(t.title)); if (L) t.lesson = L.id; } });
+  left.forEach((L) => { notes.push(`„${L.title}“ wurde von der KI nicht eingeordnet – am Ende angehängt`); topics.push({ title: text(L.title, 90), note: '', lesson: L.id }); });
 
   // Vorgänger: Nummern laut „nr“ (sonst Position); fehlt „nach“, gilt das vorige Thema
   const byNr = new Map();
@@ -99,7 +114,7 @@ export function seriesFromPlan(data, { subject = '', grade = '', linear = false 
   S.grade = text(data.schulstufe ?? data.grade ?? data.klasse, 40) || text(grade, 40);
   S.description = text(data.beschreibung ?? data.description, 400);
   const ids = topics.map(() => newId('k'));
-  S.cards = topics.map((t, i) => ({ id: ids[i], col: pos[i].col, row: pos[i].row, title: t.title, ...(t.note ? { note: t.note } : {}) }));
+  S.cards = topics.map((t, i) => ({ id: ids[i], col: pos[i].col, row: pos[i].row, title: t.title, ...(t.lesson ? { lesson: t.lesson } : t.note ? { note: t.note } : {}) }));
   S.links = preds.flatMap((p, i) => p.map((j) => ({ from: ids[j], to: ids[i] })));
   const series = normalizeSeries(S);
   if (series.cards.length < topics.length) notes.push('Einige Themen ließen sich nicht platzieren und wurden weggelassen');

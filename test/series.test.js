@@ -77,3 +77,19 @@ test('Themenserie mit KI planen: ohne Verzweigungen entsteht immer eine einfache
   assert.equal(lin.series.links.length, 3);
   assert.equal(seriesFromPlan(plan).series.links.length, 4, 'mit Verzweigungen bleiben die Angaben der KI');
 });
+
+test('Themenserie mit KI planen: vorhandene Lektionen einbinden', () => {
+  const lessons = [{ id: 'La', title: 'Bruchrechnen', subject: 'Mathematik', grade: '6. Schulstufe', desc: 'Addieren und Kürzen' }, { id: 'Lb', title: 'Prozente' }];
+  const p = buildSeriesPrompt({ topic: 'Rationale Zahlen', count: 5, lessons });
+  assert.match(p, /VORHANDENE LEKTIONEN/); assert.match(p, /L1: Bruchrechnen \(Mathematik, 6\. Schulstufe\) – Addieren und Kürzen/); assert.match(p, /L2: Prozente/);
+  assert.match(p, /genau 5 Themen \(einschließlich der 2 vorhandenen Lektionen\)/); assert.match(p, /"lektion": "L1"/);
+  assert.match(buildSeriesPrompt({ topic: 'x', count: 2, lessons: [...lessons, { id: 'Lc', title: 'C' }] }), /genau 3 Themen/, 'mindestens so viele Themen wie Lektionen');
+  const keyed = [{ key: 'L1', id: 'La', title: 'Bruchrechnen' }, { key: 'L2', id: 'Lb', title: 'Prozente' }];
+  // Kürzel, gleicher Titel ohne Kürzel, unbekanntes Kürzel
+  const r = seriesFromPlan({ themen: [{ titel: 'Einstieg' }, { titel: 'Brüche', lektion: 'l1' }, { titel: 'Prozente' }, { titel: 'Test', lektion: 'L9' }] }, { linear: true, lessons: keyed });
+  assert.deepEqual(r.series.cards.map((c) => [c.title, c.lesson || '']), [['Einstieg', ''], ['Bruchrechnen', 'La'], ['Prozente', 'Lb'], ['Test', '']]);
+  assert.equal(r.series.links.length, 3); assert.ok(r.notes.some((n) => /L9/.test(n)));
+  // nicht eingeordnete Lektion wird angehängt; doppelt genannte nur einmal
+  const m = seriesFromPlan({ themen: [{ titel: 'A', lektion: 'L1' }, { titel: 'B', lektion: 'L1' }] }, { linear: true, lessons: keyed });
+  assert.deepEqual(m.series.cards.map((c) => c.lesson || ''), ['La', '', 'Lb']); assert.ok(m.notes.some((n) => /nicht eingeordnet/.test(n)));
+});

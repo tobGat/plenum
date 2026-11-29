@@ -148,3 +148,34 @@ body.sdragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 
 /* Seitenleiste: Karten behalten ihre Höhe, die Liste scrollt */
 .ss-list{display:flex;flex-direction:column}.ss-list .sitem{flex:none}
+
+/* Themenserie mit KI planen: vorhandene Lektionen auswählen */
+.pickbox{gap:8px}
+.picklist{max-height:176px;overflow:auto;display:grid;gap:4px;padding:6px;border:1px solid var(--line2);border-radius:12px;background:var(--surface)}
+.pickrow{display:flex;align-items:center;gap:10px;padding:6px 9px;border-radius:9px;cursor:pointer}
+.pickrow:hover{background:var(--track,#f1f3f7)}.pickrow.on{background:var(--c-s)}
+.pickrow input{flex:none;width:18px;height:18px;accent-color:var(--c)}
+.pk-b{min-width:0;display:grid}.pk-b b{font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pk-b small{font-size:12.5px;color:var(--muted)}
+.pk-none{margin:6px 4px}
+
+/* Übersicht: Schaltflächen oben in beiden Tabs gleich breit und an derselben Stelle */
+.library .libbtns{flex-wrap:nowrap}
+.library .libbtns .btn.big{min-width:214px;justify-content:center}
+.library .libtop{min-height:76px}
+@media (max-width:1100px){.library .libbtns{flex-wrap:wrap}.library .libbtns .btn.big{min-width:0}}
+/* Themenserien in Petrol statt Indigo, mit eigenem Hintergrundton – so sieht man sofort, in welcher Übersicht man ist */
+.library.tab-series{--c:#0d9488;--c-d:#115e59;--c-s:#e0f5f2;--c-l:#99e2d8}
+.library.tab-series .libmain{background:radial-gradient(1000px 460px at 105% -12%,#d9f3ef,transparent 70%),#f1f7f6}
+.library.tab-series .btn.primary{box-shadow:0 8px 18px -10px #0d9488}
+.library .libtop h1{display:inline-block;padding-bottom:4px;border-bottom:4px solid var(--c)}
+.library .libtop{flex-wrap:nowrap;align-items:center;height:112px}
+.library .libtop>div:first-child{flex:1;min-width:0}
+.library .libbtns .btn.big{min-width:196px}
+@media (max-width:1100px){.library .libtop{flex-wrap:wrap;height:auto}}
+.library .libbtns .btn.big{min-width:206px}
+/* Suchleiste: in beiden Übersichten gleich aufgeteilt */
+.library .libbar .libsearch{flex:1 1 280px}
+.library .libbar .libsel:not(.libsearch) select.field{width:190px;min-width:0}
+.library .libtop{align-items:flex-start}.library .libbtns{margin-top:14px}
+/* Platz für die Bildlaufleiste immer freihalten, damit nichts springt, wenn eine Übersicht länger ist als die andere */
+html:has(#app.library){scrollbar-gutter:stable}

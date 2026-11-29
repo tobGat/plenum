@@ -45,8 +45,15 @@ async function main() {
   await js(w, 'location.reload()');
   await waitFor(w, `document.querySelectorAll('.lcard').length === 4 && document.querySelector('.libtabs')`, 6000, 'Bibliothek mit Tabs');
 
+  // Beide Übersichten: Schaltflächen oben an derselben Stelle und gleich breit, aber eigene Akzentfarbe
+  const btnPos = () => js(w, `JSON.stringify([...document.querySelectorAll('.libbtns .btn')].map(b=>{const r=b.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top),Math.round(r.width)];}))`);
+  const accent = () => js(w, `getComputedStyle(document.querySelector('.libbtns .btn.primary')).backgroundColor`);
+  const posLessons = await btnPos(), colLessons = await accent();
   // Tab „Themenserien“: leer, „Neue Serie“ öffnet den Editor
   await mustClick(w, '.libtab[data-v="series"]', 'Tab Themenserien');
+  await sleep(300);
+  check((await btnPos()) === posLessons, `Schaltflächen stehen in den beiden Übersichten nicht gleich: ${posLessons} / ${await btnPos()}`);
+  check((await accent()) !== colLessons, 'Die beiden Übersichten haben dieselbe Akzentfarbe');
   await waitFor(w, `/Noch keine Themenserien/.test(document.body.innerText)`, 3000, 'leerer Serien-Tab');
   check(!(await js(w, `document.querySelector('[data-action="new"]')`)) && !!(await js(w, `document.querySelector('.libbtns [data-action="newSeries"]')`)), 'Im Serien-Tab fehlt „Neue Serie“ oder „Neue Lektion“ steht noch da');
   await shot(w, 't01-serien-leer');
@@ -325,26 +332,36 @@ async function main() {
   await mustClick(w, '.libbtns [data-action="aiSeries"]', 'Mit KI planen');
   await waitFor(w, `document.getElementById('asTopic')`, 4000, 'Dialog „Themenserie mit KI planen“');
   await js(w, `document.getElementById('asTopic').value='Die Zelle'; document.getElementById('asSubject').value='Biologie'; document.getElementById('asCount').value='5'`);
+  // Vorhandene Lektionen einbinden: suchen, ankreuzen, im Prompt genannt
+  check((await js(w, `document.querySelectorAll('#asPick .pickrow').length`)) >= 4, 'Liste der vorhandenen Lektionen fehlt');
+  await js(w, `(()=>{const i=document.getElementById('asSearch'); i.value='prozent'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await sleep(150);
+  check(JSON.stringify(await js(w, `[...new Set([...document.querySelectorAll('#asPick .pickrow b')].map(e=>e.textContent))]`)) === JSON.stringify(['Prozente']), 'Suche im Dialog filtert die Lektionen nicht');
+  await js(w, `document.querySelector('#asPick [data-pick="${ids.Prozente}"]').click()`);
+  await js(w, `(()=>{const i=document.getElementById('asSearch'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await sleep(150);
+  check(/1 Lektion ausgewählt/.test(await js(w, `document.getElementById('asPickSum').textContent`)) && await js(w, `document.querySelector('#asPick [data-pick="${ids.Prozente}"]').checked`), 'Auswahl bleibt nach dem Leeren der Suche nicht erhalten');
+  await sleep(300); await shot(w, 't08a-lektionen-einbinden');
   check((await js(w, `document.getElementById('asBranch').checked`)) === false, 'Verzweigungen sind nicht standardmäßig aus');
   await js(w, `document.getElementById('asBranch').click()`); // dieser Test prüft die verzweigte Anordnung
   await mustClick(w, '#ov [data-ai="next"]', 'Prompt erstellen');
   await waitFor(w, `document.getElementById('asAnswer')`, 3000, 'Schritt 2');
   const sprompt = await js(w, `document.querySelector('.aiprompt textarea').value`);
-  check(/Thema der Serie: Die Zelle/.test(sprompt) && /genau 5 Themen/.test(sprompt) && /KEINE Unterrichtsinhalte/.test(sprompt) && /"nach"/.test(sprompt), 'Prompt für die Serie stimmt nicht');
+  check(/Thema der Serie: Die Zelle/.test(sprompt) && /genau 5 Themen/.test(sprompt) && /KEINE Unterrichtsinhalte/.test(sprompt) && /"nach"/.test(sprompt) && /VORHANDENE LEKTIONEN/.test(sprompt) && /L1: Prozente/.test(sprompt), 'Prompt für die Serie stimmt nicht');
   const sanswer = 'Hier ist der Plan:\n```json\n' + JSON.stringify({ titel: 'Die Zelle', fach: 'Biologie', schulstufe: '6. Schulstufe', beschreibung: 'Vom Aufbau bis zur Teilung.', themen: [
     { nr: 1, titel: 'Was ist eine Zelle?', notiz: 'Einstieg, Mikroskop', nach: [] }, { nr: 2, titel: 'Pflanzenzelle', notiz: 'Zellwand, Chloroplasten', nach: [1] }, { nr: 3, titel: 'Tierzelle', notiz: 'Vergleich', nach: [1] },
-    { nr: 4, titel: 'Zellteilung', notiz: 'Mitose', nach: [2, 3] }, { nr: 5, titel: 'Wiederholung', notiz: 'Quiz', nach: [4] }] }) + '\n```';
+    { nr: 4, titel: 'Zellteilung', notiz: 'Mitose', nach: [2, 3] }, { nr: 5, titel: 'Prozente', notiz: 'Quiz', lektion: 'L1', nach: [4] }] }) + '\n```';
   await js(w, `document.getElementById('asAnswer').value = ${JSON.stringify(sanswer)}`);
   await mustClick(w, '#ov [data-ai="parse"]', 'Antwort prüfen');
-  await waitFor(w, `/5 Themen als Platzhalter, 5 Pfeile/.test(document.getElementById('ov').innerText)`, 4000, 'Prüfung der Antwort');
+  await waitFor(w, `/5 Themen, davon 1 vorhandene Lektion, der Rest als Platzhalter, 5 Pfeile/.test(document.getElementById('ov').innerText)`, 4000, 'Prüfung der Antwort');
   check((await js(w, `document.querySelectorAll('.planlist li').length`)) === 5, 'Themenliste fehlt in der Prüfung');
   await sleep(400); await shot(w, 't08-ki-serie');
   await mustClick(w, '#ov [data-ai="create"]', 'Themenserie anlegen');
-  await waitFor(w, `/^#\\/serie\\//.test(location.hash) && document.querySelectorAll('.sgrid .scard.free').length === 5`, 8000, 'Matrix mit fünf Platzhaltern');
+  await waitFor(w, `/^#\\/serie\\//.test(location.hash) && document.querySelectorAll('.sgrid .scard.free').length === 4 && document.querySelectorAll('.sgrid .scard').length === 5`, 8000, 'Matrix mit vier Platzhaltern und der vorhandenen Lektion');
   check((await js(w, `document.querySelectorAll('.slink').length`)) === 5 && (await js(w, `document.getElementById('stitle').value`)) === 'Die Zelle', 'Pfeile oder Titel der KI-Serie fehlen');
   cs = await cards(w);
   const at = (t) => cs.find((c) => c.t === t);
-  check(at('Was ist eine Zelle?').l === 44 && at('Pflanzenzelle').l === 44 + 272 && at('Tierzelle').l === 44 + 272 && at('Tierzelle').top === 44 + 156 && at('Zellteilung').l === 44 + 544 && at('Wiederholung').l === 44 + 816, `Anordnung der KI-Serie: ${JSON.stringify(cs)}`);
+  check(at('Was ist eine Zelle?').l === 44 && at('Pflanzenzelle').l === 44 + 272 && at('Tierzelle').l === 44 + 272 && at('Tierzelle').top === 44 + 156 && at('Zellteilung').l === 44 + 544 && at('Prozente').l === 44 + 816, `Anordnung der KI-Serie: ${JSON.stringify(cs)}`);
   await sleep(400); await shot(w, 't09-ki-matrix');
   // Platzhalter öffnen (Doppelklick): „Neues Thema erstellen“ legt die Präsentation an
   const pc = await center(w, '.sgrid .scard.free .sc-title');
@@ -357,7 +374,7 @@ async function main() {
   check((await js(w, `document.getElementById('etitle').textContent`)) === ptitle, 'Neues Thema trägt nicht den Titel des Platzhalters');
   await sleep(500);
   await mustClick(w, '[data-action="back"]', 'Zurück');
-  await waitFor(w, `/^#\\/serie\\//.test(location.hash) && document.querySelectorAll('.sgrid .scard.free').length === 4 && document.querySelectorAll('.sgrid .scard').length === 5`, 8000, 'Serie mit einem gefüllten Platzhalter');
+  await waitFor(w, `/^#\\/serie\\//.test(location.hash) && document.querySelectorAll('.sgrid .scard.free').length === 3 && document.querySelectorAll('.sgrid .scard').length === 5`, 8000, 'Serie mit einem gefüllten Platzhalter');
   const kiSid = await js(w, `location.hash.split('/').pop()`);
   await js(w, `fetch('/api/host/series/${kiSid}',{method:'DELETE'}).then(r=>r.status)`);
   await js(w, `fetch('/api/host/lessons').then(r=>r.json()).then(l=>fetch('/api/host/lessons/'+l.find(x=>x.title===${JSON.stringify(ptitle)}).id,{method:'DELETE'})).then(r=>r.status)`);

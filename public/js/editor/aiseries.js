@@ -3,13 +3,21 @@
 import { html, toast, copyText } from '../core/dom.js';
 import { ic } from '../core/icons.js';
 import { overlay, closeOv } from '../core/overlay.js';
-import { buildSeriesPrompt, PLAN_MAX } from '/shared/seriesplan.js';
+import { buildSeriesPrompt, lessonKeys, PLAN_MAX } from '/shared/seriesplan.js';
+import { norm, de } from './libutil.js';
 
 const KEY = 'plenum.aiseries';
 const CHATS = 'z. B. ChatGPT, Microsoft Copilot, Gemini, Claude oder den KI-Chat deiner Schule';
 const on = (box, handlers) => { box.addEventListener('click', (e) => { const b = e.target.closest('[data-ai]'); if (b && box.contains(b) && handlers[b.dataset.ai]) { e.preventDefault(); handlers[b.dataset.ai](b); } }); return box; };
 
-export function showAiSeries({ api, onCreated }) {
+// lessons: die Lektionen der Bibliothek – daraus lassen sich vorhandene Themen auswählen, die die KI in die Serie einordnet
+export function showAiSeries({ api, lessons = [], onCreated }) {
+  const picked = new Set(); // IDs der eingebundenen Lektionen (in der Reihenfolge der Auswahl)
+  let lq = '';
+  const chosen = () => [...picked].map((id) => lessons.find((l) => l.id === id)).filter(Boolean);
+  const pickList = () => { const ws = norm(lq).split(/\s+/).filter(Boolean); return lessons.filter((l) => ws.every((w) => norm([l.title, l.subject, l.grade, l.desc].join(' ')).includes(w))).sort((a, b) => picked.has(b.id) - picked.has(a.id) || de(a.title, b.title)); };
+  const pickHtml = () => { const list = pickList(); return html`${list.length ? list.map((l) => html`<label class="pickrow${picked.has(l.id) ? ' on' : ''}"><input type="checkbox" data-pick="${l.id}" ${picked.has(l.id) ? 'checked' : ''}><span class="pk-b"><b>${l.title}</b><small>${[l.subject, l.grade, `${l.slides} ${l.slides === 1 ? 'Folie' : 'Folien'}`].filter(Boolean).join(' · ')}</small></span></label>`) : html`<p class="muted small pk-none">${lessons.length ? 'Keine Lektion passt zur Suche.' : 'Noch keine Lektionen vorhanden.'}</p>`}`; };
+  const pickSum = () => (picked.size ? `${picked.size} ${picked.size === 1 ? 'Lektion' : 'Lektionen'} ausgewählt` : 'keine ausgewählt');
   const P = { topic: '', subject: '', grade: '', count: 8, notes: '', branch: false };
   try { Object.assign(P, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* Standard */ }
   let answer = '';
@@ -22,23 +30,34 @@ export function showAiSeries({ api, onCreated }) {
         <label class="fl"><span class="fl-l">Fach</span><input class="field" id="asSubject" maxlength="40" value="${P.subject}" placeholder="z. B. Mathematik"></label>
         <label class="fl"><span class="fl-l">Schulstufe / Klasse</span><input class="field" id="asGrade" maxlength="40" value="${P.grade}" placeholder="z. B. 6. Schulstufe"></label>
         <label class="fl span2"><span class="fl-l">Anzahl Themen <small class="muted">– ein Thema ist eine Unterrichtseinheit</small></span><input class="field" id="asCount" type="number" min="2" max="${PLAN_MAX}" value="${P.count}" style="max-width:120px"></label>
+        <div class="fl span2 pickbox"><span class="fl-l">Vorhandene Lektionen einbinden <small class="muted">– die KI ordnet sie an passender Stelle ein und plant die übrigen Themen dazu</small></span>
+          <span class="ls-box">${ic('search')}<input class="field" type="search" id="asSearch" value="${lq}" placeholder="Lektionen suchen (Titel, Fach, Schulstufe)" autocomplete="off" spellcheck="false" aria-label="Lektionen suchen"></span>
+          <div class="picklist" id="asPick">${pickHtml()}</div><small class="muted" id="asPickSum">${pickSum()}</small></div>
         <label class="fl fl-check span2"><input type="checkbox" id="asBranch" ${P.branch ? 'checked' : ''}><span class="sw"></span><span><b>Verzweigungen zulassen</b> <span class="muted">– parallele Themen, die in beliebiger Reihenfolge möglich sind. Ohne Haken entsteht eine einfache Abfolge.</span></span></label>
         <label class="fl span2"><span class="fl-l">Wünsche (optional)</span><textarea class="field" id="asNotes" rows="2" maxlength="600" placeholder="z. B. mit Wiederholung vor der Schularbeit, Lehrplanbezug, ein Projekt am Ende">${P.notes}</textarea></label>
       </div>
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><button class="btn primary" data-ai="next">${ic('arrow')}Prompt erstellen</button></div>`, { wide: true });
     box.querySelector('#asTopic').focus();
+    box.querySelector('#asSearch').addEventListener('input', (e) => { lq = e.target.value; box.querySelector('#asPick').innerHTML = String(pickHtml()); });
+    box.querySelector('#asPick').addEventListener('change', (e) => {
+      const id = e.target.dataset.pick; if (!id) return;
+      if (e.target.checked) { if (picked.size >= PLAN_MAX) { e.target.checked = false; return toast(`Höchstens ${PLAN_MAX} Lektionen`, 'err'); } picked.add(id); } else picked.delete(id);
+      e.target.closest('.pickrow').classList.toggle('on', e.target.checked);
+      box.querySelector('#asPickSum').textContent = pickSum();
+      const cnt = box.querySelector('#asCount'); if (+cnt.value < picked.size) cnt.value = picked.size; // die Serie braucht mindestens so viele Themen
+    });
     on(box, { next: () => {
       const v = (id) => box.querySelector(id).value.trim();
       P.topic = v('#asTopic'); P.subject = v('#asSubject'); P.grade = v('#asGrade'); P.notes = v('#asNotes');
-      P.count = Math.max(2, Math.min(PLAN_MAX, parseInt(v('#asCount'), 10) || 8));
+      P.count = Math.max(2, picked.size, Math.min(PLAN_MAX, parseInt(v('#asCount'), 10) || 8));
       P.branch = box.querySelector('#asBranch').checked;
-      if (!P.topic) { toast('Bitte ein Thema angeben', 'err'); box.querySelector('#asTopic').focus(); return; }
+      if (!P.topic && !picked.size) { toast('Bitte ein Thema angeben oder Lektionen auswählen', 'err'); box.querySelector('#asTopic').focus(); return; }
       try { localStorage.setItem(KEY, JSON.stringify(P)); } catch { /* egal */ }
       step2();
     } });
   }
   function step2() {
-    const prompt = buildSeriesPrompt(P);
+    const prompt = buildSeriesPrompt({ ...P, lessons: chosen() });
     const box = overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>Prompt kopieren und Antwort einfügen</h2>
       <ol class="aisteps">
         <li><div class="ais-h"><b>Prompt kopieren</b><span class="ais-a"><button class="btn primary" data-ai="copy">${ic('copy')}Prompt kopieren</button></span></div>
@@ -56,11 +75,11 @@ export function showAiSeries({ api, onCreated }) {
   }
   async function check() {
     let r;
-    try { r = await api('/series/plan', { method: 'POST', body: { text: answer, subject: P.subject, grade: P.grade, linear: !P.branch } }); } catch (e) { return toast(e.message, 'err'); }
+    try { r = await api('/series/plan', { method: 'POST', body: { text: answer, subject: P.subject, grade: P.grade, linear: !P.branch, lessons: lessonKeys(chosen()).map((l) => ({ key: l.key, id: l.id, title: l.title })) } }); } catch (e) { return toast(e.message, 'err'); }
     const S = r.series;
     const box = overlay(html`<div class="ov-ic">${ic(S ? 'check' : 'alert')}</div><h2>${S ? S.title : 'Die Antwort konnte nicht gelesen werden'}</h2>
-      ${S ? html`<p class="ov-sub">${S.cards.length} Themen als Platzhalter, ${S.links.length} ${S.links.length === 1 ? 'Pfeil' : 'Pfeile'}${S.subject ? ` · ${S.subject}` : ''}${S.grade ? ` · ${S.grade}` : ''}</p>
-        <ol class="planlist">${r.order.map((c) => html`<li><b>${c.title}</b>${c.note ? html`<small>${c.note}</small>` : ''}</li>`)}</ol>`
+      ${S ? html`<p class="ov-sub">${S.cards.length} Themen${S.cards.some((c) => c.lesson) ? `, davon ${S.cards.filter((c) => c.lesson).length} vorhandene ${S.cards.filter((c) => c.lesson).length === 1 ? 'Lektion' : 'Lektionen'}, der Rest als Platzhalter` : ' als Platzhalter'}, ${S.links.length} ${S.links.length === 1 ? 'Pfeil' : 'Pfeile'}${S.subject ? ` · ${S.subject}` : ''}${S.grade ? ` · ${S.grade}` : ''}</p>
+        <ol class="planlist">${r.order.map((c) => html`<li><b>${c.title}</b>${c.lesson ? html` <span class="etag">vorhandene Lektion</span>` : ''}${c.note ? html`<small>${c.note}</small>` : ''}</li>`)}</ol>`
       : html`<p class="ov-sub">Prüfe, ob du die ganze Antwort kopiert hast. Oft hilft es, den KI-Chat zu bitten: „Bitte gib nur den vollständigen JSON-Codeblock aus.“</p>`}
       ${r.errors && r.errors.length ? html`<div class="warn">${ic('alert')}<div><b>Probleme</b><ul class="replist">${r.errors.map((x) => html`<li>${x}</li>`)}</ul></div></div>` : ''}
       ${r.notes && r.notes.length ? html`<details class="repairs" open><summary>${r.notes.length} ${r.notes.length === 1 ? 'Hinweis' : 'Hinweise'}</summary><ul class="replist">${r.notes.map((x) => html`<li>${x}</li>`)}</ul></details>` : ''}
