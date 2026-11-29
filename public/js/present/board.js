@@ -13,6 +13,14 @@ export const TEAM_DEFS = [['Team Blau', 'blue'], ['Team Rot', 'rose'], ['Team Gr
 let session = null;
 export const boardSession = () => session;
 export const endBoardSession = () => { session = null; };
+// Wer hat an der Tafel was geantwortet? Gemerkt wird der erste Versuch je Teilaufgabe – nur hier im Arbeitsspeicher,
+// für die Übersicht „Ergebnisse je Kind“ (PDF), die die Lehrkraft am Ende selbst speichern kann.
+export function logBoard(entry) { if (session) { session.log = session.log || []; if (session.log.length < 2000) session.log.push({ ...entry, child: entry.child || session.current || '' }); } }
+export const boardLog = () => (session && session.log) || [];
+export function boardReport(lessonTitle) {
+  return { title: String(lessonTitle || ''), className: session ? session.className : '', date: new Date().toLocaleDateString('de-AT'),
+    students: session ? [...session.students] : [], rows: boardLog().map((r) => ({ no: r.no, slide: r.slide, kind: r.kind, child: r.child, task: r.task, answer: r.answer, right: !!r.right })) };
+}
 
 const rnd = (n) => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; };
 function shuffle(list) { const a = list.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -52,7 +60,7 @@ export async function showBoardSetup({ api, lessonId, title, states = [], onStar
           ${hasQuiz ? html`<div class="fl"><span class="fl-l">Teams für das Quiz</span><div class="bs-teamsel"><div class="segctl">${[[0, 'Ohne Teams'], [2, '2 Teams'], [3, '3 Teams'], [4, '4 Teams']].map(([v, l]) => html`<button type="button" class="${st.teamCount === v ? 'on' : ''}" data-teams="${v}">${l}</button>`)}</div>${st.teamCount >= 2 && here.length ? html`<button type="button" class="btn" data-b="remix">${ic('refresh')}Neu mischen</button>` : ''}</div>
             ${st.teams.length ? html`<div class="bs-teams">${st.teams.map((t, i) => { const c = colorOf(t.color); return html`<div class="bs-team" style="--lc:${c.c};--lcs:${c.s}"><b>${t.name}</b><div>${t.members.length ? t.members.map((m) => html`<button type="button" class="bs-mem" data-move="${m}" data-from="${i}" title="Antippen: ins nächste Team">${m}</button>`) : html`<small class="muted">ohne Namen</small>`}</div></div>`; })}</div>` : ''}</div>` : ''}`}
         ${states.length ? html`<label class="fl"><span class="fl-l">Beginnen mit</span><select class="field" id="bsState"><option value="">Neu beginnen</option>${states.map((x) => html`<option value="${x.id}" ${st.state === x.id ? 'selected' : ''}>Stand „${x.name}“ fortsetzen</option>`)}</select></label>` : ''}
-        <p class="bs-priv">${ic('lock')}<span>Die Namen bleiben auf diesem Computer. Sie werden nicht ins Internet und an kein anderes Gerät gesendet und stehen in keiner Lektion, keinem Stand und keinem PDF. Tipp: nur Vornamen verwenden.</span></p>
+        <p class="bs-priv">${ic('lock')}<span>Die Namen bleiben auf diesem Computer. Sie werden nicht ins Internet und an kein anderes Gerät gesendet und stehen in keiner Lektion und keinem Stand. Nur wenn du am Ende selbst „Ergebnisse je Kind“ als PDF speicherst, stehen sie in dieser Datei. Tipp: nur Vornamen verwenden.</span></p>
       </div>
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><span class="bs-go"><button class="btn" data-b="noNames" title="Ohne Namensliste und ohne Glücksrad starten">Ohne Namen starten</button><button class="btn primary" data-b="start">${ic('play')}Starten</button></span></div>`;
   };

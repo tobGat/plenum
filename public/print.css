@@ -56,3 +56,15 @@ td.c-date,td.c-note{border-left:1px dashed #d1d5db}
 
 /* Die Seite bleibt weiß (themes.css färbt den Hintergrund sonst grau) */
 html,body{background:#fff!important}
+
+/* Tafelmodus: Ergebnisse je Kind (A4 hoch) */
+body.f-report{width:700px;font-size:12px;line-height:1.45;color:#111827}
+body.f-report .phead{margin-bottom:10px}
+.rh{font-family:"Lexend","Inter",sans-serif;font-size:15px;margin:16px 0 6px;break-after:avoid}
+.rchild{break-inside:auto}
+.rsum td.num,.rsum th:not(:first-child){text-align:right;width:86px}
+.rsum td.rname{font-weight:600}
+body.f-report .ptable td{padding:6px 9px 7px}
+.c-slide{width:26%}.c-slide b{display:block;font-weight:600}.c-slide small{color:#6b7280;font-size:10.5px}
+.c-ans{width:22%}.c-ok{width:84px;white-space:nowrap;font-weight:700}
+td.c-ok.ok{color:#166534}td.c-ok.no{color:#991b1b}

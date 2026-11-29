@@ -81,6 +81,48 @@ async function seriesMain() {
   return { ok: true, slides: S.cards.length, over: [], title: S.title, width: w, height: h };
 }
 
+// Tafelmodus: „Ergebnisse je Kind“. Die Daten (mit Namen) kommen nicht vom Dienst, sondern werden vom Hauptprozess
+// direkt in diese Seite gegeben (window.plenumReport) – sie verlassen den Computer nicht.
+const REPORT = q.get('report') === '1';
+function renderReport(R) {
+  page.textContent = '@page{size:A4 portrait;margin:14mm 13mm 15mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt Inter,system-ui,sans-serif;color:#6b7280}@bottom-left{content:"Plenum · Ergebnisse je Kind – enthält Namen";font:9pt Inter,system-ui,sans-serif;color:#9ca3af}}';
+  document.body.classList.remove('f-slides'); document.body.classList.add('f-report');
+  document.title = `${R.title} – Ergebnisse je Kind`;
+  pages.innerHTML = '';
+  const rows = Array.isArray(R.rows) ? R.rows : [], by = new Map();
+  for (const n of R.students || []) by.set(n, []);
+  for (const r of rows) { const k = r.child || ''; if (!by.has(k)) by.set(k, []); by.get(k).push(r); }
+  const names = [...by.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, 'de')), anon = by.get('') || [];
+  const head = el('div', 'phead'), left = el('div');
+  left.append(el('div', 'pkick', 'An der Tafel · Ergebnisse je Kind'), el('h1', '', R.title || 'Lektion'));
+  left.append(el('p', 'pdesc', 'Gezählt ist jeweils der erste Versuch an der Tafel. Wer nicht gezogen wurde, hat keine Einträge.'));
+  const right = el('div', 'pmeta');
+  [[R.className, 'Klasse'], [R.date, 'Datum'], [String(rows.length), 'Antworten']].filter(([v]) => v).forEach(([v, l]) => { const d = el('div'); d.append(el('span', '', l), el('b', '', v)); right.append(d); });
+  head.append(left, right); pages.append(head);
+  // Übersicht
+  const sum = el('table', 'ptable rsum'), sh = el('tr');
+  ['Kind', 'Antworten', 'richtig', 'falsch', 'Anteil richtig'].forEach((t) => sh.append(el('th', '', t)));
+  const sth = el('thead'); sth.append(sh); const stb = el('tbody'); sum.append(sth, stb);
+  const line = (name, list) => { const ok = list.filter((r) => r.right).length, tr = el('tr'); [name, String(list.length), String(ok), String(list.length - ok), list.length ? `${Math.round((ok / list.length) * 100)} %` : '–'].forEach((t, i) => tr.append(el('td', i ? 'num' : 'rname', t))); stb.append(tr); };
+  names.forEach((n) => line(n, by.get(n)));
+  if (anon.length) line('ohne Namen (niemand gezogen)', anon);
+  pages.append(el('h2', 'rh', 'Übersicht'), sum);
+  // Einzelheiten je Kind
+  const detail = (name, list) => {
+    if (!list.length) return;
+    const box = el('div', 'rchild'), t = el('table', 'ptable'), hr = el('tr');
+    ['Folie', 'Aufgabe', 'Antwort', ''].forEach((x, i) => hr.append(el('th', ['c-slide', 'c-task', 'c-ans', 'c-ok'][i], x)));
+    const th = el('thead'); th.append(hr); const tb = el('tbody'); t.append(th, tb);
+    list.forEach((r) => { const tr = el('tr'); const s = el('td', 'c-slide'); s.append(el('b', '', `${r.no}. ${r.slide}`), el('small', '', r.kind || '')); const ok = el('td', `c-ok ${r.right ? 'ok' : 'no'}`, r.right ? '✓ richtig' : '✗ falsch'); tr.append(s, el('td', 'c-task', r.task || ''), el('td', 'c-ans', r.answer || ''), ok); tb.append(tr); });
+    const okN = list.filter((r) => r.right).length;
+    box.append(el('h2', 'rh', `${name} · ${okN} von ${list.length} richtig`), t); pages.append(box);
+  };
+  names.forEach((n) => detail(n, by.get(n)));
+  detail('Ohne Namen (niemand gezogen)', anon);
+  return { ok: true, slides: rows.length, over: [], title: R.title };
+}
+if (REPORT) window.plenumReport = async (R) => { const r = renderReport(R || {}); if (document.fonts && document.fonts.ready) await document.fonts.ready; return r; };
+
 const VARIANT = { blank: '', solution: 'mit Lösungen', results: 'mit Ergebnissen' };
 const pages = document.getElementById('pages');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -148,7 +190,7 @@ async function main() {
   return { ok: true, slides: slides.length, over, title: L.title };
 }
 
-window.printReady = (SERIES ? (q.get('plan') === '1' ? planMain() : seriesMain()) : main()).catch((e) => {
+window.printReady = REPORT ? Promise.resolve({ ok: true, report: true }) : (SERIES ? (q.get('plan') === '1' ? planMain() : seriesMain()) : main()).catch((e) => {
   pages.innerHTML = ''; pages.append(el('div', 'perr', `Das PDF konnte nicht vorbereitet werden: ${e.message || e}`));
   return { ok: false, error: String(e.message || e) };
 });

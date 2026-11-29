@@ -26,7 +26,7 @@ const mc = {
     pick(el, c) {
       const st = c.local, s = c.s, i = +el.dataset.i;
       if (st.done || (st.wrong || []).includes(i)) return;
-      if (st.first == null) { st.first = i; c.submit({ choice: i }); }
+      if (st.first == null) { st.first = i; c.submit({ choice: i }); c.log(s.question, s.options[i].text, !!s.options[i].correct); }
       if (s.options[i].correct) st.done = true; else (st.wrong || (st.wrong = [])).push(i);
       c.render();
     },
@@ -57,7 +57,7 @@ const truefalse = {
     answer(el, c) {
       const st = c.local, s = c.s, i = st.idx, v = el.dataset.v === 'true';
       if (st.solved[i]) return;
-      if (st.first[i] === null) { st.first[i] = v; c.submit({ answers: st.first }); }
+      if (st.first[i] === null) { st.first[i] = v; c.submit({ answers: st.first }); c.log(s.items[i].text, (s.labels || ['Richtig', 'Falsch'])[v ? 0 : 1], v === s.items[i].correct); }
       if (v === s.items[i].correct) { st.solved[i] = true; st.bad = null; } else st.bad = v;
       c.render();
     },
@@ -72,7 +72,7 @@ const sortInit = (s, st) => { if (!st.order) { const fl = flat(s); st.order = sh
 function sortTry(c, i, k) {
   const st = c.local, fl = flat(c.s);
   if (!fl[i] || st.place[i] !== undefined) return;
-  if (st.first[i] === null) { st.first[i] = k; c.submit({ answers: st.first }); }
+  if (st.first[i] === null) { st.first[i] = k; c.submit({ answers: st.first }); c.log(fl[i].text, c.s.categories[k].name, fl[i].cat === k); }
   if (fl[i].cat === k) { st.place[i] = k; st.bad = null; st.last = i; } else { st.bad = i; st.badCat = k; }
   st.pick = null;
   c.render();
@@ -109,7 +109,7 @@ function gapTry(c, id, i) {
   if (!chip || !alts[i] || st.ok[i] !== undefined || Object.values(st.ok).includes(id)) return;
   const right = alts[i].includes(chip.text);
   st.tried = st.tried || {};
-  if (!st.tried[i]) { st.tried[i] = true; if (right) { st.first[i] = chip.text; st.firstOk = (st.firstOk || 0) + 1; } c.submit({ answers: st.first }); } // nur der erste Versuch zählt
+  if (!st.tried[i]) { st.tried[i] = true; if (right) { st.first[i] = chip.text; st.firstOk = (st.firstOk || 0) + 1; } c.submit({ answers: st.first }); c.log(`Lücke ${i + 1} (${alts[i][0]})`, chip.text, right); } // nur der erste Versuch zählt
   if (right) { st.ok[i] = id; st.bad = null; } else { st.bad = i; st.badChip = id; }
   st.pick = null;
   c.render();

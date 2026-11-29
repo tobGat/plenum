@@ -56,9 +56,12 @@ verantwortlich.
    Tafel kommt. Diese Listen liegen **nur auf dem Computer der Lehrkraft** im Datenordner der
    App (`klassen.json`) – nicht im Lektionsordner, also auch nicht in einem Cloud-Ordner. Sie
    werden an kein anderes Gerät und nicht ins Internet gesendet und stehen in keiner Lektion,
-   keinem Stand, keiner Sicherung, keinem PDF und nicht im Fehlerprotokoll. Wer gezogen wurde
+   keinem Stand, keiner Sicherung und nicht im Fehlerprotokoll. Wer gezogen wurde
    und wer in welchem Team ist, steht nur im Arbeitsspeicher, solange die Präsentation läuft.
-   Antworten an der Tafel werden ohne Namen gezählt. Empfehlung: nur Vornamen verwenden.
+   Antworten an der Tafel werden ohne Namen gezählt. Nur wenn die Lehrkraft am Ende selbst
+   „Ergebnisse je Kind“ als PDF speichert, entsteht eine Datei mit Namen und Antworten (erster
+   Versuch, richtig oder falsch); sie liegt dort, wo die Lehrkraft sie speichert. Empfehlung: nur
+   Vornamen verwenden.
 7. **Fehlerprotokoll** – eine lokale Textdatei mit technischen Meldungen (z. B. Start,
    Fehler), höchstens etwa 1 MB, ältere Einträge werden überschrieben. Sie enthält keine
    Antworten der Klasse.

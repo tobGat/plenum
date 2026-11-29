@@ -104,6 +104,28 @@ async function start() {
   // PDF-Export: Speicherort wählen, Druckseite /print in einem unsichtbaren Fenster zeichnen lassen und als PDF drucken
   let lastPdf = null;
   ipcMain.handle('exportPdf', async (e, o) => {
+    // Tafelmodus „Ergebnisse je Kind“: Die Daten (mit Namen) kommen aus dem Programmfenster und gehen direkt in die Druckseite –
+    // nicht über den lokalen Dienst und nicht ins Netz.
+    if (o && o.report) {
+      if (!e.senderFrame || !e.senderFrame.url.startsWith(base)) return { ok: false, error: 'Nicht erlaubt.' };
+      let json = '';
+      try { json = JSON.stringify(o.report); } catch { return { ok: false, error: 'Ungültige Daten.' }; }
+      if (json.length > 600000) return { ok: false, error: 'Zu viele Einträge für ein PDF.' };
+      const nm = String(o.name || 'Ergebnisse je Kind').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Ergebnisse je Kind';
+      const dir0 = lastPdf && fs.existsSync(path.dirname(lastPdf)) ? path.dirname(lastPdf) : app.getPath('documents');
+      const sv = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { title: 'PDF speichern', defaultPath: path.join(dir0, `${nm}.pdf`), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+      if (sv.canceled || !sv.filePath) return { ok: false, canceled: true };
+      const rw = new BrowserWindow({ show: false, width: 900, height: 1200, ...windowDefaults(), webPreferences: { ...windowDefaults().webPreferences, backgroundThrottling: false } });
+      try {
+        await rw.loadURL(`${base}/print?report=1`);
+        const res = await rw.webContents.executeJavaScript(`window.plenumReport(${json})`, true);
+        if (!res || !res.ok) return { ok: false, error: 'Der Bericht konnte nicht gezeichnet werden.' };
+        const pdf = await rw.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+        try { await fs.promises.writeFile(sv.filePath, pdf); } catch (err) { return { ok: false, error: err.code === 'EBUSY' || err.code === 'EPERM' ? 'Die Datei ist gerade in einem anderen Programm geöffnet. Bitte dort schließen oder einen anderen Namen wählen.' : `Die Datei konnte nicht gespeichert werden: ${err.message}` }; }
+        lastPdf = sv.filePath;
+        return { ok: true, path: sv.filePath, slides: res.slides };
+      } catch (err) { log('PDF-Bericht', String(err && err.message)); return { ok: false, error: 'Das PDF konnte nicht erstellt werden.' }; } finally { if (!rw.isDestroyed()) rw.destroy(); }
+    }
     const isSeries = !!(o && o.series); // Themenserie: die Matrix als PDF oder Bild
     if (!e.senderFrame || !e.senderFrame.url.startsWith(base) || !o || !/^[\w-]{1,80}$/.test(String(isSeries ? o.series : o.lesson))) return { ok: false, error: 'Nicht erlaubt.' };
     const name = String(o.name || 'Plenum').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Plenum';

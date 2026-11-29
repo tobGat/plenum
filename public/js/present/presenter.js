@@ -7,7 +7,7 @@ import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, th
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
 import { TYPES } from '/shared/types/index.js';
-import { boardSession, showWheel } from './board.js';
+import { boardSession, showWheel, logBoard, boardLog, boardReport } from './board.js';
 import { BOARD } from '../types/board.js';
 
 const SELF = ['mc', 'truefalse', 'sort'];
@@ -75,7 +75,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     const data = def.toStudent ? def.toStudent(s, { cid: 'tafel-0', group: 'a', mine: undefined, now: Date.now() }) : { title: s.title };
     const p = { id: s.id, type: s.type, index: i, total: S.lesson.slides.length, hostIndex: i, sync: true, section: { name: sec.name, color: sec.color, icon: sec.icon }, theme: S.lesson.theme || 'standard', data };
     const sess = boardSession();
-    return { p, s, wheel: !!(sess && sess.students.length), sec: secCol(sec), local: blocal[s.id] || (blocal[s.id] = {}), key: 'c', canChange: true, board: true, next: S.lesson.slides[i + 1], render: () => renderBody(false),
+    return { p, s, log: (task, answer, right) => logBoard({ no: i + 1, slide: s.title, kind: def.label, task, answer, right }), wheel: !!(sess && sess.students.length), sec: secCol(sec), local: blocal[s.id] || (blocal[s.id] = {}), key: 'c', canChange: true, board: true, next: S.lesson.slides[i + 1], render: () => renderBody(false),
       submit: (d) => new Promise((res) => socket.emit('host:boardAnswer', { slideId: s.id, data: d }, (r) => res(r || { ok: false }))) };
   }
   // Eingaben der Lehrkraft unter der Auswertung: Handzeichen zählen (Umfrage, Skala) bzw. Begriffe und Antworten eintippen
@@ -236,7 +236,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
       overlay(html`<div class="ov-ic">${ic('save')}</div><h2>Stand speichern</h2><p class="ov-sub">Sichert Folie, Abstimmungen und Ergebnisse – zum Beispiel für jede Klasse einen eigenen Stand. Mit Namen wird danach laufend automatisch gespeichert.</p>
         <form class="saveform" data-action="saveState"><input class="field" name="n" maxlength="40" required placeholder="Name, z. B. Klasse 4a" value="${S.slot ? S.slot.name : ''}" aria-label="Name des Stands"><button class="btn primary">${ic('save')}Speichern</button></form>
         <div class="slots-h">Gespeicherte Stände dieser Lektion</div><div class="slots">${rows.length ? rows : html`<div class="slot-empty">Noch keine gespeicherten Stände.</div>`}</div>
-        <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button><button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
+        <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() && boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
     });
   }
   const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; for (const k in local) delete local[k]; lastId = null; render(); } };
@@ -246,6 +246,19 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     sec: (el) => { const f = S.lesson.slides.find((x) => x.section === el.dataset.id); if (f) goto(f.id); },
     sync: () => { S.sync = !S.sync; socket.emit('host:sync', S.sync); renderRoom(); },
     join: showJoin, states: showStates, close: closeOv, full: toggleFull,
+    // Tafelmodus: Übersicht, welches Kind was (beim ersten Versuch) geantwortet hat – das PDF entsteht nur auf diesem Computer
+    childPdf: async () => {
+      closeOv();
+      if (!boardLog().length) return toast('Es wurde noch keine Aufgabe an der Tafel gelöst.');
+      if (!window.plenumApp || !window.plenumApp.exportPdf) return toast('Der PDF-Export ist nur in der Plenum-App verfügbar.', 'err');
+      const rep = boardReport(S.lesson.title);
+      let r;
+      try { r = await window.plenumApp.exportPdf({ report: rep, name: `${S.lesson.title} – Ergebnisse je Kind${rep.className ? ` ${rep.className}` : ''}` }); } catch (e) { r = { ok: false, error: e.message }; }
+      if (!r || r.canceled) return;
+      if (!r.ok) return toast(r.error || 'Das PDF konnte nicht erstellt werden.', 'err');
+      overlay(html`<div class="ov-ic">${ic('check')}</div><h2>PDF gespeichert</h2><p class="ov-sub">${r.path}</p><p class="muted small">Die Datei enthält die Namen der Kinder – bitte entsprechend aufbewahren.</p><div class="ov-actions"><button class="btn" data-action="close">Schließen</button><button class="btn primary" data-action="openPdf">${ic('file')}Öffnen</button></div>`);
+    },
+    openPdf: () => { closeOv(); window.plenumApp.openPdf(); },
     pdfResults: async () => { closeOv(); const { showPdfExport } = await import('../editor/pdf.js'); showPdfExport({ api, lessonId: S.lesson.id, title: S.lesson.title, live: true, preset: { variant: 'results', state: '_live' } }); },
     copy: async (el) => { if (await copyText(joinUrl())) el.innerHTML = String(html`${ic('check')}Kopiert`); else toast('Kopieren nicht möglich – den Link bitte abschreiben', 'err'); },
     testStudent: () => { window.open(`http://127.0.0.1:${info.port}/`, '_blank', 'width=420,height=860'); },
@@ -271,6 +284,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
       socket.emit('host:boardAnswer', { slideId: s.id, data: { choice: +el.dataset.i } }, (r) => {
         if (!r || !r.ok) return toast('Die Antwort wurde nicht gezählt. Läuft die Frage noch?', 'err');
         (prefs[s.id] || (prefs[s.id] = {})).boardResult = { team: r.team >= 0 ? S.board.teams[r.team] : '', right: r.right, points: r.points, choice: +el.dataset.i };
+        logBoard({ no: S.lesson.slides.indexOf(s) + 1, slide: s.title, kind: TYPES.quiz.label, task: s.question, answer: `${s.options[+el.dataset.i].text}${r.team >= 0 ? ` (${S.board.teams[r.team]})` : ''}`, right: r.right });
       });
     },
     reset: async () => { if (await ask('Ergebnisse zurücksetzen?', 'Die Antworten zu dieser Folie werden gelöscht. Die Klasse kann sie noch einmal beantworten.', { ok: 'Zurücksetzen', danger: true })) { const s = cur(); delete blocal[s.id]; if (prefs[s.id]) { delete prefs[s.id].bidx; delete prefs[s.id].bresult; delete prefs[s.id].boardResult; } socket.emit('host:reset', s.id); if (isBoard()) renderBody(true); S.changed = (S.changed || []).filter((x) => x !== s.id); } },
@@ -280,7 +294,17 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     delState: async (el) => { if (await ask(`Stand „${el.dataset.name}“ löschen?`, 'Das lässt sich nicht rückgängig machen.', { ok: 'Löschen', danger: true })) socket.emit('host:deleteState', el.dataset.id, (r) => { if (r && r.ok) { S.slot = r.slot; renderRoom(); } showStates(); }); else showStates(); },
     saveState: (el) => socket.emit('host:saveAs', el.querySelector('input').value, (r) => { if (r && r.ok) { S.slot = r.slot; savedAt = Date.now(); renderRoom(); showStates(); toast(`Gespeichert als „${r.slot.name}“`); } else toast(r?.error || 'Speichern nicht möglich', 'err'); }),
     clearRoom: async () => { if (await ask('Neu beginnen?', S.slot ? `„${S.slot.name}“ bleibt gespeichert.` : 'Der bisherige Stand wird als „Letzte Sitzung“ gesichert.', { ok: 'Neu beginnen' })) socket.emit('host:clearRoom', (r) => { if (r && r.ok) applyState(r); }); },
-    exit: async () => { if (await ask('Präsentation beenden?', 'Die Geräte der Klasse werden getrennt. Der Stand bleibt gespeichert.', { ok: 'Beenden' })) socket.emit('host:stop', () => (nextOptions().length ? askNext(true) : onExit())); },
+    exit: async () => {
+      // Tafelmodus mit Antworten: vor dem Beenden die Übersicht je Kind anbieten (danach sind die Zuordnungen weg)
+      if (isBoard() && boardLog().length && boardLog().some((r) => r.child)) {
+        const go = await new Promise((res) => { const box = overlay(html`<h2>Präsentation beenden?</h2><p class="ov-sub">Der Stand bleibt gespeichert. Wer an der Tafel was geantwortet hat, merkt sich Plenum nur bis zum Beenden – speichere vorher die Übersicht, wenn du sie brauchst.</p><div class="ov-actions"><button class="btn" data-x="0">Abbrechen</button><span class="bs-go"><button class="btn" data-x="pdf">${ic('users')}Ergebnisse je Kind (PDF)</button><button class="btn primary" data-x="1">Beenden</button></span></div>`, { onclose: () => res('0') }); box.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) res(b.dataset.x); }); });
+        if (go === 'pdf') return actions.childPdf();
+        closeOv();
+        if (go !== '1') return;
+        return socket.emit('host:stop', () => (nextOptions().length ? askNext(true) : onExit()));
+      }
+      if (await ask('Präsentation beenden?', isBoard() ? 'Der Stand bleibt gespeichert.' : 'Die Geräte der Klasse werden getrennt. Der Stand bleibt gespeichert.', { ok: 'Beenden' })) socket.emit('host:stop', () => (nextOptions().length ? askNext(true) : onExit()));
+    },
   };
   const changeActions = {
     jump: (el) => goto(el.value),

@@ -4,7 +4,7 @@
 import { app, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sleep, report, makeWin, js, waitFor, mustClick, shot, startTestServer, finish } from './lib.mjs';
+import { sleep, report, makeWin, js, waitFor, mustClick, shot, startTestServer, finish, pdfCalls } from './lib.mjs';
 
 const check = (c, m) => { if (!c) report(m); };
 const NAMES = ['Zeynep', 'Maximilian', 'Aylin', 'Quirin', 'Ludmilla'];
@@ -266,6 +266,37 @@ async function main() {
   const rank = await js(host, `[...document.querySelectorAll('.lrow .lnick')].map(e=>e.textContent)`);
   check(JSON.stringify(rank) === JSON.stringify(['Team Blau', 'Team Rot']) && /2 Teams/.test(await js(host, `document.getElementById('content').innerText`)), `Rangliste: ${rank}`);
   await sleep(900); await shot(host, 'f10-rangliste');
+
+  // Ergebnisse je Kind: Wer hat an der Tafel was geantwortet (erster Versuch)? Übersicht als PDF – nur auf diesem Computer
+  await mustClick(host, '[data-action="states"]', 'Speichern');
+  await waitFor(host, `document.querySelector('#ov [data-action="childPdf"]')`, 4000, 'Schaltfläche „Ergebnisse je Kind (PDF)“');
+  await mustClick(host, '#ov [data-action="childPdf"]', 'Ergebnisse je Kind');
+  for (let i = 0; i < 30 && !pdfCalls.length; i++) await sleep(100);
+  const rep = pdfCalls.length ? pdfCalls[pdfCalls.length - 1].report : null;
+  check(!!rep && rep.className === '4a' && rep.students.length === 5 && rep.rows.length >= 14, `Bericht je Kind: ${rep ? `${rep.rows.length} Zeilen` : 'fehlt'}`);
+  if (rep) {
+    const mcRow = rep.rows.find((r) => r.kind === 'Multiple Choice');
+    check(!!mcRow && mcRow.child === atTask && mcRow.answer === 'fünf' && mcRow.right === false && mcRow.task === 'Was ist 2 + 2?', `Zeile Multiple Choice: ${JSON.stringify(mcRow)}`);
+    check(rep.rows.filter((r) => r.kind === 'Zuordnen').length === 9 && rep.rows.filter((r) => r.kind === 'Zuordnen' && r.right).length === 8, 'Zuordnen: erste Versuche nicht vollständig protokolliert');
+    check(rep.rows.filter((r) => r.kind === 'Richtig / Falsch').map((r) => r.right).join() === 'false,true', `Richtig/Falsch-Zeilen: ${JSON.stringify(rep.rows.filter((r) => r.kind === 'Richtig / Falsch'))}`);
+    const qz = rep.rows.filter((r) => r.kind === 'Quizfrage');
+    check(qz.length === 2 && qz[0].right === true && /Team Blau/.test(qz[0].answer) && qz[0].child === who && qz[1].right === false, `Quiz-Zeilen: ${JSON.stringify(qz)}`);
+    check(!rep.rows.some((r) => r.child === 'Xaverius'), 'Fehlendes Kind steht im Bericht');
+    // Druckseite: Daten kommen direkt in die Seite (nicht über den Dienst); Übersicht und Einzelheiten je Kind
+    const pr = makeWin(900, 1200, 'host', 'Bericht');
+    await pr.loadURL(`${base}/print?report=1`);
+    const pres = await pr.webContents.executeJavaScript(`window.plenumReport(${JSON.stringify(rep)})`, true);
+    check(pres && pres.ok, `Bericht-Seite: ${JSON.stringify(pres)}`);
+    const sum = await js(pr, `[...document.querySelectorAll('.rsum tbody tr')].map(r=>[...r.cells].map(c=>c.textContent))`);
+    check(sum.length >= 5 && sum.some((r) => r[0] === atTask) && sum.every((r) => /^\d+ %$|^–$/.test(r[4])), `Übersicht je Kind: ${JSON.stringify(sum)}`);
+    check((await js(pr, `document.querySelectorAll('.rchild').length`)) >= 2 && /✗ falsch/.test(await js(pr, `document.body.innerText`)) && /✓ richtig/.test(await js(pr, `document.body.innerText`)), 'Einzelheiten je Kind fehlen');
+    const rpdf = await pr.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true });
+    check(rpdf.subarray(0, 4).toString() === '%PDF', 'Bericht lässt sich nicht als PDF drucken');
+    await sleep(300); await shot(pr, 'f11-bericht');
+    pr.destroy();
+  }
+  // Der Dienst hat von dem Bericht nichts erfahren
+  check(!new RegExp(NAMES.join('|')).test(JSON.stringify(srv.rooms.hostState())), 'Der Präsentationsdienst kennt nach dem Bericht Namen von Kindern');
 
   // Stand speichern, dann prüfen: Namen der Kinder stehen nur in klassen.json, gingen an kein Gerät und an keine fremde Adresse
   await js(host, `new Promise(r=>setTimeout(r,1800))`);

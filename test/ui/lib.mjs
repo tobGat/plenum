@@ -18,6 +18,9 @@ app.commandLine.appendSwitch('force-device-scale-factor', '1');
 export const clip = { text: '' };
 ipcMain.handle('copyText', (e, t) => { clip.text = String(t); return true; });
 // Vollbild wie in main.js, aber ohne echtes Fenster umzuschalten: der Test liest den Zustand hier
+// PDF-Export: kein Speichern-Dialog im Test – der Test liest hier, was exportiert werden sollte
+export const pdfCalls = [];
+ipcMain.handle('exportPdf', (e, o) => { pdfCalls.push(o); return { ok: false, canceled: true }; });
 export const fullState = { on: false };
 ipcMain.handle('fullScreen', (e, mode) => { if (mode === 'toggle') fullState.on = !fullState.on; else if (mode === 'off') fullState.on = false; return fullState.on; });
 
