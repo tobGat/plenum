@@ -147,10 +147,13 @@ export function parseLessonText(raw, { appVersion = '', media = null } = {}) {
   return { lesson: r.lesson, errors: r.errors, repairs: [...notes, ...r.repairs], truncated: wasTruncated };
 }
 
+// Erst unverändert lesen: „…“, in Texten ist gültiges JSON und darf nicht „repariert“ werden (sonst ließen sich Sicherungen nicht einlesen)
+function parseLoose(text) { const d = tryParse(text); return d === undefined ? tryParse(fixQuotes(text)) : d; }
+
 // Antwort eines KI-Chats auf den Planungs-Auftrag: Themenserie mit Platzhalter-Karten (ohne Inhalte)
 export function parseSeriesPlan(raw, opts = {}) {
   const { text } = extractJson(raw);
-  const data = text ? tryParse(fixQuotes(text)) : undefined;
+  const data = text ? parseLoose(text) : undefined;
   if (data === undefined || data === null) return { series: null, errors: ['In der Antwort wurde kein lesbarer JSON-Block gefunden.'], notes: [], order: [] };
   const r = seriesFromPlan(data, opts);
   return { ...r, order: r.series ? orderedCards(r.series).map((c) => ({ title: c.title, note: c.note || '', lesson: !!c.lesson })) : [] };
@@ -159,7 +162,7 @@ export function parseSeriesPlan(raw, opts = {}) {
 // Mehrere Lektionen (Sicherungsdatei) oder eine einzelne
 export function parseImport(raw, opts) {
   const { text } = extractJson(raw);
-  const data = text ? tryParse(fixQuotes(text)) : undefined;
+  const data = text ? parseLoose(text) : undefined;
   if (isObj(data) && data.format === 'plenum-sicherung' && Array.isArray(data.lessons)) {
     return { bundle: data.lessons.map((l) => normalizeLesson(l, opts)).filter((x) => x.lesson), series: (Array.isArray(data.series) ? data.series : []).map(normalizeSeries).filter(Boolean) };
   }

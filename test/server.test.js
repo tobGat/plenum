@@ -462,6 +462,85 @@ test('Tafelmodus: Klassenlisten bleiben lokal, Geräte können nicht beitreten, 
   await wait(80);
 });
 
+test('Robustheit: präparierte Kennungen, Lückentext im Stand, Sicherung mit Anführungszeichen, Stände je Modus, Neubeginn', async () => {
+  const lesson = { title: 'Robust', sections: [{ name: 'A' }], slides: [
+    { type: 'gap', section: 'A', title: 'Lücken', text: 'Das Wasser [[verdunstet]]. Dann fällt [[Regen|Niederschlag]].' },
+    { type: 'quiz', section: 'A', title: 'Quiz 1', question: 'Eins?', options: [{ text: 'ja', correct: true }, { text: 'nein', correct: false }], time: 20, points: 1000 },
+    { type: 'leaderboard', section: 'A', title: 'Rangliste' },
+    { type: 'poll', section: 'A', title: 'Später', question: 'A oder B?', options: ['A', 'B'] },
+  ] };
+  const R = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson }) })).json();
+  const [gap, quiz, board, poll] = R.slides;
+  await emit(host, 'host:present', { lessonId: R.id });
+
+  // Kennungen, die Eigenschaften einfacher Objekte heißen, und die virtuellen Teilnehmer des Tafelmodus sind keine Geräte
+  for (const bad of ['constructor', 'hasOwnProperty', '__proto__', 'team-1', 'tafel-0']) assert.equal((await student(bad)).r.ok, false, bad);
+  // ohne Beitritt kein Spitzname; eine Verbindung kann die Kennung nicht wechseln
+  const lone = await conn(false); sockets.push(lone);
+  assert.equal((await emit(lone, 'nick', 'Niemand')).ok, false);
+  const a = await student('robust-a1');
+  assert.equal(a.r.ok, true);
+  assert.equal((await emit(a.s, 'join', { cid: 'robust-zweite', proto: 1 })).ok, false);
+  assert.equal((await emit(a.s, 'nick', 'Anna')).ok, true);
+  // „Alle folgen“: keine Antwort auf eine Folie, die noch nicht gezeigt wurde
+  assert.equal((await emit(a.s, 'submit', { slideId: poll.id, data: { c: [0] } })).ok, false);
+
+  // Lückentext: Antwort übersteht Speichern und Laden eines Stands
+  assert.equal((await emit(a.s, 'submit', { slideId: gap.id, data: { answers: ['verdunstet', 'Regen'] } })).ok, true);
+  assert.equal((await emit(host, 'host:state')).aggs[gap.id].students, 1);
+  assert.equal((await emit(host, 'host:saveAs', 'Robust 1')).ok, true);
+  const ld = await emit(host, 'host:loadState', 'robust-1');
+  assert.equal(ld.ok, true);
+  assert.equal(ld.aggs[gap.id].students, 1, 'Lückentext-Antwort geht beim Laden nicht verloren');
+  assert.equal(ld.aggs[gap.id].done, 1);
+
+  // Rangliste bleibt lesbar, auch ohne Spitznamen (Gleichstand → Sortierung nach Namen)
+  await emit(host, 'host:slide', board.id);
+  assert.equal((await emit(host, 'host:state')).presenting, true);
+
+  // Stand aus dem Modus mit Geräten lässt sich im Tafelmodus nicht laden – und umgekehrt
+  assert.equal((await emit(host, 'host:present', { lessonId: R.id, board: { teams: ['Rot', 'Blau'] } })).presenting, true);
+  assert.equal((await emit(host, 'host:loadState', 'robust-1')).ok, false);
+  assert.ok(!(await emit(host, 'host:states')).some((x) => x.id === 'robust-1'), 'Tafelmodus bietet nur eigene Stände an');
+  assert.equal((await emit(host, 'host:boardCounts', { slideId: poll.id, counts: [3, 2] })).ok, true);
+  assert.equal((await emit(host, 'host:saveAs', 'Tafel 1')).ok, true);
+  const all = await (await api(`/states/${R.id}`)).json();
+  assert.equal(all.find((x) => x.id === 'tafel-1').board, true);
+  assert.equal(all.find((x) => x.id === 'robust-1').board, false);
+  await emit(host, 'host:present', { lessonId: R.id });
+  assert.equal((await emit(host, 'host:loadState', 'tafel-1')).ok, false);
+  assert.equal((await emit(host, 'host:present', { lessonId: R.id, stateId: '../../x' })).presenting, true); // ungültige Angabe wird übergangen
+
+  // „Neu beginnen“ ohne benannten Stand: der bisherige Stand bleibt als eigener Stand erhalten, auch wenn danach weitergearbeitet wird
+  await emit(host, 'host:present', { lessonId: R.id });
+  const b = await student('robust-b2');
+  assert.equal((await emit(b.s, 'submit', { slideId: gap.id, data: { answers: ['verdunstet', null] } })).ok, true);
+  assert.equal((await emit(host, 'host:clearRoom')).ok, true);
+  assert.equal((await emit(b.s, 'submit', { slideId: gap.id, data: { answers: [null, 'Regen'] } })).ok, true);
+  await wait(1800); // automatische Sicherung der neuen Sitzung
+  const kept = JSON.parse(fs.readFileSync(path.join(dir, 'daten', 'states', R.id, '_vorher.json'), 'utf8'));
+  assert.deepEqual(kept.subs[gap.id]['robust-b2'], ['verdunstet', null]);
+
+  // „Änderungen übernehmen“: Eine aufgelöste Quizfrage ohne Antworten zeigt nach einer Änderung nicht sofort die neue Lösung
+  await emit(host, 'host:slide', quiz.id);
+  await emit(host, 'host:quiz', { slideId: quiz.id, action: 'start' });
+  await emit(host, 'host:quiz', { slideId: quiz.id, action: 'reveal' });
+  assert.equal((await emit(host, 'host:state')).aggs[quiz.id].phase, 'revealed');
+  const changed = JSON.parse(JSON.stringify(R)); changed.slides[1].options[0].text = 'doch';
+  await api(`/lessons/${R.id}`, { method: 'PUT', body: JSON.stringify(changed) });
+  const ap = await emit(host, 'host:applyLesson', R.id);
+  assert.equal(ap.ok, true);
+  assert.notEqual(ap.aggs[quiz.id].phase, 'revealed');
+  host.emit('host:stop');
+  await wait(80);
+
+  // Sicherung und Planung mit deutschen Anführungszeichen vor einem Komma: gültiges JSON bleibt unangetastet
+  const backup = JSON.stringify({ format: 'plenum-sicherung', lessons: [{ title: 'Zitat', slides: [{ type: 'info', title: '„Hallo“, sagte er', cards: [{ title: 'A', text: 'Begriffe: „Kraft“, „Energie“' }] }] }] });
+  const pr = await (await api('/import/parse', { method: 'POST', body: JSON.stringify({ text: backup }) })).json();
+  assert.ok(Array.isArray(pr.bundle) && pr.bundle.length === 1, JSON.stringify(pr).slice(0, 300));
+  assert.equal(pr.bundle[0].lesson.slides[0].title, '„Hallo“, sagte er');
+});
+
 test('Port belegt → nächster Port im Bereich', async () => {
   const blocker = net.createServer().listen(3190, '127.0.0.1');
   await new Promise((r) => blocker.once('listening', r));

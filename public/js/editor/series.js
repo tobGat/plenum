@@ -293,7 +293,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     if (!L) return;
     await flush();
     let states = [];
-    try { states = await api(`/states/${id}`); } catch { /* keine */ }
+    try { states = (await api(`/states/${id}`)).filter((x) => !x.board); } catch { /* keine */ }
     if (!states.length) return onPresent(id);
     overlay(html`<div class="ov-ic">${ic('play')}</div><h2>${L.title}</h2><p class="ov-sub">Neu beginnen oder bei einem gespeicherten Stand weitermachen?</p>
       <div class="slots">${states.map((x) => html`<div class="slot click" data-st="${x.id}"><div class="slot-i">${ic(x.id === '_auto' ? 'refresh' : 'save')}</div><div class="slot-b"><div class="slot-n">${x.name}</div><div class="slot-m">${whenStr(x.savedAt)} · ${x.votes} Antworten</div></div><span class="btn primary">${ic('arrow')}Weitermachen</span></div>`)}</div>

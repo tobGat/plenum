@@ -175,21 +175,24 @@ export async function startServer(opts) {
     const list = Array.isArray(req.body?.lessons) ? req.body.lessons : [req.body?.lesson];
     const mode = req.body?.mode, withSeries = Array.isArray(req.body?.series), idMap = {};
     try {
-      const saved = (withSeries ? list.filter(Boolean) : list).map((raw) => {
+      // erst alles prüfen, dann speichern – ein Fehler mittendrin ließe sonst einen halben Import zurück
+      const ready = (withSeries ? list.filter(Boolean) : list).map((raw) => {
         const r = normalizeLesson(raw, { appVersion });
         if (!r.lesson) throw new Error(r.errors.join(' '));
-        let L = r.lesson;
+        if (mode === 'replace' && presentingId() === r.lesson.id) throw new Error('Diese Lektion wird gerade präsentiert.');
+        return r.lesson;
+      });
+      const readySeries = withSeries ? req.body.series.map((raw) => { const S = normalizeSeries(raw); if (!S) throw new Error('Ungültige Themenserie'); return S; }) : [];
+      const saved = ready.map((lesson) => {
+        let L = lesson;
         const oldId = L.id;
-        if (mode === 'replace' && presentingId() === L.id) throw new Error('Diese Lektion wird gerade präsentiert.');
         if (mode === 'copy' || (mode !== 'replace' && store.has(L.id))) L = withNewIds(L);
         else if (mode === 'replace' && !L.card) { const old = store.get(L.id); if (old && old.card) L.card = old.card; } // z. B. nach „Mit KI überarbeiten“: Farbe und Grafik der Karte behalten
-        idMap[oldId] = L.id;
+        if (!(oldId in idMap)) idMap[oldId] = L.id;
         return store.save(L);
       });
       if (withSeries) { // Themenserien: Karten auf die (eventuell als Kopie) angelegten Lektionen zeigen lassen
-        const series = req.body.series.map((raw) => {
-          const S = normalizeSeries(raw);
-          if (!S) throw new Error('Ungültige Themenserie');
+        const series = readySeries.map((S) => {
           S.cards.forEach((c) => { if (c.lesson && idMap[c.lesson]) c.lesson = idMap[c.lesson]; });
           return store.createSeries(S);
         });
@@ -198,7 +201,7 @@ export async function startServer(opts) {
       res.json(saved.length === 1 ? saved[0] : saved);
     } catch (e) { fail(res, 400, e.message); }
   });
-  api.get('/states/:lessonId', (req, res) => res.json(store.statesOf(req.params.lessonId)));
+  api.get('/states/:lessonId', (req, res) => res.json(/^[\w-]{1,80}$/.test(req.params.lessonId) ? store.statesOf(req.params.lessonId) : []));
   // Stand löschen (':stateId' = '_all' löscht alle Stände der Lektion)
   api.delete('/states/:lessonId/:stateId', (req, res) => {
     const { lessonId, stateId } = req.params;

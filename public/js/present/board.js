@@ -33,7 +33,8 @@ function makeTeams(names, n) {
 }
 
 // ---------- Start an der Tafel: Klasse, wer fehlt, Teams, Stand ----------
-export async function showBoardSetup({ api, lessonId, title, states = [], onStart }) {
+export async function showBoardSetup({ api, lessonId, title, states: allStates = [], onStart }) {
+  const states = allStates.filter((x) => x.board); // nur Stände aus dem Tafelmodus
   let classes = [], hasQuiz = false;
   try { [classes, hasQuiz] = await Promise.all([api('/classes'), api(`/lessons/${lessonId}`).then((L) => L.slides.some((s) => s.type === 'quiz'))]); } catch (e) { toast(e.message, 'err'); }
   let last = '';

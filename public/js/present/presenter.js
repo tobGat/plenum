@@ -294,7 +294,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     loadState: (el) => socket.emit('host:loadState', el.dataset.id, (r) => { if (r && r.ok) { closeOv(); applyState(r); toast('Stand geladen'); } else toast('Der Stand konnte nicht geladen werden.', 'err'); }),
     delState: async (el) => { if (await ask(`Stand „${el.dataset.name}“ löschen?`, 'Das lässt sich nicht rückgängig machen.', { ok: 'Löschen', danger: true })) socket.emit('host:deleteState', el.dataset.id, (r) => { if (r && r.ok) { S.slot = r.slot; renderRoom(); } showStates(); }); else showStates(); },
     saveState: (el) => socket.emit('host:saveAs', el.querySelector('input').value, (r) => { if (r && r.ok) { S.slot = r.slot; savedAt = Date.now(); renderRoom(); showStates(); toast(`Gespeichert als „${r.slot.name}“`); } else toast(r?.error || 'Speichern nicht möglich', 'err'); }),
-    clearRoom: async () => { if (await ask('Neu beginnen?', S.slot ? `„${S.slot.name}“ bleibt gespeichert.` : 'Der bisherige Stand wird als „Letzte Sitzung“ gesichert.', { ok: 'Neu beginnen' })) socket.emit('host:clearRoom', (r) => { if (r && r.ok) applyState(r); }); },
+    clearRoom: async () => { if (await ask('Neu beginnen?', S.slot ? `„${S.slot.name}“ bleibt gespeichert.` : 'Der bisherige Stand wird als „Vor dem Neubeginn“ gesichert.', { ok: 'Neu beginnen' })) socket.emit('host:clearRoom', (r) => { if (r && r.ok) applyState(r); }); },
     exit: async () => {
       // Tafelmodus mit Antworten: vor dem Beenden die Übersicht je Kind anbieten (danach sind die Zuordnungen weg)
       if (isBoard() && boardLog().length && boardLog().some((r) => r.child)) {

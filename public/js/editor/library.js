@@ -241,7 +241,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   async function choosePresent(id) {
     const L = lessons.find((x) => x.id === id);
     let states = [];
-    try { states = await api(`/states/${id}`); } catch { /* keine */ }
+    try { states = (await api(`/states/${id}`)).filter((x) => !x.board); } catch { /* keine */ } // Stände aus dem Tafelmodus gehören dorthin
     if (!states.length) return onPresent(id);
     stateDialog(L, states);
   }

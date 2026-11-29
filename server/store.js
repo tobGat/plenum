@@ -10,6 +10,10 @@ const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 
 const okId = (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
 
 // Atomar schreiben; OneDrive & Virenscanner sperren Dateien kurz → mehrfach versuchen
+// Stand aus dem Tafelmodus? Ältere Stände tragen kein Kennzeichen – dort verraten es die virtuellen Teilnehmer.
+export const stateIsBoard = (d) => (isObj(d) && typeof d.board === 'boolean' ? d.board
+  : isObj(d) && isObj(d.subs) && Object.values(d.subs).some((per) => isObj(per) && Object.keys(per).some((c) => /^(tafel|team|hand|wort)-/.test(c))));
+
 export function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
@@ -62,7 +66,10 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       try {
         const d = readJson(file);
         let id = okId(d.id) ? d.id : null;
-        if (!id || index.has(id)) { // Konfliktkopie (z. B. OneDrive) → eigene ID
+        // Fehlende oder doppelte Folien-Kennungen (z. B. von Hand abgelegte Datei) einmal festschreiben – sonst entstünden bei jedem Lesen neue, und Stände fänden ihre Folien nicht mehr
+        const parts = [...(Array.isArray(d.slides) ? d.slides : []), ...(Array.isArray(d.sections) ? d.sections : [])].filter(isObj), partIds = parts.map((x) => x.id);
+        const looseIds = !partIds.every(okId) || new Set(partIds).size !== partIds.length;
+        if (!id || index.has(id) || looseIds) { // Konfliktkopie (z. B. OneDrive) → eigene ID
           const fixed = normalizeLesson(d, { keepBroken: true, keepEmptySections: true }).lesson;
           if (!fixed) continue;
           const copy = index.has(fixed.id) ? withNewIds(fixed) : fixed;
@@ -222,7 +229,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       let out = [];
       try {
         out = fs.readdirSync(d).filter((f) => f.endsWith('.json')).map((f) => {
-          try { const s = readJson(path.join(d, f)); return { id: f.slice(0, -5), name: String(s.name || f), savedAt: String(s.savedAt || ''), slideId: s.slideId, votes: Object.values(s.subs || {}).reduce((n, x) => n + Object.keys(x || {}).length, 0) }; } catch { return null; }
+          try { const s = readJson(path.join(d, f)); return { id: f.slice(0, -5), name: String(s.name || f), savedAt: String(s.savedAt || ''), slideId: s.slideId, board: stateIsBoard(s), votes: Object.values(s.subs || {}).reduce((n, x) => n + Object.keys(x || {}).length, 0) }; } catch { return null; }
         }).filter(Boolean);
       } catch { /* noch keine */ }
       return out.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
