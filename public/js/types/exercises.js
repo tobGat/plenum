@@ -56,7 +56,7 @@ export const truefalse = {
     const rows = d.items.map((it, i) => {
       const a = st[i], done = a !== null && a !== undefined;
       if (done) { n++; if (a === it.correct) ok++; }
-      const b = (v, l) => { const pick = done && a === v; return html`<button class="choice${pick ? (a === it.correct ? ' good' : ' bad') : ''}${done && !pick && v === it.correct ? ' right' : ''}" ${done ? 'disabled' : ''} data-action="t:answer" data-i="${i}" data-v="${v}">${l}</button>`; };
+      const b = (v, l) => { const pick = done && a === v; return html`<button class="choice${pick ? (a === it.correct ? ' good' : ' bad') : ''}${done && !pick && v === it.correct ? ' right' : ''}" ${done ? 'disabled' : ''} data-action="t:answer" data-i="${i}" data-v="${String(v)}">${l}</button>`; };
       return html`<div class="item anim ${done ? (a === it.correct ? 'ok' : 'no') : ''}" style="--i:${i + 1}"><span class="inr">${done ? ic(a === it.correct ? 'check' : 'x') : i + 1}</span><div class="tx">${it.text}</div><div class="choices">${b(true, d.labels[0])}${b(false, d.labels[1])}</div>${done && it.explanation ? html`<div class="ex">${it.explanation}</div>` : ''}</div>`;
     });
     return withChart(d.chart, c.key, html`<div class="qbox anim">${md(d.question)}</div><div class="items">${rows}</div>${n === d.items.length ? scoreBox(ok, n) : ''}`, d.source);

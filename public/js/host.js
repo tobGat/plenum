@@ -44,7 +44,7 @@ async function boot() {
   }
   function showPresenter(state) {
     destroy(); setHash('#/present'); kind = 'present';
-    view = createPresenter({ root, socket, api, info, onExit: goBack, seriesId: fromSeries, onNext: (lessonId, sid, board) => present(lessonId, undefined, board) });
+    view = createPresenter({ root, socket, api, info, onExit: goBack, seriesId: fromSeries, onNext: (lessonId, sid, board) => present(lessonId, undefined, board, goBack) });
     view.show(state);
   }
   async function showModeration() {
@@ -53,9 +53,10 @@ async function boot() {
     view = createModeration({ root, socket });
   }
   // board: Tafelmodus ohne Geräte ({ teams: [Teamnamen] }) – sonst die Präsentation mit Geräten der Klasse
-  function present(lessonId, stateId, board) {
+  // onFail: beim Wechsel zum nächsten Thema ist die bisherige Präsentation schon beendet – scheitert der Start, zurück zur Übersicht
+  function present(lessonId, stateId, board, onFail) {
     socket.emit('host:present', { lessonId, stateId, board }, (st) => {
-      if (!st || st.error) return toast(st?.error || 'Präsentation konnte nicht gestartet werden', 'err');
+      if (!st || st.error) { toast(st?.error || 'Präsentation konnte nicht gestartet werden', 'err'); if (onFail) onFail(); return; }
       showPresenter(st);
     });
   }

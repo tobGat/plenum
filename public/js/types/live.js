@@ -80,7 +80,7 @@ export const scale = {
     // Noch keine Antworten: die Aussagen groß zum Vorlesen, die Auswertung erscheint mit der ersten Antwort
     if (!a.students) {
       return html`${s.question ? html`<div class="qbox anim">${md(s.question)}</div>` : ''}<ol class="scwait${s.statements.length >= 4 ? ' two' : ''}">${s.statements.map((st, i) => html`<li class="card anim" style="--i:${i + 1}"><span class="scn">${i + 1}</span><span>${st}</span></li>`)}</ol>
-        <div class="scwait-f anim" style="--i:${s.statements.length + 1}">${keyHtml}<span class="scwait-t">${ic('clock')}Wartet auf Antworten …</span></div>${discussion(s, s.statements.length + 2)}`;
+        <div class="scwait-f anim" style="--i:${s.statements.length + 1}">${keyHtml}<span class="scwait-t">${ic('clock')}${c.board ? 'Noch keine Stimmen gezählt' : 'Wartet auf Antworten …'}</span></div>${discussion(s, s.statements.length + 2)}`;
     }
     // Vorher/Nachher: frühere Skala derselben Lektion mit gleichen Aussagen
     const before = c.lesson && c.aggOf ? scaleBefore(c.lesson, s) : null, ba = before ? c.aggOf(before.slideId) : null;
@@ -102,7 +102,7 @@ export const scale = {
   student(d, c) {
     const vals = c.local.vals || (c.local.vals = d.mine ? d.mine.slice() : d.statements.map(() => null));
     return html`${d.question ? html`<div class="qbox anim">${md(d.question)}</div>` : ''}${d.statements.map((st, i) => html`<div class="card scale-q anim" style="--i:${i + 1}"><p class="sq-t">${st}</p>
-      <div class="sq-btns" role="radiogroup">${Array.from({ length: d.steps }, (_, k) => html`<button class="sq-b${vals[i] === k + 1 ? ' on' : ''}" role="radio" aria-checked="${vals[i] === k + 1}" data-action="t:rate" data-i="${i}" data-v="${k + 1}" style="--sc:${stepColor(k, d.steps)}">${k + 1}</button>`)}</div>
+      <div class="sq-btns" role="radiogroup">${Array.from({ length: d.steps }, (_, k) => html`<button class="sq-b${vals[i] === k + 1 ? ' on' : ''}" role="radio" aria-checked="${String(vals[i] === k + 1)}" data-action="t:rate" data-i="${i}" data-v="${k + 1}" style="--sc:${stepColor(k, d.steps)}">${k + 1}</button>`)}</div>
       <div class="sr-lab"><span>${d.minLabel}</span><span>${d.maxLabel}</span></div></div>`)}
       ${vals.some((v) => v !== null) ? fb(true, `Gespeichert.${c.canChange ? ' Du kannst deine Bewertung noch ändern.' : ''}`) : ''}`;
   },

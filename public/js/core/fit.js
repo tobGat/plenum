@@ -22,6 +22,8 @@ export function fit(ct) {
 
 export function autoFit(ct) {
   let t = null;
-  addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => fit(ct), 120); });
+  const onResize = () => { clearTimeout(t); t = setTimeout(() => fit(ct), 120); };
+  addEventListener('resize', onResize);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fit(ct));
+  return () => { clearTimeout(t); removeEventListener('resize', onResize); }; // abmelden, wenn die Ansicht geschlossen wird
 }

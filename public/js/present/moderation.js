@@ -42,7 +42,7 @@ export function createModeration({ root, socket }) {
     clearRanking: () => { if (confirm('Rangliste und alle Quiz-Antworten löschen?')) socket.emit('host:clearRanking'); },
   })];
   const load = () => socket.emit('host:state', (st) => { S = st; render(); });
-  const handlers = { agg: (d) => { if (S && S.aggs) { S.aggs[d.slideId] = d.data; if (d.slideId === S.slideId) render(); } }, slideChanged: (d) => { if (S) { S.slideId = d.slideId; S.locked = 0; render(); } }, locked: (d) => { if (S && d.slideId === S.slideId && S.locked !== d.n) { S.locked = d.n; render(); } }, players: (p) => { if (S) { S.players = p; render(); } }, online: (n) => { if (S) { S.online = n; render(); } }, away: (n) => { if (S && S.away !== n) { S.away = n; render(); } } };
+  const handlers = { room: () => load(), agg: (d) => { if (S && S.aggs) { S.aggs[d.slideId] = d.data; if (d.slideId === S.slideId) render(); } }, slideChanged: (d) => { if (S) { S.slideId = d.slideId; S.locked = 0; render(); } }, locked: (d) => { if (S && d.slideId === S.slideId && S.locked !== d.n) { S.locked = d.n; render(); } }, players: (p) => { if (S) { S.players = p; render(); } }, online: (n) => { if (S) { S.online = n; render(); } }, away: (n) => { if (S && S.away !== n) { S.away = n; render(); } } };
   Object.entries(handlers).forEach(([e, f]) => socket.on(e, f));
   socket.on('connect', load);
   load();

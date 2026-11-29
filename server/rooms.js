@@ -220,12 +220,14 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       io.to('w').emit('start');
       io.to('s').emit('lesson', { outline: outline(lesson), title: lesson.title, theme: lesson.theme || 'standard' });
       pushAll();
+      toHost('room');
       return hostState();
     },
     stop() {
       if (!room) return;
       flush(); stopTimers();
       room = null;
+      toHost('room');
       io.to('s').emit('stopped');
       for (const so of studentSockets()) { so.leave('s'); so.join('w'); }
     },
@@ -315,6 +317,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       loadState(stateId, d);
       attachConnected();
       pushAll();
+      toHost('room');
       return { ok: true, ...hostState() };
     },
     deleteState(stateId) {
@@ -334,6 +337,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       stopTimers();
       Object.assign(room, { slideId: room.lesson.slides[0].id, sync: true, subs: {}, meta: {}, chg: {}, orphans: {}, orphanFps: {}, changed: [], slot: null, autoSaved: false, pos: {}, timers: {} });
       pushAll();
+      toHost('room');
       return { ok: true, ...hostState() };
     },
     // Lektion während der Präsentation geändert („Änderungen übernehmen“): Antworten geänderter Folien verwerfen
@@ -353,6 +357,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       dirty();
       io.to('s').emit('lesson', { outline: outline(lesson), title: lesson.title, theme: lesson.theme || 'standard' });
       pushAll();
+      toHost('room');
       return { ok: true, ...hostState() };
     },
 

@@ -48,8 +48,12 @@ function join() {
     if (r.reload) { location.reload(); return; }
     if (!r.ok) {
       joined = false;
-      if (r.full) return waiting('Die Klasse ist voll', 'Es sind bereits sehr viele Geräte verbunden.');
-      if (r.board) return waiting('Heute ohne Geräte', 'Diese Stunde läuft an der Tafel. Schau nach vorne – du brauchst dein Gerät gerade nicht.');
+      if (r.full || r.board) { // ab und zu nachsehen, ob sich das geändert hat
+        if (r.full) waiting('Die Klasse ist voll', 'Es sind bereits sehr viele Geräte verbunden.');
+        else waiting('Heute ohne Geräte', 'Diese Stunde läuft an der Tafel. Schau nach vorne – du brauchst dein Gerät gerade nicht.');
+        waitTimer = setTimeout(join, 15000);
+        return;
+      }
       waiting('Gleich geht es los', 'Die Präsentation ist noch nicht gestartet. Diese Seite verbindet sich automatisch, sobald es losgeht.');
       waitTimer = setTimeout(join, 4000);
       return;
@@ -127,7 +131,8 @@ function show(p, keepLocal = false) {
   const L = local[p.id] || (local[p.id] = {});
   // Lehrkraft hat zurückgesetzt oder das Quiz neu gestartet → eigene Eingaben verwerfen
   // … oder die Antwort ist fixiert (zu oft geändert) → die gezählte Antwort vom Server zeigen
-  if (prevSame && !keepLocal && ((p.data.mine == null && L._sub) || (p.lock && p.lock.locked) || (p.type === 'quiz' && (p.data.phase === 'ready' || p.data.phase === 'idle')))) for (const k in L) delete L[k];
+  // … oder die Eingabe stammt aus einer früheren Runde (der Dienst kennt keine Antwort mehr)
+  if (!keepLocal && ((p.data.mine == null && L._sub) || (prevSame && ((p.lock && p.lock.locked) || (p.type === 'quiz' && (p.data.phase === 'ready' || p.data.phase === 'idle')))))) for (const k in L) delete L[k];
   render(p.id !== lastId);
 }
 
@@ -172,6 +177,8 @@ function ctx() {
         if (!err && r && r.locked) toast('Deine Antwort ist fixiert – sie lässt sich bei dieser Aufgabe nicht mehr ändern.');
         else if (err || !r || !r.ok) toast(err ? 'Keine Verbindung – bitte nochmal versuchen.' : 'Das hat nicht geklappt. Ist die Frage noch offen?', 'err');
         // Sperre gegen ständiges Umstimmen: verbleibende Änderungen merken und ansagen
+        // die gezählte Antwort merken – sonst gälte die Folie beim nächsten Abgleich als „geändert“ und würde neu gezeichnet
+        if (!err && r && r.ok && r.mine !== undefined && P && P.id === p.id && P.data) P.data.mine = r.mine;
         if (!err && r && r.ok && r.lock && P && P.id === p.id) {
           const before = P.lock ? P.lock.left : r.lock.max;
           P.lock = r.lock;
@@ -206,7 +213,8 @@ socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textCont
 socket.on('hostSlide', (i) => { hostIndex = i; renderRoom(); });
 socket.on('nick', (n) => { nick = n || ''; saveNick(nick); renderRoom(); if (!nick && joined && outline.some((o) => NAMED.includes(o.type))) askNick('Bitte wähle einen neuen Spitznamen.'); });
 socket.on('nickRules', (d) => { freeNicks = !!d.freeNicks; renderRoom(); });
-socket.on('stopped', () => { joined = false; waiting('Die Präsentation ist beendet', 'Sobald die Lehrkraft wieder startet, verbindet sich diese Seite automatisch.'); });
+socket.on('stopped', () => { joined = false; for (const k in local) delete local[k]; // Eingaben gehören zur beendeten Präsentation
+  waiting('Die Präsentation ist beendet', 'Sobald die Lehrkraft wieder startet, verbindet sich diese Seite automatisch.'); });
 socket.on('disconnect', (reason) => {
   if (joined) waiting('Verbindung unterbrochen', 'Die Seite verbindet sich automatisch wieder, sobald die Präsentation erreichbar ist.');
   if (reason === 'io server disconnect') socket.connect(); // vom Server getrennt: socket.io verbindet dann nicht von selbst neu

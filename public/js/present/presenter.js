@@ -7,19 +7,21 @@ import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, th
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
 import { TYPES } from '/shared/types/index.js';
-import { boardSession, showWheel, logBoard, boardLog, boardReport } from './board.js';
+import { boardSession, showWheel, logBoard, boardLog, boardReport, boardTopic, endBoardSession } from './board.js';
 import { BOARD } from '../types/board.js';
 
 const SELF = ['mc', 'truefalse', 'sort'];
 // Tafelmodus: Diese Aufgaben werden direkt an der Tafel gelöst (mit der Darstellung der Schülergeräte)
 const BOARD_TASKS = ['mc', 'truefalse', 'sort', 'gap', 'task'];
 
-export function createPresenter({ root, socket, api, info, onExit, onNext, seriesId }) {
+export function createPresenter({ root, socket, api, info, onExit: leave, onNext, seriesId }) {
+  let alive = true;
+  const onExit = () => { endBoardSession(); leave(); }; // die Namen der Tafel-Sitzung enden mit der Präsentation
   // Liegt die Lektion in einer Themenserie, wird am Ende gefragt, ob es mit dem nächsten Thema weitergehen soll
   let nextInfo = [];
   async function loadNext() {
     try { const list = await api(`/lessons/${S.lesson.id}/next`); nextInfo = list.sort((a, b) => (b.seriesId === seriesId) - (a.seriesId === seriesId)); } catch { nextInfo = []; }
-    if (S) render();
+    if (alive && S) render();
   }
   const nextOptions = () => { const first = nextInfo[0]; return first && (first.seriesId === seriesId || nextInfo.length === 1) ? [first] : nextInfo; };
   // stopped = die Präsentation ist schon beendet (Frage beim Beenden); sonst Frage auf der letzten Folie
@@ -30,12 +32,13 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     const box = overlay(html`<div class="ov-ic">${ic('arrow')}</div><h2>Mit dem nächsten Thema fortsetzen?</h2>
       ${groups.map((g) => html`<p class="ov-sub">„${S.lesson.title}“ gehört zur Themenserie <b>„${g.seriesTitle}“</b>. ${g.next.length === 1 ? 'Danach kommt:' : 'Danach geht es hier weiter:'}</p>
         <div class="menu nextmenu">${g.next.map((n) => html`<button class="btn primary" data-next="${n.lesson}" data-series="${g.seriesId}">${ic('play')}<span>${n.title}${n.skipped.length ? html`<small>übersprungen (noch ohne Präsentation): ${n.skipped.join(', ')}</small>` : ''}</span></button>`)}</div>`)}
-      <p class="muted small">Die Geräte der Klasse wechseln von selbst mit. Der Stand dieser Lektion bleibt gespeichert.</p>
-      <div class="ov-actions">${stopped ? '' : html`<button class="btn" data-next="_stay">Hier bleiben</button>`}<button class="btn" data-next="_back" title="${stopped ? '' : 'Beendet die Präsentation; der Stand bleibt gespeichert'}">${ic('arrowl')}${seriesId ? 'Zurück zur Themenserie' : 'Zurück zur Übersicht'}</button></div>`, { closable: !stopped });
+      <p class="muted small">${S.board ? '' : 'Die Geräte der Klasse wechseln von selbst mit. '}Der Stand dieser Lektion bleibt gespeichert.${!stopped && childResults() ? (S.board ? ' Wer an der Tafel was geantwortet hat, merkt sich Plenum nur bis zum Wechsel.' : ' Die Auswertung je Spitzname lässt sich nur jetzt noch speichern.') : ''}</p>
+      <div class="ov-actions">${stopped ? '' : html`<button class="btn" data-next="_stay">Hier bleiben</button>`}${!stopped && childResults() ? html`<button class="btn" data-next="_pdf">${ic('users')}Ergebnisse je ${S.board ? 'Kind' : 'Spitzname'} (PDF)</button>` : ''}<button class="btn" data-next="_back" title="${stopped ? '' : 'Beendet die Präsentation; der Stand bleibt gespeichert'}">${ic('arrowl')}${seriesId ? 'Zurück zur Themenserie' : 'Zurück zur Übersicht'}</button></div>`, { closable: !stopped });
     box.addEventListener('click', (e) => {
       const b = e.target.closest('[data-next]'); if (!b) return;
       const v = b.dataset.next;
       if (v === '_stay') closeOv();
+      else if (v === '_pdf') actions.childPdf();
       else if (v === '_back') { closeOv(); if (stopped) onExit(); else socket.emit('host:stop', () => onExit()); } // zurück dorthin, wo gestartet wurde
       else startNext(v, b.dataset.series);
     });
@@ -46,6 +49,9 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
   const blocal = {}; // Tafelmodus: Eingaben an der Tafel je Folie
   let focusAdd = false;
   const isBoard = () => !!(S && S.board);
+  // Gibt es eine Auswertung je Kind bzw. Spitzname, die mit dem Beenden verloren ginge?
+  const childResults = () => !!(window.plenumApp && window.plenumApp.exportPdf) && (isBoard() ? boardLog().some((r) => r.child)
+    : (S.players || []).length > 0 && S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type) && S.aggs[x.id] && (S.aggs[x.id].done || S.aggs[x.id].n || S.aggs[x.id].students)));
 
   root.innerHTML = String(html`<div id="app" class="present">
     <header id="hd"><div class="brand">${raw(logo())}<span class="chap" id="hchap"></span></div><div class="secpill" id="hsec"></div><div class="hspace"></div><div id="hroom"></div><div id="hnum"></div></header>
@@ -53,7 +59,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     <main id="content" tabindex="-1"></main>
     <nav><button class="nb" id="prev" data-action="prev">${ic('arrowl')}<span>Zurück</span></button><div id="dots"></div><button class="nb" id="next" data-action="next"><span>Weiter</span>${ic('arrow')}</button></nav></div>`);
   const $ = (id) => document.getElementById(id), content = $('content');
-  autoFit(content);
+  const offFit = autoFit(content);
 
   const cur = () => S.lesson.slides.find((s) => s.id === S.slideId) || S.lesson.slides[0];
   const secOf = (s) => S.lesson.sections.find((x) => x.id === s.section) || S.lesson.sections[0];
@@ -120,7 +126,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     const idx = S.lesson.slides.indexOf(s), n = S.lesson.slides.length;
     $('hnum').innerHTML = `<b>${idx + 1}</b> / ${n}`;
     $('pbar').style.width = `${((idx + 1) / n) * 100}%`;
-    $('tabs').innerHTML = String(html`${S.lesson.sections.filter((x) => S.lesson.slides.some((y) => y.section === x.id)).map((x) => html`<button class="${x.id === sec.id ? 'on' : ''}" style="--tc:${colorOf(x.color).c}" data-action="sec" data-id="${x.id}" role="tab" aria-selected="${x.id === sec.id}"><i></i>${x.name}</button>`)}`);
+    $('tabs').innerHTML = String(html`${S.lesson.sections.filter((x) => S.lesson.slides.some((y) => y.section === x.id)).map((x) => html`<button class="${x.id === sec.id ? 'on' : ''}" style="--tc:${colorOf(x.color).c}" data-action="sec" data-id="${x.id}" role="tab" aria-selected="${String(x.id === sec.id)}"><i></i>${x.name}</button>`)}`);
     $('dots').innerHTML = String(html`<select id="jump" aria-label="Folie wählen" data-change="jump">${S.lesson.sections.map((x) => html`<optgroup label="${x.name}">${S.lesson.slides.map((y, j) => (y.section === x.id ? html`<option value="${y.id}" ${y.id === s.id ? 'selected' : ''}>${j + 1}. ${y.title}</option>` : ''))}</optgroup>`)}</select>`);
     $('prev').disabled = idx === 0; const more = idx === n - 1 && nextOptions().length > 0; // letzte Folie: weiter in der Themenserie
     $('next').disabled = idx === n - 1 && !more;
@@ -239,7 +245,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
         <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() ? (boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : '') : S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type)) ? html`<button class="btn" data-action="childPdf" title="Aufgaben und Quizfragen: richtig oder falsch je Spitzname. Umfragen, Skalen, Wortwolken und offene Antworten bleiben anonym.">${ic('users')}Ergebnisse je Spitzname (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
     });
   }
-  const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; for (const k in local) delete local[k]; lastId = null; render(); } };
+  const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); } };
 
   const actions = {
     prev: () => go(-1), next: () => go(1),
@@ -286,6 +292,7 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
         if (!r || !r.ok) return toast('Die Antwort wurde nicht gezählt. Läuft die Frage noch?', 'err');
         (prefs[s.id] || (prefs[s.id] = {})).boardResult = { team: r.team >= 0 ? S.board.teams[r.team] : '', right: r.right, points: r.points, choice: +el.dataset.i };
         logBoard({ no: S.lesson.slides.indexOf(s) + 1, slide: s.title, kind: TYPES.quiz.label, task: s.question, answer: `${s.options[+el.dataset.i].text}${r.team >= 0 ? ` (${S.board.teams[r.team]})` : ''}`, right: r.right });
+        refresh(); // die Auswertung kam schon vor dieser Bestätigung an
       });
     },
     reset: async () => { if (await ask('Ergebnisse zurücksetzen?', 'Die Antworten zu dieser Folie werden gelöscht. Die Klasse kann sie noch einmal beantworten.', { ok: 'Zurücksetzen', danger: true })) { const s = cur(); delete blocal[s.id]; if (prefs[s.id]) { delete prefs[s.id].bidx; delete prefs[s.id].bresult; delete prefs[s.id].boardResult; } socket.emit('host:reset', s.id); if (isBoard()) renderBody(true); S.changed = (S.changed || []).filter((x) => x !== s.id); } },
@@ -332,9 +339,9 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
   const undel = [delegate(document.body, 'click', handlers), delegate(document.body, 'submit', handlers), delegate(document.body, 'change', chHandlers, 'change')];
 
   let bdrag = null, noClick = 0;
-  const onBDown = (e) => { const el = e.target.closest('[data-bdrag]'); if (!el || !isBoard() || e.button > 0) return; bdrag = { el, v: el.dataset.bdrag, x: e.clientX, y: e.clientY, ghost: null }; };
+  const onBDown = (e) => { const el = e.target.closest('[data-bdrag]'); if (!el || !isBoard() || e.button > 0) return; if (bdrag) return; bdrag = { el, v: el.dataset.bdrag, x: e.clientX, y: e.clientY, ghost: null, pid: e.pointerId }; };
   const onBMove = (e) => {
-    if (!bdrag) return;
+    if (!bdrag || e.pointerId !== bdrag.pid) return; // ein zweiter Finger zieht nicht mit
     if (!bdrag.ghost) {
       if (Math.hypot(e.clientX - bdrag.x, e.clientY - bdrag.y) < 10) return;
       const r = bdrag.el.getBoundingClientRect(), g = bdrag.el.cloneNode(true);
@@ -348,10 +355,11 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
     if (t) t.classList.add('bover');
   };
   const onBUp = (e) => {
-    if (!bdrag) return;
+    if (!bdrag || e.pointerId !== bdrag.pid) return;
     const d = bdrag; bdrag = null;
     if (!d.ghost) return; // nur angetippt → normales Klick-Ereignis
     d.ghost.remove(); d.el.classList.remove('dragging'); noClick = Date.now();
+    if (e.type === 'pointercancel') { content.querySelectorAll('.bover').forEach((x) => x.classList.remove('bover')); return; } // abgebrochen: nichts ablegen
     const over = document.elementFromPoint(e.clientX, e.clientY), t = over && over.closest('[data-bdrop]'), s = cur();
     content.querySelectorAll('.bover').forEach((x) => x.classList.remove('bover'));
     if (t && BOARD[s.type] && BOARD[s.type].dragDrop) BOARD[s.type].dragDrop(boardCtx(s), d.v, t.dataset.bdrop);
@@ -392,9 +400,9 @@ export function createPresenter({ root, socket, api, info, onExit, onNext, serie
 
   window.plenumApp?.setPresenting?.(true);
   return {
-    show(state) { S = state; lastId = null; render(); if (!state.board && !(state.online > 0)) showJoin(); loadNext(); },
+    show(state) { S = state; lastId = null; if (state.board) boardTopic(state.lesson.id); render(); if (!state.board && !(state.online > 0)) showJoin(); loadNext(); },
     update(state) { applyState(state); },
-    destroy() { offBoardDrag(); offs.forEach((f) => f()); undel.forEach((f) => f()); clearInterval(ticker); document.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onDocFull); if (offFull) offFull(); leaveFull(); window.plenumApp?.setPresenting?.(false); },
+    destroy() { alive = false; offFit(); offBoardDrag(); offs.forEach((f) => f()); undel.forEach((f) => f()); clearInterval(ticker); document.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onDocFull); if (offFull) offFull(); leaveFull(); window.plenumApp?.setPresenting?.(false); },
     get state() { return S; },
   };
 }

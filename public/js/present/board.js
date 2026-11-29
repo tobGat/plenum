@@ -17,6 +17,8 @@ export const endBoardSession = () => { session = null; };
 // für die Übersicht „Ergebnisse je Kind“ (PDF), die die Lehrkraft am Ende selbst speichern kann.
 export function logBoard(entry) { if (session) { session.log = session.log || []; if (session.log.length < 2000) session.log.push({ ...entry, child: entry.child || session.current || '' }); } }
 export const boardLog = () => (session && session.log) || [];
+// Neues Thema (z. B. „weiter mit dem nächsten Thema der Serie“): Die Klasse bleibt, das Protokoll beginnt neu
+export function boardTopic(lessonId) { if (session && session.lessonId !== lessonId) { if (session.lessonId) { session.log = []; session.current = ''; } session.lessonId = lessonId; } }
 export function boardReport(lessonTitle) {
   return { title: String(lessonTitle || ''), className: session ? session.className : '', date: new Date().toLocaleDateString('de-AT'),
     students: session ? [...session.students] : [], rows: boardLog().map((r) => ({ no: r.no, slide: r.slide, kind: r.kind, child: r.child, task: r.task, answer: r.answer, right: !!r.right })) };
@@ -68,6 +70,7 @@ export async function showBoardSetup({ api, lessonId, title, states: allStates =
   const box = overlay(body(), { wide: true });
   const keep = () => { const n = box.querySelector('#bsName'), t = box.querySelector('#bsText'), s2 = box.querySelector('#bsState'); if (n) st.name = n.value; if (t) st.text = t.value; if (s2) st.state = s2.value; };
   const redraw = () => { keep(); box.innerHTML = String(body()); };
+  const keepState = () => { const s2 = box.querySelector('#bsState'); if (s2) st.state = s2.value; };
   // Liste speichern (auf diesem Computer); liefert false, wenn etwas fehlt
   async function saveList() {
     keep();
@@ -94,11 +97,18 @@ export async function showBoardSetup({ api, lessonId, title, states: allStates =
     onStart(st.state || undefined, { teams: teams.map((t) => t.name) });
   };
   box.addEventListener('change', (e) => {
-    if (e.target.id === 'bsClass') { st.id = e.target.value; load(); box.innerHTML = String(body()); const n = box.querySelector('#bsName'); if (n) n.focus(); }
+    if (e.target.id === 'bsClass') { keepState(); st.id = e.target.value; load(); box.innerHTML = String(body()); const n = box.querySelector('#bsName'); if (n) n.focus(); }
   });
   box.addEventListener('click', async (e) => {
     const ab = e.target.closest('[data-absent]'), tm = e.target.closest('[data-teams]'), mv = e.target.closest('[data-move]'), b = e.target.closest('[data-b]');
-    if (ab) { const n = ab.dataset.absent; if (st.absent.has(n)) st.absent.delete(n); else st.absent.add(n); remix(); redraw(); }
+    if (ab) {
+      const n = ab.dataset.absent;
+      if (st.absent.has(n)) st.absent.delete(n); else st.absent.add(n);
+      // von Hand eingeteilte Teams bleiben: nur dieses Kind herausnehmen bzw. ins kleinste Team setzen
+      if (st.teams.some((t) => t.members.length)) { st.teams.forEach((t) => { t.members = t.members.filter((x) => x !== n); }); if (!st.absent.has(n)) st.teams.reduce((a, b) => (b.members.length < a.members.length ? b : a)).members.push(n); }
+      else remix();
+      redraw();
+    }
     else if (tm) { st.teamCount = +tm.dataset.teams; remix(); redraw(); }
     else if (mv) { const from = +mv.dataset.from, to = (from + 1) % st.teams.length, n = mv.dataset.move; st.teams[from].members = st.teams[from].members.filter((x) => x !== n); st.teams[to].members.push(n); redraw(); }
     else if (b) {
@@ -106,7 +116,7 @@ export async function showBoardSetup({ api, lessonId, title, states: allStates =
       if (k === 'edit') { st.edit = true; redraw(); }
       else if (k === 'apply') { if (await saveList()) box.innerHTML = String(body()); }
       else if (k === 'remix') { remix(); redraw(); }
-      else if (k === 'del') { const c = cur(); if (c && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.innerHTML = String(html`${ic('trash')}Wirklich löschen?`); return; } if (c) { try { await api(`/classes/${c.id}`, { method: 'DELETE' }); classes = classes.filter((x) => x.id !== c.id); st.id = classes[0] ? classes[0].id : '_new'; load(); box.innerHTML = String(body()); } catch (err) { toast(err.message, 'err'); } } }
+      else if (k === 'del') { const c = cur(); if (c && b.dataset.sure !== '1') { b.dataset.sure = '1'; b.innerHTML = String(html`${ic('trash')}Wirklich löschen?`); return; } if (c) { try { await api(`/classes/${c.id}`, { method: 'DELETE' }); classes = classes.filter((x) => x.id !== c.id); keepState(); st.id = classes[0] ? classes[0].id : '_new'; load(); box.innerHTML = String(body()); } catch (err) { toast(err.message, 'err'); } } }
       else if (k === 'noNames') go(false);
       else if (k === 'start') { if (st.edit && !(await saveList())) return; go(true); }
     }
@@ -144,7 +154,7 @@ export function showWheel({ team = -1, onPick }) {
     const total = team >= 0 && session.teams[team] ? session.teams[team].members.filter((n) => session.students.includes(n)).length : session.students.length;
     return html`<h2>Wer ist dran?</h2><p class="ov-sub">${teamName ? html`<b>${teamName}</b> · ` : ''}${pool.length} von ${total} noch im Rad${session.className ? ` · ${session.className}` : ''}</p>
       <div class="wheelbox">${pool.length ? wheelSvg(pool) : html`<p class="muted">Niemand im Rad.</p>`}</div>
-      <div class="wheel-res" id="wheelRes" role="status" aria-live="polite">${winner ? html`<span class="wheel-name">${winner}</span>` : html`<span class="muted">Das Rad dreht sich …</span>`}</div>
+      <div class="wheel-res" id="wheelRes" role="status" aria-live="polite">${winner ? html`<span class="wheel-name">${winner}</span>` : html`<span class="muted">${pool.length ? 'Das Rad dreht sich …' : ''}</span>`}</div>
       <div class="ov-actions wheel-act"><button class="btn" data-w="close">Schließen</button><span class="bs-go">${winner ? html`<button class="btn" data-w="absent" title="${winner} fehlt heute – aus dem Rad nehmen und neu drehen">fehlt heute</button><button class="btn" data-w="again" title="${winner} bleibt im Rad">${ic('refresh')}Noch einmal drehen</button><button class="btn primary big" data-w="ok">${ic('check')}An die Tafel!</button>` : ''}</span></div>`;
   };
   const box = overlay(draw(), { wide: true });
