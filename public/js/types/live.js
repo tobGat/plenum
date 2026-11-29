@@ -140,7 +140,7 @@ export const open = {
     const a = c.agg || { items: [], students: 0 }, vis = a.items.filter((x) => x.visible), pending = a.items.length - vis.length;
     if (c.print && !vis.length) return html`<div class="qbox anim">${md(s.question)}</div><div class="printbox lines"></div>${discussion(s, 3)}`; // Druck ohne Antworten: Schreiblinien
     return html`<div class="qbox anim">${md(s.question)}</div>
-      <div class="wall anim">${vis.length ? vis.map((x, i) => html`<div class="wcard" style="--i:${i % 12}">${x.text}</div>`) : html`<div class="wall-empty">${a.items.length ? 'Antworten sind eingegangen – sie erscheinen nach der Freigabe.' : 'Noch keine Antworten.'}</div>`}</div>
+      <div class="wall anim ${vis.length <= 4 ? 'w-xl' : vis.length <= 8 ? 'w-l' : vis.length <= 14 ? 'w-m' : 'w-s'}">${vis.length ? vis.map((x, i) => html`<div class="wcard" style="--i:${i % 12}">${x.text}</div>`) : html`<div class="wall-empty">${a.items.length ? 'Antworten sind eingegangen – sie erscheinen nach der Freigabe.' : 'Noch keine Antworten.'}</div>`}</div>
       ${modBar(s, a, 'Antworten', vis.length, pending)}${c.prefs.mod ? html`<div class="modlist anim">${a.items.map((x) => modItem(x.id, x.text, x))}</div>` : discussion(s, 3)}`;
   },
   hostActions: setAction,

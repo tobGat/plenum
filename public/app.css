@@ -350,3 +350,12 @@ body.print .scrow{border:1px solid var(--line2)}
 .card.info.tinted{background:linear-gradient(170deg,var(--c-s) 0%,color-mix(in srgb,var(--c-s) 35%,var(--surface)) 100%);border-color:var(--c-l);border-top:5px solid var(--c)}
 .card.info.tinted .inum.ico.soft{background:var(--c);color:#fff}
 .card.info.tinted h3{color:var(--c-d)}
+
+/* ---------- Antworten der Klasse groß am Beamer: Wortwolke und Antwortwand füllen die Folie ---------- */
+.present svg.wcloud{max-height:max(300px,calc(100vh - 318px))}
+.present .cloudbox{padding:12px}
+.present .wall.w-xl{columns:2 420px;column-gap:18px}.present .wall.w-xl .wcard{font-size:32px;line-height:1.35;padding:24px 28px;margin-bottom:18px;border-top-width:6px}
+.present .wall.w-l{columns:2 400px;column-gap:16px}.present .wall.w-l .wcard{font-size:27px;line-height:1.35;padding:18px 22px;margin-bottom:16px;border-top-width:5px}
+.present .wall.w-m{columns:3 300px}.present .wall.w-m .wcard{font-size:23px;line-height:1.4;padding:15px 18px}
+.present .wall.w-s{columns:4 250px}.present .wall.w-s .wcard{font-size:19px}
+.present .wall-empty{font-size:22px;padding:44px}

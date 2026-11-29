@@ -24,7 +24,7 @@ export function cloudSvg(words) {
   if (!words.length) return `<svg class="wcloud" viewBox="0 0 ${W} ${H}" role="img" aria-label="Wortwolke"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="wc-empty">Noch keine Begriffe – die Wolke füllt sich live.</text></svg>`;
   const list = words.slice(0, 80), max = Math.max(...list.map((w) => w.n)), min = Math.min(...list.map((w) => w.n));
   const n = list.length; // wenige Begriffe → größer, viele → kleiner
-  const big = n <= 6 ? 112 : n <= 12 ? 94 : n <= 20 ? 76 : n <= 40 ? 58 : 46, small = n <= 12 ? 30 : n <= 20 ? 24 : n <= 40 ? 18 : 14;
+  const big = n <= 6 ? 150 : n <= 12 ? 128 : n <= 20 ? 100 : n <= 40 ? 72 : 52, small = n <= 6 ? 64 : n <= 12 ? 46 : n <= 20 ? 34 : n <= 40 ? 22 : 15; // die Wolke soll die Fläche füllen
   const placed = [], width = measurer();
   let out = '';
   list.forEach((w, i) => {
