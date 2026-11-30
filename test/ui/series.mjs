@@ -388,6 +388,43 @@ async function main() {
   await sleep(500);
   await mustClick(w, '[data-action="back"]', 'Zurück');
   await waitFor(w, `/^#\\/serie\\//.test(location.hash) && document.querySelectorAll('.sgrid .scard.free').length === 3 && document.querySelectorAll('.sgrid .scard').length === 5`, 8000, 'Serie mit einem gefüllten Platzhalter');
+  // Die nächste Lektion kennt ihren Platz in der Serie: Platzhalter öffnen, „Inhalte“ eintragen, „Mit KI erstellen“ –
+  // der Auftrag nennt die Serie, die schon vorhandene Lektion samt Aufbau und die späteren Themen
+  const pc2 = await center(w, '.sgrid .scard.free .sc-title');
+  await js(w, `document.elementFromPoint(${pc2.x},${pc2.y}).dispatchEvent(new MouseEvent('dblclick',{bubbles:true,clientX:${pc2.x},clientY:${pc2.y}}))`);
+  await waitFor(w, `document.querySelector('#ov #fcScope')`, 3000, 'Feld „Inhalte“ im Platzhalter');
+  const p2title = await js(w, `document.getElementById('fcTitle').value`);
+  await js(w, `document.getElementById('fcScope').value = 'Zellwand; Chloroplasten; Vakuole'`);
+  await mustClick(w, '#ov [data-x="createAi"]', 'Mit KI erstellen');
+  await waitFor(w, `document.querySelector('#ov #aiSeries') && document.querySelector('#ov #aiSeries').checked`, 5000, 'KI-Dialog mit „Themenserie berücksichtigen“');
+  check(/Themenserie „Die Zelle“ berücksichtigen/.test(await js(w, `document.getElementById('ov').innerText`)), 'KI-Dialog nennt die Serie nicht');
+  await sleep(300); await shot(w, 't10a-ki-mit-serie');
+  await mustClick(w, '#ov [data-ai="next"]', 'Prompt erstellen');
+  await waitFor(w, `document.querySelector('.aiprompt textarea')`, 3000, 'Prompt mit Serien-Kontext');
+  const cprompt = await js(w, `document.querySelector('.aiprompt textarea').value`);
+  check(/THEMENSERIE:/.test(cprompt) && /von 5 der Themenserie „Die Zelle“/.test(cprompt), 'Auftrag nennt die Themenserie nicht');
+  check(cprompt.includes('[DIESES THEMA] ' + p2title) && /Inhalte: Zellwand; Chloroplasten; Vakuole/.test(cprompt), 'Auftrag markiert das eigene Thema nicht mit seinen Inhalten');
+  check(/Lektion vorhanden\] /.test(cprompt) && /Aufbau der vorhandenen Lektion: \(1\) /.test(cprompt), 'Auftrag nennt die vorhandene Lektion nicht mit ihrem Aufbau');
+  check(/danach, geplant\] Zellteilung/.test(cprompt) && /Behandle NUR die Inhalte dieses Themas/.test(cprompt), 'Auftrag nennt spätere Themen oder die Regeln nicht');
+  await mustClick(w, '#ov [data-ai="back"]', 'Zurück');
+  await waitFor(w, `document.querySelector('#ov #aiSeries')`, 3000, 'zurück im Formular');
+  await js(w, `document.querySelector('#ov #aiSeries').click()`);
+  await mustClick(w, '#ov [data-ai="next"]', 'Prompt erstellen');
+  await waitFor(w, `document.querySelector('.aiprompt textarea')`, 3000, 'Prompt ohne Serien-Kontext');
+  check(!/THEMENSERIE:/.test(await js(w, `document.querySelector('.aiprompt textarea').value`)), 'Abgewählte Themenserie steht trotzdem im Auftrag');
+  await js(w, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+  await sleep(300);
+  await js(w, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+  await waitFor(w, `!document.getElementById('ov').innerHTML`, 3000, 'Dialog geschlossen');
+  // Die Inhalte bleiben auf der Karte; die vorhandene Lektion kennt ihren Platz (für „Mit KI überarbeiten“ und den Hinweis im Editor)
+  await waitFor(w, `/Gespeichert/.test(document.getElementById('savestate').innerText)`, 5000, 'Serie gespeichert');
+  const kiS = await js(w, `fetch('/api/host/series/'+location.hash.split('/').pop()).then(r=>r.json())`);
+  check(kiS.cards.some((c) => c.scope === 'Zellwand; Chloroplasten; Vakuole'), 'Inhalte des Platzhalters wurden nicht gespeichert');
+  const filled = kiS.cards.find((c) => c.title === ptitle);
+  const rctx = await js(w, `fetch('/api/host/series/${kiS.id}/context?lesson=${filled.lesson}').then(r=>r.json())`);
+  check(rctx.total === 5 && rctx.topics.some((t) => t.current && t.title === ptitle), `Kontext der vorhandenen Lektion: ${JSON.stringify(rctx).slice(0, 200)}`);
+  const inSer = await js(w, `fetch('/api/host/lessons/${filled.lesson}/series').then(r=>r.json())`);
+  check(inSer.length === 1 && inSer[0].id === kiS.id, 'Serien der Lektion werden nicht gefunden');
   const kiSid = await js(w, `location.hash.split('/').pop()`);
   await js(w, `fetch('/api/host/series/${kiSid}',{method:'DELETE'}).then(r=>r.status)`);
   await js(w, `fetch('/api/host/lessons').then(r=>r.json()).then(l=>fetch('/api/host/lessons/'+l.find(x=>x.title===${JSON.stringify(ptitle)}).id,{method:'DELETE'})).then(r=>r.status)`);

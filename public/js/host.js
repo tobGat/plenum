@@ -40,7 +40,7 @@ async function boot() {
     const back = keep === true ? fromSeries : null;
     destroy(); setHash(`#/edit/${id}`); kind = 'editor'; fromSeries = back;
     const { createEditor } = await import('./editor/editor.js');
-    view = createEditor({ root, api, socket, info, lessonId: id, onClose: goBack, onPresent: present });
+    view = createEditor({ root, api, socket, info, lessonId: id, onClose: goBack, onPresent: present, seriesId: fromSeries || '' });
   }
   function showPresenter(state) {
     destroy(); setHash('#/present'); kind = 'present';

@@ -291,3 +291,6 @@ body.preview{overflow:hidden}
 
 .iconopt.wide{grid-column:span 3;gap:8px;font-size:14px;font-weight:600}
 .iconpick.auto{color:var(--muted)}
+
+.serhint{margin:0 0 14px;padding:10px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);font-size:13.5px;line-height:1.45}
+.serhint summary{cursor:pointer;font-weight:700;display:flex;align-items:center;gap:8px}.serhint p{margin:8px 0 0}

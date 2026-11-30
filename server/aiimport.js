@@ -156,7 +156,7 @@ export function parseSeriesPlan(raw, opts = {}) {
   const data = text ? parseLoose(text) : undefined;
   if (data === undefined || data === null) return { series: null, errors: ['In der Antwort wurde kein lesbarer JSON-Block gefunden.'], notes: [], order: [] };
   const r = seriesFromPlan(data, opts);
-  return { ...r, order: r.series ? orderedCards(r.series).map((c) => ({ title: c.title, note: c.note || '', lesson: !!c.lesson })) : [] };
+  return { ...r, order: r.series ? orderedCards(r.series).map((c) => ({ title: c.title, note: c.note || '', scope: c.scope || '', lesson: !!c.lesson })) : [] };
 }
 
 // Mehrere Lektionen (Sicherungsdatei) oder eine einzelne

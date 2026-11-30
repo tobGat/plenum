@@ -175,14 +175,60 @@ test('Info-Karten: passendes Symbol aus Titel und Text, eigene Angaben gehen vor
 test('Themenserie mit KI planen: Lektion als Grundlage wird aufgeteilt statt eingebunden', async () => {
   const { buildSeriesPrompt } = await import('../shared/seriesplan.js');
   const plain = buildSeriesPrompt({ topic: 'Zelle', count: 5 });
-  assert.ok(!/GRUNDLAGE/.test(plain) && /\n7\. Antworte ausschließlich/.test(plain));
+  assert.ok(!/GRUNDLAGE/.test(plain) && /\n8\. Antworte ausschließlich/.test(plain) && /„inhalte“: 3–5 Stichworte.*überschneidungsfrei/.test(plain) && /"inhalte": \[/.test(plain));
   const p = buildSeriesPrompt({ topic: '', count: 6, lessons: [{ id: 'a', title: 'Mikroskopieren' }], bases: [{ title: 'Die Zelle komplett', subject: 'Biologie', grade: '6', desc: 'Alles zur Zelle', texts: ['Aufbau der Zelle · Zellkern', 'Mitose in Phasen'] }] });
   assert.match(p, /GRUNDLAGE DER SERIE/);
   assert.match(p, /G1: Die Zelle komplett \(Biologie, 6\) – Alles zur Zelle/);
   assert.match(p, /Folie 2: Mitose in Phasen/);
   assert.match(p, /L1: Mikroskopieren/);
   assert.match(p, /ergibt sich aus der Grundlage: Die Zelle komplett/);
-  assert.match(p, /\n8\. Verteile die Inhalte der Grundlage/);
-  assert.match(p, /\n9\. Antworte ausschließlich/);
+  assert.match(p, /\n9\. Verteile die Inhalte der Grundlage/);
+  assert.match(p, /\n10\. Antworte ausschließlich/);
   assert.ok(!/"lektion": "G1"/.test(p));
+});
+
+test('Themenserie: Lektionen kennen ihren Platz – Kontext im Auftrag, Inhalte je Karte', async () => {
+  const { normalizeSeries, seriesContext, CONTEXT_BUDGET } = await import('../shared/series.js');
+  const { seriesFromPlan } = await import('../shared/seriesplan.js');
+  const { seriesBlock } = await import('../shared/prompt.js');
+  // Planung: „inhalte“ landen als Abgrenzung auf der Karte – auch bei eingebundenen Lektionen
+  const plan = seriesFromPlan({ titel: 'Brüche', themen: [{ titel: 'Was ist ein Bruch?', notiz: 'Einstieg', inhalte: ['Zähler und Nenner', 'Bruchteile darstellen'] }, { titel: 'Erweitern und Kürzen', inhalte: 'gleichwertige Brüche; kürzen' }, { titel: 'Addieren', lektion: 'L1', inhalte: ['gleichnamige Brüche addieren'] }] }, { linear: true, lessons: [{ key: 'L1', id: 'Lplus', title: 'Brüche addieren' }] });
+  assert.deepEqual(plan.series.cards.map((c) => c.scope), ['Zähler und Nenner; Bruchteile darstellen', 'gleichwertige Brüche; kürzen', 'gleichnamige Brüche addieren']);
+  assert.equal(plan.series.cards[2].lesson, 'Lplus');
+  // Karte mit Lektion behält Notiz und Inhalte
+  const S = normalizeSeries({ title: 'Brüche', description: 'Vom Bruchbegriff zum Rechnen', cards: [
+    { id: 'k-a', col: 0, row: 0, title: 'Was ist ein Bruch?', lesson: 'L-a', note: 'Einstieg', scope: 'Zähler und Nenner' },
+    { id: 'k-b', col: 1, row: 0, title: 'Erweitern und Kürzen', scope: 'gleichwertige Brüche; kürzen' },
+    { id: 'k-c', col: 2, row: 0, title: 'Addieren', scope: 'gleichnamige Brüche addieren' }], links: [{ from: 'k-a', to: 'k-b' }, { from: 'k-b', to: 'k-c' }] });
+  assert.equal(S.cards[0].scope, 'Zähler und Nenner'); assert.equal(S.cards[0].note, 'Einstieg');
+  const info = (id) => (id === 'L-a' ? { title: 'Was ist ein Bruch?', desc: 'Grundbegriffe', texts: ['Titel · Brüche im Alltag', 'Zähler und Nenner · Der Nenner sagt, in wie viele Teile geteilt wird', 'x'.repeat(900)] } : null);
+  const ctx = seriesContext(S, { cardId: 'k-b' }, info);
+  assert.equal(ctx.index, 2); assert.equal(ctx.total, 3);
+  assert.deepEqual(ctx.topics.map((t) => [t.nr, t.current, t.lesson]), [[1, false, true], [2, true, false], [3, false, false]]);
+  assert.equal(ctx.topics[0].outline.length, 3); assert.ok(ctx.topics[0].outline[2].length <= 160, 'Auszug je Folie gekürzt');
+  assert.equal(seriesContext(S, { cardId: 'gibt-es-nicht' }, info), null);
+  assert.equal(seriesContext(S, { lessonId: 'L-a' }, info).topics[0].outline.length, 0, 'die eigene Lektion steht ohnehin im Auftrag');
+  // viele Lektionen: der Aufbau bleibt insgesamt gedeckelt
+  const big = normalizeSeries({ title: 'Lang', cards: Array.from({ length: 30 }, (_, i) => ({ id: 'k-' + i, col: i % 10, row: Math.floor(i / 10), title: 'T' + i, lesson: 'L-' + i })) });
+  const bctx = seriesContext(big, { cardId: 'k-29' }, () => ({ title: 'x', desc: '', texts: Array.from({ length: 40 }, () => 'y'.repeat(400)) }));
+  assert.ok(bctx.topics.reduce((n, t) => n + t.outline.join('').length, 0) <= CONTEXT_BUDGET * 4.5, 'Aufbau gedeckelt');
+  assert.ok(bctx.topics[0].outline.length <= 30);
+  // Auftrag für eine neue Lektion
+  const p = buildPrompt({ topic: 'Erweitern und Kürzen', series: ctx });
+  assert.match(p, /\n\nTHEMENSERIE:\nDiese Stunde ist Thema 2 von 3 der Themenserie „Brüche“ \(Vom Bruchbegriff zum Rechnen\)/);
+  assert.match(p, /1\. \[davor, Lektion vorhanden\] Was ist ein Bruch\? – Einstieg \| Inhalte: Zähler und Nenner/);
+  assert.match(p, /Aufbau der vorhandenen Lektion: \(1\) Titel · Brüche im Alltag \(2\) Zähler und Nenner/);
+  assert.match(p, /→ 2\. \[DIESES THEMA\] Erweitern und Kürzen \| Inhalte: gleichwertige Brüche; kürzen/);
+  assert.match(p, /3\. \[danach, geplant\] Addieren/);
+  assert.match(p, /Behandle NUR die Inhalte dieses Themas/);
+  assert.match(p, /Inhalte späterer Themen nicht vorwegnehmen/);
+  assert.ok(p.indexOf('THEMENSERIE:') < p.indexOf('REGELN:'));
+  assert.doesNotMatch(buildPrompt({ topic: 'Erweitern und Kürzen' }), /THEMENSERIE/);
+  // Überarbeiten
+  const L = normalizeLesson(exampleLesson(['title', 'mc']), {}).lesson;
+  const rp = buildRevisePrompt({ lesson: L, wish: 'Überschneidungen entfernen', series: seriesContext(S, { lessonId: 'L-a' }, info) });
+  assert.match(rp, /THEMENSERIE:\nDiese Stunde ist Thema 1 von 3/);
+  assert.match(rp, /Kürze oder entferne Folien, deren Inhalt ein anderes Thema der Serie behandelt/);
+  assert.doesNotMatch(buildRevisePrompt({ lesson: L }), /THEMENSERIE/);
+  assert.equal(seriesBlock(null), '');
 });

@@ -27,7 +27,7 @@ export function showAiSeries({ api, lessons = [], onCreated }) {
 
   function form() {
     const box = overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>Themenserie mit KI planen</h2>
-      <p class="ov-sub">Plenum schreibt einen Auftrag (Prompt) für einen KI-Chat deiner Wahl. Aus der Antwort entsteht eine Matrix mit Platzhalter-Karten in passender Reihenfolge – noch ohne Inhalte. Jede Karte füllst du später mit einer Präsentation. Plenum selbst sendet dabei nichts ins Internet.</p>
+      <p class="ov-sub">Plenum schreibt einen Auftrag (Prompt) für einen KI-Chat deiner Wahl. Aus der Antwort entsteht eine Matrix mit Platzhalter-Karten in passender Reihenfolge – noch ohne Folien, aber mit Stichworten, was in jedes Thema gehört (damit sich die Lektionen später nicht überschneiden). Jede Karte füllst du später mit einer Präsentation. Plenum selbst sendet dabei nichts ins Internet.</p>
       <div class="aiform">
         <label class="fl span2"><span class="fl-l">Thema der Serie<i class="req">*</i></span><input class="field" id="asTopic" maxlength="200" value="${P.topic}" placeholder="z. B. Bruchrechnen, Die Zelle, Erster Weltkrieg, Erörterung schreiben"></label>
         <label class="fl"><span class="fl-l">Fach</span><input class="field" id="asSubject" maxlength="40" value="${P.subject}" placeholder="z. B. Mathematik"></label>
@@ -87,7 +87,7 @@ export function showAiSeries({ api, lessons = [], onCreated }) {
     const S = r.series;
     const box = overlay(html`<div class="ov-ic">${ic(S ? 'check' : 'alert')}</div><h2>${S ? S.title : 'Die Antwort konnte nicht gelesen werden'}</h2>
       ${S ? html`<p class="ov-sub">${S.cards.length} Themen${S.cards.some((c) => c.lesson) ? `, davon ${S.cards.filter((c) => c.lesson).length} vorhandene ${S.cards.filter((c) => c.lesson).length === 1 ? 'Lektion' : 'Lektionen'}, der Rest als Platzhalter` : ' als Platzhalter'}, ${S.links.length} ${S.links.length === 1 ? 'Pfeil' : 'Pfeile'}${S.subject ? ` · ${S.subject}` : ''}${S.grade ? ` · ${S.grade}` : ''}</p>
-        <ol class="planlist">${r.order.map((c) => html`<li><b>${c.title}</b>${c.lesson ? html` <span class="etag">vorhandene Lektion</span>` : ''}${c.note ? html`<small>${c.note}</small>` : ''}</li>`)}</ol>`
+        <ol class="planlist">${r.order.map((c) => html`<li><b>${c.title}</b>${c.lesson ? html` <span class="etag">vorhandene Lektion</span>` : ''}${c.note ? html`<small>${c.note}</small>` : ''}${c.scope ? html`<small class="pl-scope"><b>Inhalte:</b> ${c.scope}</small>` : ''}</li>`)}</ol>`
       : html`<p class="ov-sub">Prüfe, ob du die ganze Antwort kopiert hast. Oft hilft es, den KI-Chat zu bitten: „Bitte gib nur den vollständigen JSON-Codeblock aus.“</p>`}
       ${r.errors && r.errors.length ? html`<div class="warn">${ic('alert')}<div><b>Probleme</b><ul class="replist">${r.errors.map((x) => html`<li>${x}</li>`)}</ul></div></div>` : ''}
       ${r.notes && r.notes.length ? html`<details class="repairs" open><summary>${r.notes.length} ${r.notes.length === 1 ? 'Hinweis' : 'Hinweise'}</summary><ul class="replist">${r.notes.map((x) => html`<li>${x}</li>`)}</ul></details>` : ''}

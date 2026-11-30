@@ -58,6 +58,28 @@ function materialBlock(material, use = 'buch', mode = 'create') {
   return ['MATERIAL:', `Ich hänge dir in diesem Chat Material an (Fotos, Scans, Screenshots oder PDF)${desc ? `: ${desc}` : '.'}`, '', 'So nutzt du das Material:', ...rules.map((r, i) => `${i + 1}. ${r}`)].join('\n');
 }
 
+// Die Lektion gehört zu einer Themenserie: Der Auftrag nennt alle Themen der Serie in Unterrichts-Reihenfolge (bei vorhandenen
+// Lektionen samt ihrem Aufbau), damit sich die Stunden nicht überschneiden. ctx = seriesContext(…) aus shared/series.js.
+export function seriesBlock(ctx, mode = 'create') {
+  if (!ctx || !Array.isArray(ctx.topics) || !ctx.topics.length) return '';
+  const one = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const lines = ctx.topics.flatMap((t) => {
+    const tag = t.current ? 'DIESES THEMA' : t.nr < ctx.index ? (t.lesson ? 'davor, Lektion vorhanden' : 'davor, geplant') : (t.lesson ? 'danach, Lektion vorhanden' : 'danach, geplant');
+    const head = `${t.current ? '→ ' : ''}${t.nr}. [${tag}] ${one(t.title, 90)}${t.note ? ` – ${one(t.note, 160)}` : ''}${t.scope ? ` | Inhalte: ${one(t.scope, 300)}` : ''}`;
+    return t.outline && t.outline.length && !t.current ? [head, `     Aufbau der vorhandenen Lektion: ${t.outline.map((x, i) => `(${i + 1}) ${one(x, 160)}`).join(' ')}`] : [head];
+  });
+  const rules = mode === 'revise'
+    ? ['Die Lektion bleibt bei ihrem Thema in der Serie. Ergänze nichts, was laut Liste in ein anderes Thema gehört.',
+      'Verlangt der Änderungswunsch, Überschneidungen zu entfernen: Kürze oder entferne Folien, deren Inhalt ein anderes Thema der Serie behandelt. Was frühere Themen behandeln, darf als kurze Wiederholung zum Einstieg bleiben (höchstens eine Folie); was spätere Themen behandeln, entfällt bis auf einen Ausblick in einem Satz.',
+      'Verwende dieselben Fachbegriffe und Schreibweisen wie die vorhandenen Lektionen der Serie.']
+    : ['Behandle NUR die Inhalte dieses Themas. Die Stunde ist ein Teil der Serie, kein Überblick über das ganze Gebiet.',
+      'Inhalte früherer Themen gelten als bekannt: höchstens eine kurze Wiederholung zum Einstieg (eine Folie, z. B. eine Frage oder Umfrage), aber nicht neu erklären.',
+      'Inhalte späterer Themen nicht vorwegnehmen; ein Ausblick in einem Satz am Ende ist erlaubt.',
+      'Verwende dieselben Fachbegriffe und Schreibweisen wie die vorhandenen Lektionen der Serie. Wiederhole deren Beispiele, Aufgaben und Quizfragen nicht.'];
+  return ['THEMENSERIE:', `Diese Stunde ist Thema ${ctx.index} von ${ctx.total} der Themenserie „${one(ctx.title, 90)}“${ctx.description ? ` (${one(ctx.description, 400)})` : ''}. Die Themen in der Reihenfolge des Unterrichts:`,
+    ...lines, '', 'So fügt sich die Stunde in die Serie:', ...rules.map((r, i) => `${i + 1}. ${r}`)].join('\n');
+}
+
 // Kurzbeschreibung eines Typs mit allen Feldern (id/section ergänzt die App)
 export function typeDoc(t) {
   const lines = t.fields.map((f) => `    "${f.key}": ${describeField(f)}${f.required ? ' – Pflicht' : ''}`);
@@ -134,7 +156,7 @@ function formatBlock(list) {
 // Neue Lektion erstellen
 // Die Video-Folie steht immer zur Verfügung: mit vorgegebener Adresse oder als Platzhalter für ein Hör-/Videobeispiel
 const withVideo = (types) => [...(types && types.length ? types : DEFAULT_TYPES).filter((t) => t !== 'video'), 'video'];
-export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [] } = {}) {
+export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [], series = null } = {}) {
   const vids = cleanVideos(videos);
   // Mit Arbeitsblatt-Material braucht es Arbeitsaufträge („Zuerst am Arbeitsblatt …“)
   const list = pickTypes(withVideo(material && materialUse !== 'orient' && types.length && !types.includes('task') ? [...types, 'task'] : types, vids)), scope = scopeOf({ count, countMode, countMin, countMax });
@@ -147,6 +169,7 @@ export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, 
     grade.trim() ? `ZIELGRUPPE / SCHULSTUFE: ${grade.trim()}` : '',
     `UMFANG: ${scope.short}`,
     notes.trim() ? `WÜNSCHE DER LEHRKRAFT: ${notes.trim()}` : '',
+    seriesBlock(series),
     materialBlock(material, materialUse),
     videoBlock(vids),
     '',
@@ -159,11 +182,11 @@ export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, 
     '```json',
     JSON.stringify(ex),
     '```',
-  ].filter((x) => x !== '').join('\n').replace(/\n(MATERIAL:|VIDEOS:|So nutzt du die Videos:|REGELN:|FORMAT DER ANTWORT:|BEISPIEL)/g, '\n\n$1');
+  ].filter((x) => x !== '').join('\n').replace(/\n(THEMENSERIE:|So fügt sich die Stunde in die Serie:|MATERIAL:|VIDEOS:|So nutzt du die Videos:|REGELN:|FORMAT DER ANTWORT:|BEISPIEL)/g, '\n\n$1');
 }
 
 // Bestehende Lektion überarbeiten: IDs bleiben erhalten, damit gespeicherte Stände passen und ein Vergleich möglich ist
-export function buildRevisePrompt({ lesson, wish = '', types = [], material = null, videos = [] } = {}) {
+export function buildRevisePrompt({ lesson, wish = '', types = [], material = null, videos = [], series = null } = {}) {
   const used = [...new Set(lesson.slides.map((s) => s.type))], vids = cleanVideos(videos);
   const list = pickTypes([...new Set([...used, ...(types.length ? types : DEFAULT_TYPES), 'video'])]);
   const L = { ...lesson };
@@ -172,6 +195,7 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
     'Du bist eine erfahrene Lehrkraft. Überarbeite die folgende Unterrichtsstunde für die App „Plenum“ (Folien am Beamer, die Klasse macht auf Handys mit).',
     '',
     `ÄNDERUNGSWUNSCH: ${wish.trim() || (material ? 'Ergänze die Lektion passend zum angehängten Material.' : vids.length ? `Baue ${vids.length === 1 ? 'das Video' : 'die Videos'} in die Lektion ein.` : 'Verbessere Verständlichkeit und Abwechslung, ohne das Thema zu ändern.')}`,
+    ...(series ? ['', seriesBlock(series, 'revise')] : []),
     ...(material ? ['', materialBlock(material, 'buch', 'revise')] : []),
     ...(vids.length ? ['', videoBlock(vids, 'revise')] : []),
     '',

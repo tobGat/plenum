@@ -13,7 +13,7 @@ import { createRooms, stateAggs } from './rooms.js';
 import { parseImport, parseSeriesPlan } from './aiimport.js';
 import { normalizeLesson, withNewIds } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
-import { normalizeSeries, nextLessons } from '../shared/series.js';
+import { normalizeSeries, nextLessons, seriesContext } from '../shared/series.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CSP_HOST = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; frame-src 'self' https://www.youtube-nocookie.com; media-src 'self' https: http:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'";
@@ -142,6 +142,16 @@ export async function startServer(opts) {
   // Die Serie ohne Bilddaten (der Editor braucht sie nicht); das Bild kommt über /series/<id>/image
   const lean = (S) => (S && S.look && S.look.image ? { ...S, look: { ...S.look, image: undefined } } : S);
   api.get('/series/:id', (req, res) => { const S = store.getSeries(req.params.id); return S ? res.json(lean(S)) : fail(res, 404, 'Themenserie nicht gefunden'); });
+  // Platz einer Karte (?card=) oder Lektion (?lesson=) in der Serie – für den KI-Auftrag, damit sich die Themen nicht überschneiden
+  api.get('/series/:id/context', (req, res) => {
+    const S = store.getSeries(req.params.id);
+    if (!S) return fail(res, 404, 'Themenserie nicht gefunden');
+    const metas = Object.fromEntries(store.list().map((l) => [l.id, l]));
+    const ctx = seriesContext(S, { cardId: String(req.query.card || ''), lessonId: String(req.query.lesson || '') }, (id) => metas[id] || null);
+    return ctx ? res.json(ctx) : fail(res, 404, 'Karte nicht gefunden');
+  });
+  // In welchen Themenserien liegt diese Lektion?
+  api.get('/lessons/:id/series', (req, res) => res.json(store.listSeries().filter((m) => m.cards.some((c) => c.lesson === req.params.id)).map((m) => ({ id: m.id, title: m.title }))));
   api.get('/series/:id/image', (req, res) => {
     const S = store.getSeries(req.params.id), m = S && S.look && S.look.image;
     if (!m) return res.status(404).end();

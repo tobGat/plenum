@@ -552,6 +552,15 @@ test('Gelöschte Lektion: ihre Karte in der Themenserie wird wieder zum Platzhal
   assert.equal(S2.cards.length, 2); assert.equal(S2.links.length, 1);
   const gone = S2.cards.find((c) => c.title === 'Geht');
   assert.ok(gone && !gone.lesson, 'Karte ist wieder ein Platzhalter');
+  // Platz in der Serie für den KI-Auftrag – nur für die Lehrkraft
+  assert.equal((await fetch(`${base}/api/host/series/${N.id}/context?card=k-zwei2`)).status, 403);
+  const ctx = await (await api(`/series/${N.id}/context?card=k-zwei2`)).json();
+  assert.equal(ctx.index, 2); assert.equal(ctx.total, 2); assert.equal(ctx.title, 'Reihe');
+  assert.equal(ctx.topics[0].lesson, true); assert.ok(ctx.topics[0].outline.length >= 1 && /Bleibt/.test(ctx.topics[0].outline[0]));
+  assert.equal(ctx.topics[1].current, true);
+  assert.equal((await api(`/series/${N.id}/context?card=nix`)).status, 404);
+  assert.deepEqual(await (await api(`/lessons/${A.id}/series`)).json(), [{ id: N.id, title: 'Reihe' }]);
+  assert.equal((await (await api(`/series/${N.id}/context?lesson=${A.id}`)).json()).index, 1);
   assert.equal(S2.cards.find((c) => c.title === 'Bleibt').lesson, A.id);
   await api(`/series/${N.id}`, { method: 'DELETE' }); await api(`/lessons/${A.id}`, { method: 'DELETE' });
 });

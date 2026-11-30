@@ -68,3 +68,5 @@ body.f-report .ptable td{padding:6px 9px 7px}
 .c-slide{width:26%}.c-slide b{display:block;font-weight:600}.c-slide small{color:#6b7280;font-size:10.5px}
 .c-ans{width:22%}.c-ok{width:84px;white-space:nowrap;font-weight:700}
 td.c-ok.ok{color:#166534}td.c-ok.no{color:#991b1b}
+
+.ptable .pscope{color:#374151;font-size:.92em}

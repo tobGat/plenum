@@ -9,6 +9,7 @@ export const SERIES_FORMAT = 'plenum-serie';
 export const SERIES_VERSION = 1;
 export const MAX_CARDS = 200;
 export const MAX_COL = 59, MAX_ROW = 59;
+export const SCOPE_MAX = 300; // „Inhalte“ einer Karte: Stichworte, was in dieses Thema gehört
 
 // Aussehen der Serie in der Übersicht: Farbe und entweder eine Grafik (Illustration/Symbol) oder ein eigenes Bild (eingebettet)
 export const LOOK_IMAGE_TYPES = ['image/webp', 'image/jpeg', 'image/png'];
@@ -50,10 +51,13 @@ export function normalizeSeries(input) {
     const lesson = okId(c.lesson) ? c.lesson : '';
     if (lesson && lessons.has(lesson)) continue;
     const card = { id: okId(c.id) && !ids.has(c.id) ? c.id : newId('k'), col, row, title: text(c.title, 90) || (lesson ? 'Lektion' : 'Thema') };
+    // Notiz und Inhalte (Abgrenzung: was in dieses Thema gehört) bleiben auch, wenn die Karte eine Lektion trägt –
+    // daran richten sich die anderen Themen der Serie aus
+    const note = text(c.note, 160), scope = text(Array.isArray(c.scope) ? c.scope.join('; ') : c.scope, SCOPE_MAX);
+    if (note) card.note = note;
+    if (scope) card.scope = scope;
     if (lesson) { card.lesson = lesson; lessons.add(lesson); }
     else {
-      const note = text(c.note, 160);
-      if (note) card.note = note;
       if (COLOR_NAMES.includes(c.color)) card.color = c.color;
       if (ICON_NAMES.includes(c.icon)) card.icon = c.icon;
     }
@@ -101,6 +105,26 @@ export function orderedCards(series) {
     next[c.id].forEach((id) => { if (--indeg[id] <= 0 && !done.has(id)) queue.push(byId[id]); });
   }
   return out;
+}
+
+// Platz einer Karte in ihrer Serie – für den KI-Auftrag einer Lektion, damit sich die Themen nicht überschneiden.
+// which: { cardId } oder { lessonId }. info(lessonId) liefert zu einer vorhandenen Lektion { title, desc, texts: [Text je Folie] } oder null.
+// Ergebnis: { id, title, description, subject, grade, index (ab 1), total, topics: [{ nr, title, note, scope, current, lesson, outline: [Auszug je Folie] }] }.
+// Der Aufbau vorhandener Lektionen ist gedeckelt (insgesamt etwa CONTEXT_BUDGET Zeichen), damit der Auftrag handlich bleibt.
+export const CONTEXT_BUDGET = 12000;
+export function seriesContext(series, which = {}, info = () => null) {
+  const cards = orderedCards(series);
+  const at = cards.findIndex((c) => (which.cardId ? c.id === which.cardId : !!which.lessonId && c.lesson === which.lessonId));
+  if (at < 0) return null;
+  const found = cards.map((c, i) => (c.lesson && i !== at ? info(c.lesson) : null));
+  const slides = found.reduce((n, L) => n + (L ? Math.min(30, (L.texts || []).length) : 0), 0);
+  const per = Math.max(50, Math.min(160, Math.floor(CONTEXT_BUDGET / Math.max(1, slides))));
+  const topics = cards.map((c, i) => {
+    const L = found[i];
+    return { nr: i + 1, title: L ? text(L.title, 90) || c.title : c.title, note: c.note || '', scope: c.scope || (L && L.desc ? text(L.desc, SCOPE_MAX) : ''), current: i === at, lesson: !!L,
+      outline: L ? (L.texts || []).slice(0, 30).map((t) => text(t, per)).filter(Boolean) : [] };
+  });
+  return { id: series.id, title: series.title, description: series.description || '', subject: series.subject || '', grade: series.grade || '', index: at + 1, total: cards.length, topics };
 }
 
 // Nächste Themen nach einer Lektion: den Pfeilen folgen. Platzhalter (freie Karten ohne Lektion) und Karten, deren

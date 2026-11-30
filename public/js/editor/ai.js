@@ -88,7 +88,10 @@ const unreadable = (answer) => (answer.includes(NO_FILES_REPLY.slice(0, -1))
 
 // ---------- Neue Lektion ----------
 // preset: Vorgaben für Thema, Fach und Schulstufe (z. B. aus einer Platzhalter-Karte einer Themenserie)
-export function showAiCreate({ api, onImported, preset = null }) {
+// series: Platz des Themas in seiner Themenserie (seriesContext) – der Auftrag nennt dann die anderen Themen, damit sich nichts überschneidet
+const seriesNote = (ctx) => { const before = ctx.topics.filter((t) => t.nr < ctx.index).length, have = ctx.topics.filter((t) => t.lesson && !t.current).length; return `Thema ${ctx.index} von ${ctx.total}${have ? ` · ${have} ${have === 1 ? 'Lektion' : 'Lektionen'} der Serie ${have === 1 ? 'ist' : 'sind'} schon vorhanden` : ''}${before ? '' : ' · erstes Thema'}`; };
+export function showAiCreate({ api, onImported, preset = null, series = null }) {
+  let useSeries = !!series;
   const P = { topic: '', subject: '', grade: '', count: 12, countMode: 'exact', countMin: 8, countMax: 15, types: DEFAULT_TYPES, notes: '', ...loadPrefs(), ...(preset || {}) };
   const M = createMaterial();
   let answer = '', videoText = '', videos = [];
@@ -106,6 +109,7 @@ export function showAiCreate({ api, onImported, preset = null }) {
           <span class="aic" data-m="range"><span>mindestens</span><input class="field" id="aiCountMin" type="number" min="3" max="40" value="${P.countMin}" aria-label="Mindestens"><span>höchstens</span><input class="field" id="aiCountMax" type="number" min="3" max="40" value="${P.countMax}" aria-label="Höchstens"><span>Folien</span></span>
           <span class="aic muted" data-m="open">Die KI wählt die Anzahl passend zum Thema (höchstens 40).</span>
         </div></div>
+        ${series ? html`<label class="fl fl-check span2"><input type="checkbox" id="aiSeries" ${useSeries ? 'checked' : ''}><span class="sw"></span><span><b>Themenserie „${series.title}“ berücksichtigen</b> <span class="muted">– ${seriesNote(series)}. Der Auftrag nennt die anderen Themen der Serie: Was davor behandelt wird, gilt als bekannt, was danach kommt, wird nicht vorweggenommen.</span></span></label>` : ''}
         ${materialSection(M)}
         ${videoSection(videoText)}
         <div class="fl span2"><span class="fl-l">Folientypen</span><div class="aitypes">${GROUPS.map((g) => html`<div class="aig"><small>${g}</small><div>${TYPE_LIST.filter((t) => t.group === g && t.type !== 'video').map((t) => html`<label class="chipcheck"><input type="checkbox" value="${t.type}" ${t.type === 'title' ? 'checked disabled' : P.types.includes(t.type) ? 'checked' : ''}><span>${ic(t.icon)}${t.label}</span></label>`)}</div></div>`)}</div></div>
@@ -125,6 +129,7 @@ export function showAiCreate({ api, onImported, preset = null }) {
         P.countMin = num('#aiCountMin', 8); P.countMax = num('#aiCountMax', 15);
         if (P.countMin > P.countMax) [P.countMin, P.countMax] = [P.countMax, P.countMin];
         P.types = ['title', ...[...box.querySelectorAll('.aitypes input:checked:not(:disabled)')].map((x) => x.value)];
+        if (series) useSeries = box.querySelector('#aiSeries').checked;
         videoText = box.querySelector('#aiVideos').value; videos = parseVideos(videoText);
         if (videoText.trim() && !videos.length) { toast('Bei den Video-Links wurde keine Adresse erkannt – sie muss mit https:// beginnen', 'err'); box.querySelector('#aiVideos').focus(); return; }
         if (!P.topic && !M.on && !videos.length) { toast('Bitte ein Thema angeben, Material ankreuzen oder einen Video-Link eintragen', 'err'); box.querySelector('#aiTopic').focus(); return; }
@@ -134,7 +139,7 @@ export function showAiCreate({ api, onImported, preset = null }) {
     });
   }
   function step2() {
-    const opts = { ...P, material: forPrompt(M), materialUse: M.use, videos };
+    const opts = { ...P, material: forPrompt(M), materialUse: M.use, videos, series: useSeries ? series : null };
     promptStep({ title: 'Prompt kopieren und Antwort einfügen', prompt: buildPrompt(opts), answer, template: templateJson(opts), material: forPrompt(M),
       onBack: (a) => { answer = a; form(); }, onParse: (a) => { answer = a; check(); } });
   }
@@ -179,17 +184,22 @@ export function diffLessons(oldL, newL) {
   return { added, changed, removed, same, moved: orderA.join() !== orderB.join(), meta };
 }
 
-export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onImported = null }) {
+// seriesId: die Themenserie, aus der die Lektion geöffnet wurde (wird vorgewählt, wenn die Lektion in mehreren liegt)
+const SERIES_WISH = 'Überschneidungen mit den anderen Themen der Serie entfernen und an die Reihenfolge anpassen';
+export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onImported = null, seriesId = '' }) {
   let L0 = lesson, wish = '', answer = '', videoText = '', videos = [];
+  let inSeries = null, pickSeries = seriesId, ctx = null; // Serien der Lektion, gewählte Serie ('' = keine), ihr Kontext
   const M = createMaterial();
   const SUGGEST = ['Sprache vereinfachen', 'Zwei Quizfragen mit Rangliste ergänzen', 'Mehr Live-Umfragen einbauen', 'Für eine jüngere Klasse anpassen', 'Rechtschreibung und Zeichensetzung prüfen', 'Einen Arbeitsauftrag für Gruppen ergänzen', 'Aufgaben zum angehängten Arbeitsblatt ergänzen'];
 
   async function start() {
     if (!L0) { try { L0 = await api(`/lessons/${lessonId}`); } catch (e) { return toast(e.message, 'err'); } }
+    if (!inSeries) { try { inSeries = await api(`/lessons/${L0.id}/series`); } catch { inSeries = []; } if (!inSeries.some((x) => x.id === pickSeries)) pickSeries = inSeries[0] ? inSeries[0].id : ''; }
     const box = overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>„${L0.title}“ mit KI überarbeiten</h2>
       <p class="ov-sub">Beschreibe, was sich ändern soll. Die KI bekommt die ganze Lektion und gibt eine überarbeitete Fassung zurück; vor dem Übernehmen siehst du einen Vergleich.</p>
       <textarea class="field" id="aiWish" rows="3" maxlength="800" placeholder="Was soll die KI ändern?">${wish}</textarea>
-      <div class="aisuggest">${SUGGEST.map((t) => html`<button class="chip click" data-ai="sug">${t}</button>`)}</div>
+      <div class="aisuggest">${(inSeries.length ? [SERIES_WISH, ...SUGGEST] : SUGGEST).map((t) => html`<button class="chip click" data-ai="sug">${t}</button>`)}</div>
+      ${inSeries.length ? html`<label class="fl"><span class="fl-l">Themenserie berücksichtigen <small class="muted">– der Auftrag nennt die anderen Themen der Serie, damit sich nichts überschneidet</small></span><select class="field" id="aiSeries">${inSeries.map((x) => html`<option value="${x.id}" ${x.id === pickSeries ? 'selected' : ''}>„${x.title}“</option>`)}<option value="" ${pickSeries ? '' : 'selected'}>nicht berücksichtigen</option></select></label>` : ''}
       <div class="aiform one">${materialSection(M, { withUse: false })}${videoSection(videoText)}</div>
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><button class="btn primary" data-ai="next">${ic('arrow')}Prompt erstellen</button></div>`, { wide: true });
     const ta = box.querySelector('#aiWish');
@@ -197,15 +207,19 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
     wireMaterial(box, M);
     on(box, {
       sug: (b) => { ta.value = ta.value.trim() ? `${ta.value.trim()}\n${b.textContent}` : b.textContent; ta.focus(); },
-      next: () => {
+      next: async () => {
         wish = ta.value.trim(); videoText = box.querySelector('#aiVideos').value; videos = parseVideos(videoText);
         if (videoText.trim() && !videos.length) { toast('Bei den Video-Links wurde keine Adresse erkannt – sie muss mit https:// beginnen', 'err'); box.querySelector('#aiVideos').focus(); return; }
+        const sel = box.querySelector('#aiSeries');
+        pickSeries = sel ? sel.value : '';
+        ctx = null;
+        if (pickSeries) { try { ctx = await api(`/series/${pickSeries}/context?lesson=${L0.id}`); } catch { /* dann ohne Serien-Kontext */ } }
         step2();
       },
     });
   }
   function step2() {
-    promptStep({ title: 'Prompt kopieren und Antwort einfügen', prompt: buildRevisePrompt({ lesson: L0, wish, material: forPrompt(M), videos }), answer, material: forPrompt(M),
+    promptStep({ title: 'Prompt kopieren und Antwort einfügen', prompt: buildRevisePrompt({ lesson: L0, wish, material: forPrompt(M), videos, series: ctx }), answer, material: forPrompt(M),
       onBack: (a) => { answer = a; start(); }, onParse: (a) => { answer = a; check(); } });
   }
   async function check() {

@@ -62,7 +62,7 @@ function blankValue(f) {
 }
 const newChart = () => ({ type: 'bar', title: '', labels: ['A', 'B', 'C'], series: [{ name: 'Werte', values: [3, 5, 2] }], unit: '', source: '' });
 
-export function createEditor({ root, api, socket, info, lessonId, onClose, onPresent }) {
+export function createEditor({ root, api, socket, info, lessonId, onClose, onPresent, seriesId = '' }) {
   let L = null, sel = 'lesson', mode = 'host', demoOn = false;
   let dirty = false, saving = false, again = false, saveTimer = null, saveErr = '';
   let presenting = info.presenting === lessonId;
@@ -364,8 +364,19 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       ${def.fields.map((f) => fieldHtml(f, s[f.key], f.key))}
       ${graphicSection(s)}`;
   }
+  let serCtx = null; // Platz der Lektion in ihrer Themenserie (seriesContext)
+  function seriesHint() {
+    if (!serCtx) return '';
+    const me = serCtx.topics.find((t) => t.current), names = (list) => list.map((t) => `${t.nr}. ${t.title}`).join(' · ');
+    const before = serCtx.topics.filter((t) => t.nr < serCtx.index), after = serCtx.topics.filter((t) => t.nr > serCtx.index);
+    return html`<details class="serhint" open><summary>${ic('list')}Thema ${serCtx.index} von ${serCtx.total} der Themenserie „${serCtx.title}“</summary>
+      ${me && me.scope ? html`<p><b>Inhalte dieses Themas:</b> ${me.scope}</p>` : ''}
+      <p><b>Davor:</b> ${before.length ? names(before) : '– (erstes Thema)'}</p><p><b>Danach:</b> ${after.length ? names(after) : '– (letztes Thema)'}</p>
+      <p class="muted small">„Mit KI überarbeiten“ berücksichtigt die Serie, damit sich die Themen nicht überschneiden.</p></details>`;
+  }
   function lessonForm() {
     return html`<div class="fhead"><span class="ftype">${ic('book')}Lektion</span></div>
+      ${seriesHint()}
       ${LESSON_FIELDS.filter((f) => f.key !== 'theme').map((f) => fieldHtml(f, L[f.key], f.key))}
       <div class="fl"><span class="fl-l">Design der Präsentation<small class="muted">gilt für Beamer und Geräte der Klasse</small></span><div class="thgrid">${THEMES.map((x) => html`<button type="button" class="thcard${(L.theme || 'standard') === x.value ? ' on' : ''}" data-action="setTheme" data-v="${x.value}"><span class="thmini th-${x.value}"><i></i><u></u><s></s></span><b>${x.label}</b><span class="muted">${x.desc}</span></button>`)}</div></div>
       <div class="fl"><span class="fl-l">Abschnitte</span><p class="muted small">Abschnitte gliedern die Lektion und erscheinen als Reiter in der Präsentation. Folien ordnest du im Formular der Folie oder durch Ziehen in der Liste zu.</p>
@@ -550,7 +561,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     aiRevise: async () => {
       await flush();
       const { showAiRevise } = await import('./ai.js');
-      showAiRevise({ api, lessonId: L.id, lesson: clone(L), onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }; L = nl; if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
+      showAiRevise({ api, lessonId: L.id, lesson: clone(L), seriesId, onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }; L = nl; if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
     },
     pvMode: (el) => { mode = el.dataset.v; root.querySelectorAll('[data-action="pvMode"]').forEach((b) => b.classList.toggle('on', b.dataset.v === mode)); layoutPreview(); preview(); },
     pvDemo: () => { demoOn = !demoOn; $('pvdemo').classList.toggle('on', demoOn); preview(); },
@@ -645,6 +656,13 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     runChecks();
     renderAll();
     layoutPreview();
+    // Liegt die Lektion in einer Themenserie, zeigt das Formular der Lektion ihren Platz darin (davor / danach)
+    try {
+      const inSeries = await api(`/lessons/${lessonId}/series`);
+      const pick = inSeries.find((x) => x.id === seriesId) || inSeries[0];
+      if (pick) serCtx = await api(`/series/${pick.id}/context?lesson=${lessonId}`);
+      if (alive && serCtx && sel === 'lesson') renderForm();
+    } catch { /* ohne Hinweis */ }
   })();
 
   return {

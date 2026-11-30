@@ -52,7 +52,8 @@ async function planMain() {
       if (L.description) content.append(el('p', '', L.description));
       const secs = L.sections.filter((x) => L.slides.some((s) => s.section === x.id)).map((x) => x.name);
       if (secs.length > 1 || (secs.length === 1 && !L.description)) { const ul = el('ul'); secs.forEach((x) => ul.append(el('li', '', x))); content.append(ul); }
-    } else if (c.note) content.append(el('p', '', c.note));
+      if (c.scope && c.scope !== L.description) content.append(el('p', 'pscope', `Geplante Inhalte: ${c.scope}`));
+    } else { if (c.note) content.append(el('p', '', c.note)); if (c.scope) content.append(el('p', 'pscope', `Inhalte: ${c.scope}`)); }
     const size = el('td', 'c-size');
     if (L) { size.append(el('b', '', `${L.slides.length} ${L.slides.length === 1 ? 'Folie' : 'Folien'}`)); const it = interactive(L); if (it) size.append(el('small', '', it)); }
     const pre = el('td', 'c-pre'), before = S.links.filter((l) => l.to === c.id).map((l) => num[l.from]).filter(Boolean).sort((a, b) => a - b);

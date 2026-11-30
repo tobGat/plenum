@@ -210,7 +210,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     if (usedLessons().has(lessonId)) { toast('Diese Lektion ist schon in der Serie.', 'err'); return false; }
     snap();
     c.lesson = lessonId; c.title = L.title;
-    delete c.note; delete c.color; delete c.icon;
+    delete c.color; delete c.icon; // Notiz und Inhalte bleiben: Daran richten sich die anderen Themen der Serie aus
     sel = { card: c.id }; armed = null; fillFor = null;
     renderAll(); changed();
     return true;
@@ -220,7 +220,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     const c = cardOf(cardId);
     if (!c || c.lesson) return;
     try {
-      const L = await api('/lessons', { method: 'POST', body: { lesson: { title: c.title, subject: S.subject, grade: S.grade, description: c.note || '', sections: [{ name: 'Einstieg' }], slides: [{ type: 'title', title: c.title }] } } });
+      const L = await api('/lessons', { method: 'POST', body: { lesson: { title: c.title, subject: S.subject, grade: S.grade, description: c.scope || c.note || '', sections: [{ name: 'Einstieg' }], slides: [{ type: 'title', title: c.title }] } } });
       const meta = { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: null };
       lessons.push(meta); byId[L.id] = meta;
       if (!fill(cardId, L.id)) return;
@@ -233,8 +233,10 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     const c = cardOf(cardId);
     if (!c || c.lesson) return;
     await flush();
+    let ctx = null;
+    try { ctx = await api(`/series/${S.id}/context?card=${c.id}`); } catch { /* dann ohne Serien-Kontext */ }
     const { showAiCreate } = await import('./ai.js');
-    showAiCreate({ api, preset: { topic: c.note ? `${c.title} – ${c.note}` : c.title, subject: S.subject, grade: S.grade },
+    showAiCreate({ api, series: ctx, preset: { topic: c.note ? `${c.title} – ${c.note}` : c.title, subject: S.subject, grade: S.grade },
       onImported: async (L) => { const meta = { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: null }; lessons.push(meta); byId[L.id] = meta; if (fill(c.id, L.id)) { await flush(); onEdit(L.id); } } });
   }
   // „Neues Thema erstellen“: erst wählen, wie die Präsentation entstehen soll
@@ -279,12 +281,13 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
         <span class="fillbtns"><button class="btn primary" data-x="create" title="Legt eine leere Präsentation an und öffnet sie im Editor">${ic('edit')}Selbst erstellen</button><button class="btn" data-x="createAi" title="Plenum schreibt den Auftrag für einen KI-Chat, die Antwort wird hier eingesetzt">${ic('sparkles')}Mit KI erstellen</button></span></div>
       <div class="freeform"><label class="fl"><span class="fl-l">Titel</span><input class="field" id="fcTitle" maxlength="60" value="${fresh ? '' : card.title}" placeholder="z. B. Schularbeit"></label>
       <label class="fl"><span class="fl-l">Notiz <small class="muted">(optional)</small></span><input class="field" id="fcNote" maxlength="160" value="${card.note || ''}" placeholder="z. B. Termin, Material, Hinweis"></label>
+      <label class="fl"><span class="fl-l">Inhalte <small class="muted">(optional) – was gehört in dieses Thema? Daran richten sich die anderen Themen der Serie aus, damit sich nichts überschneidet.</small></span><textarea class="field" id="fcScope" rows="2" maxlength="300" placeholder="z. B. Brüche erweitern und kürzen; gleichnamig machen; Brüche vergleichen">${card.scope || ''}</textarea></label>
       <div class="fl"><span class="fl-l">Farbe</span><div class="swatches lookcols">${COLOR_NAMES.map((n) => html`<button type="button" class="swt${st.color === n ? ' on' : ''}" style="--sw:${COLORS[n].c}" data-col="${n}" title="${COLORS[n].name}" aria-label="Farbe ${COLORS[n].name}"></button>`)}</div></div>
       <div class="fl"><span class="fl-l">Symbol</span><div class="icongrid freeicons"><button type="button" class="iconopt${st.icon ? '' : ' on'}" data-icon="" title="Ohne Symbol" aria-label="Ohne Symbol">${ic('x')}</button>${ICON_NAMES.map((n) => html`<button type="button" class="iconopt${n === st.icon ? ' on' : ''}" data-icon="${n}" title="${n}" aria-label="Symbol ${n}">${ic(n)}</button>`)}</div></div></div>
       <div class="ov-actions"><button class="btn" data-x="cancel">Abbrechen</button><button class="btn primary" data-x="ok">${ic('check')}Übernehmen</button></div>`;
     const box = overlay(body(), { wide: true });
-    const keep = () => ({ t: box.querySelector('#fcTitle').value, n: box.querySelector('#fcNote').value });
-    const redraw = (v) => { box.innerHTML = String(body()); box.querySelector('#fcTitle').value = v.t; box.querySelector('#fcNote').value = v.n; };
+    const keep = () => ({ t: box.querySelector('#fcTitle').value, n: box.querySelector('#fcNote').value, s: box.querySelector('#fcScope').value });
+    const redraw = (v) => { box.innerHTML = String(body()); box.querySelector('#fcTitle').value = v.t; box.querySelector('#fcNote').value = v.n; box.querySelector('#fcScope').value = v.s; };
     const ok = () => {
       const v = keep(), title = v.t.replace(/\s+/g, ' ').trim().slice(0, 60);
       if (!title) { toast('Bitte einen Titel eingeben', 'err'); box.querySelector('#fcTitle').focus(); return false; }
@@ -292,6 +295,8 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
       card.title = title;
       const note = v.n.replace(/\s+/g, ' ').trim().slice(0, 160);
       if (note) card.note = note; else delete card.note;
+      const scope = v.s.replace(/\s+/g, ' ').trim().slice(0, 300);
+      if (scope) card.scope = scope; else delete card.scope;
       card.color = st.color; if (st.icon) card.icon = st.icon; else delete card.icon;
       closeOv(); renderAll(); changed();
       return true;

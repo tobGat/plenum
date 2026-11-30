@@ -181,3 +181,5 @@ body.sdragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 html:has(#app.library){scrollbar-gutter:stable}
 
 .pickrow .pk-b{flex:1}.pk-mode{flex:none;width:auto;max-width:215px;padding:5px 8px;font-size:13px}
+
+.planlist .pl-scope{display:block;color:var(--ink2,#475569)}
