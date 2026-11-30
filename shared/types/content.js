@@ -121,9 +121,10 @@ export function videoInfo(url, start, end) {
 
 export const video = {
   type: 'video', label: 'Video', icon: 'play', group: 'Inhalt',
-  desc: 'Video am Beamer mit Beobachtungsaufträgen für die Klasse. „url“ ist die Adresse des Videos (YouTube-Link oder direkte Adresse einer Videodatei) – genau so übernehmen, wie sie vorgegeben wurde, niemals eine Adresse erfinden oder verändern. Die Geräte der Klasse zeigen nur die Aufträge, nicht das Video.',
+  desc: 'Video oder Hörbeispiel am Beamer mit Beobachtungs- bzw. Höraufträgen für die Klasse. „url“ ist die Adresse (YouTube-Link oder direkte Adresse einer Videodatei) – genau so übernehmen, wie sie vorgegeben wurde, niemals eine Adresse erfinden oder verändern. Ist keine Adresse vorgegeben, bleibt „url“ weg und „search“ nennt, was zu hören oder zu sehen sein soll (Platzhalter – die Lehrkraft trägt die Adresse später ein). Die Geräte der Klasse zeigen nur die Aufträge, nicht das Video.',
   fields: [F.title,
-    { key: 'url', kind: 'text', label: 'Adresse des Videos (z. B. YouTube-Link)', max: 400, required: true },
+    { key: 'url', kind: 'text', label: 'Adresse des Videos (z. B. YouTube-Link)', max: 400, optional: true },
+    { key: 'search', kind: 'text', label: 'Platzhalter ohne Adresse: Was soll zu hören oder zu sehen sein? (z. B. „Kanon in D – Johann Pachelbel“)', max: 120, optional: true },
     { key: 'start', kind: 'text', label: 'Beginn (z. B. 1:30)', max: 10, optional: true },
     { key: 'end', kind: 'text', label: 'Ende (z. B. 4:05)', max: 10, optional: true },
     { key: 'intro', kind: 'textarea', label: 'Worum geht es? (kurz)', max: 300, optional: true },
@@ -133,6 +134,8 @@ export const video = {
   fresh: { title: 'Video', url: '', intro: '', tasks: ['Worum geht es in dem Video?'] }, // neue Folie im Editor: ohne Beispiel-Adresse
   repair(s, r, p) {
     if (s.url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s.url)) s.url = 'https://' + s.url.replace(/^\/+/, '');
+    // Ohne Adresse ist die Folie ein Platzhalter: Sie zeigt, was zu hören oder zu sehen sein soll, bis die Lehrkraft eine Adresse einträgt
+    if (!s.url) { if (!s.search) s.search = String(s.title || '').replace(/^(video|hörbeispiel|musik|film)\s*[:–-]\s*/i, '').slice(0, 120); r.note(`${p}: Platzhalter für ein Video oder Hörbeispiel („${s.search || s.title}“) – bitte im Editor eine Adresse eintragen`); return; }
     const v = videoInfo(s.url);
     if (v.kind === 'none') r.error(`${p}: Die Adresse des Videos ist ungültig (sie muss mit https:// beginnen)`);
     else if (v.kind === 'youtube' && v.id === 'VIDEO_ID') r.note(`${p}: Platzhalter statt einer echten Video-Adresse – bitte im Editor die richtige Adresse eintragen`);

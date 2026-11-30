@@ -74,7 +74,10 @@ export const video = {
     const span = v.from || v.to > v.from ? ` · ${v.from ? `ab ${fmtTime(v.from)}` : ''}${v.to > v.from ? `${v.from ? ' ' : ''}bis ${fmtTime(v.to)}` : ''}` : '';
     const open = v.watch ? html`<a class="vopen" href="${v.watch}" target="_blank" rel="noopener">${ic('link')}Im Browser öffnen</a>` : '';
     let stage;
-    if (v.kind === 'none') stage = html`<div class="vposter off"><div class="vp-ic">${ic('alert')}</div><div class="vp-t">Keine gültige Video-Adresse</div><div class="vp-s">Bitte im Editor einen Link eintragen, z. B. von YouTube.</div></div>`;
+    const what = s.search || s.title;
+    // Platzhalter (noch keine Adresse): zeigt, was zu hören oder zu sehen sein soll, und sucht auf Wunsch danach
+    if (!s.url) stage = html`<div class="vposter hold"><div class="vp-ic">${ic('play')}</div><div class="vp-k">Hör- oder Videobeispiel</div><div class="vp-t">${what}</div><div class="vp-s">Noch keine Adresse eingetragen${c.print ? '' : ' – im Editor bei dieser Folie einfügen'}.</div>${c.print ? '' : html`<a class="btn primary big" href="https://www.youtube.com/results?search_query=${encodeURIComponent(what)}" target="_blank" rel="noopener">${ic('search')}Auf YouTube suchen</a>`}</div>`;
+    else if (v.kind === 'none') stage = html`<div class="vposter off"><div class="vp-ic">${ic('alert')}</div><div class="vp-t">Keine gültige Video-Adresse</div><div class="vp-s">Bitte im Editor einen Link eintragen, z. B. von YouTube.</div></div>`;
     else if (playing) stage = v.kind === 'youtube'
       ? html`<iframe class="vframe" src="${v.embed}&autoplay=1" title="${s.title}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>`
       : html`<video class="vframe" src="${v.src}" controls autoplay playsinline></video>`;

@@ -364,3 +364,6 @@ body.print .scrow{border:1px solid var(--line2)}
 .nickform{margin-top:14px}.nickform input{font-size:20px!important;font-weight:600!important}
 .nickerr{min-height:22px;margin:0;color:var(--no-d);font-size:15px;font-weight:600}
 .ovbox .nickform{flex-direction:column;gap:10px;margin-bottom:10px}.ovbox .nickform input{width:100%;text-align:center}.ovbox .nickform .btn{justify-content:center;min-height:50px;font-size:17px}
+
+.vposter.hold{border:2px dashed rgba(255,255,255,.35)}.vp-k{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.7)}
+.vposter a.btn{text-decoration:none}

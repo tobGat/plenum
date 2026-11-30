@@ -59,8 +59,17 @@ test('Videos: Links aus dem Formular, eigener Abschnitt im Prompt, Video-Folie n
   assert.ok(p.includes('"url":"https://www.youtube.com/watch?v=abc123XYZ00"'), 'Beispiel nennt die echte Adresse');
   assert.doesNotMatch(p, /VIDEO_ID/);
   const none = buildPrompt({ topic: 'X', types: ['mc', 'video'] });
-  assert.doesNotMatch(none, /"video" – |VIDEOS:/, 'ohne Links keine Video-Folien');
-  assert.doesNotMatch(buildPrompt({ topic: 'X' }), /"video" – /, 'auch in der Standardauswahl nicht');
+  // Ohne Links: kein Abschnitt VIDEOS, aber die Video-Folie als Platzhalter für Hör- und Videobeispiele (ohne Adresse, mit „search“)
+  assert.doesNotMatch(none, /VIDEOS:|VIDEO_ID|"url":"/, 'ohne Links keine Adressen');
+  assert.match(none, /"video" – Video/);
+  assert.match(none, /Hör- und Videobeispiele .*eigene Folie vom Typ "video".*lass "url" weg.*"search".*Erfinde niemals eine Adresse/);
+  assert.ok(none.includes('"search":"Der Wasserkreislauf – Erklärfilm für Kinder"'), 'Beispiel zeigt den Platzhalter');
+  assert.match(buildPrompt({ topic: 'X' }), /"video" – Video/, 'auch in der Standardauswahl');
+  const ph = normalizeLesson({ title: 'Barock', slides: [{ type: 'video', title: 'Hörbeispiel: Kanon in D', search: 'Kanon in D – Johann Pachelbel', tasks: ['Welche Instrumente hörst du?'] }, { type: 'video', title: 'Video: Die vier Jahreszeiten' }] }, {});
+  assert.equal(ph.lesson.slides.length, 2, JSON.stringify(ph.errors));
+  assert.equal(ph.lesson.slides[0].search, 'Kanon in D – Johann Pachelbel'); assert.ok(!ph.lesson.slides[0].url);
+  assert.equal(ph.lesson.slides[1].search, 'Die vier Jahreszeiten', 'ohne „search“ dient der Titel');
+  assert.ok(ph.repairs.some((x) => /Platzhalter für ein Video oder Hörbeispiel/.test(x)));
   const L = normalizeLesson(exampleLesson(['title', 'mc']), {}).lesson;
   const rp = buildRevisePrompt({ lesson: L, videos: vids.slice(0, 1) });
   assert.match(rp, /ÄNDERUNGSWUNSCH: Baue das Video in die Lektion ein\./);

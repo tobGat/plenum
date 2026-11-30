@@ -13,6 +13,7 @@ const LESSON = { title: 'Video-Test', subject: 'Biologie', grade: '6. Schulstufe
   { type: 'film', section: 'Einstieg', title: 'Ohne Aufträge', url: 'www.youtube.com/watch?v=jNQXAC9IVRw' },
   { type: 'video', section: 'Einstieg', title: 'Andere Seite', url: 'https://example.org/filme/wasser', tasks: ['Achte auf die Stationen.'] },
   { type: 'video', section: 'Einstieg', title: 'Kaputt', url: 'javascript:alert(1)' },
+  { type: 'video', section: 'Einstieg', title: 'Hörbeispiel: Kanon in D', search: 'Kanon in D – Johann Pachelbel', tasks: ['Welche Instrumente hörst du?', 'Was wiederholt sich?'] },
 ] };
 
 async function main() {
@@ -29,7 +30,7 @@ async function main() {
 
   // Import: Synonym „film“, fehlendes https://, ungültige Adresse wird übersprungen
   const r = await js(host, `fetch('/api/host/import/parse',{method:'POST',headers:{'content-type':'application/json'},body:${JSON.stringify(JSON.stringify({ text: JSON.stringify(LESSON) }))}}).then(r=>r.json())`);
-  check(r.lesson && r.lesson.slides.length === 3, `Import: ${r.lesson ? r.lesson.slides.length : 0} statt 3 Folien`);
+  check(r.lesson && r.lesson.slides.length === 4, `Import: ${r.lesson ? r.lesson.slides.length : 0} statt 4 Folien`);
   check(r.lesson && r.lesson.slides[1].type === 'video' && r.lesson.slides[1].url === 'https://www.youtube.com/watch?v=jNQXAC9IVRw', 'Import: Adresse ohne https:// nicht ergänzt');
   check((r.errors || []).some((e) => /Adresse des Videos ist ungültig/.test(e)), 'Import: ungültige Adresse nicht gemeldet');
   const L = await js(host, `fetch('/api/host/import/commit',{method:'POST',headers:{'content-type':'application/json'},body:${JSON.stringify(JSON.stringify({ lesson: r.lesson, mode: 'new' }))}}).then(r=>r.json())`);
@@ -71,6 +72,12 @@ async function main() {
   check(!(await js(host, `document.querySelector('button.vposter')`)), 'Nicht einbettbares Video hat einen Abspielknopf');
   for (let i = 0; i < 3; i++) { const o = await js(host, `(()=>{const m=document.getElementById('content'); return m.scrollHeight-m.clientHeight;})()`); check(o <= 2, `Video-Folie läuft über (${o}px)`); }
 
+  // Platzhalter ohne Adresse (z. B. von der KI eingeplantes Hörbeispiel): zeigt, was zu hören sein soll, und sucht danach
+  await mustClick(host, '[data-action="next"]', 'Weiter');
+  await waitFor(host, `document.querySelector('.vposter.hold a[href*="results?search_query=Kanon"]')`, 3000, 'Platzhalter für das Hörbeispiel');
+  check(/Kanon in D – Johann Pachelbel/.test(await js(host, `document.querySelector('.vposter.hold .vp-t').textContent`)) && /Welche Instrumente/.test(await js(host, `document.getElementById('content').innerText`)), 'Platzhalter nennt Stück oder Höraufträge nicht');
+  await sleep(500); await shot(host, 'v05-platzhalter');
+
   // Editor: neue Video-Folie beginnt ohne Adresse und meldet das
   await mustClick(host, '[data-action="exit"]', 'Beenden');
   await mustClick(host, '#ov [data-r="1"]', 'Beenden bestätigen');
@@ -80,7 +87,7 @@ async function main() {
   const pw = makeWin(1280, 720, 'host', 'Druck');
   await pw.loadURL(`${base}/print?lesson=${L.id}`);
   const res = await Promise.race([js(pw, 'window.printReady'), sleep(60000).then(() => ({ ok: false, error: 'Zeitüberschreitung' }))]);
-  check(res && res.ok && res.slides === 3 && !(res.over || []).length, `Druckseite: ${JSON.stringify(res)}`);
+  check(res && res.ok && res.slides === 4 && !(res.over || []).length, `Druckseite: ${JSON.stringify(res)}`);
   if (res && res.ok) {
     const d = await js(pw, `(()=>{const f=document.querySelector('iframe').contentDocument; return { url: f.querySelector('.vurl')?.textContent || '', btn: !!f.querySelector('button.vposter, .vbar'), frames: f.querySelectorAll('iframe').length };})()`);
     check(/youtube\.com\/watch\?v=jNQXAC9IVRw/.test(d.url), `Druck: Adresse fehlt (${d.url})`);

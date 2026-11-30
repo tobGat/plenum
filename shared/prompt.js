@@ -6,7 +6,8 @@ import { COLOR_NAMES, ICON_NAMES } from './palette.js';
 import { FORMAT, VERSION, MAX_SLIDES, THEMES, GRAPHIC_POS } from './schema.js';
 import { LIBRARY } from './graphics.js';
 
-// Video-Folien gibt es nur, wenn die Lehrkraft Video-Links vorgibt – eine KI darf keine Adressen erfinden.
+// Eine KI darf keine Video-Adressen erfinden: Mit Adresse gibt es Video-Folien nur für Links, die die Lehrkraft vorgibt.
+// Plant die KI selbst ein Hör- oder Videobeispiel ein (z. B. ein Musikstück), setzt sie eine Video-Folie OHNE Adresse als Platzhalter.
 export const DEFAULT_TYPES = TYPE_LIST.map((t) => t.type).filter((t) => t !== 'sources' && t !== 'video');
 
 // Video-Links aus dem Formular: eine Adresse pro Zeile, dahinter optional eine Notiz („https://… – nur bis 3:20“)
@@ -28,7 +29,7 @@ function videoBlock(videos, mode = 'create') {
   return ['VIDEOS:', `${videos.length === 1 ? 'Dieses Video soll' : 'Diese Videos sollen'} in der Stunde vorkommen:`,
     ...videos.map((v, i) => `${i + 1}. ${v.url}${v.note ? ` – ${v.note}` : ''}`), '', 'So nutzt du die Videos:',
     ...[
-      'Jedes Video bekommt genau eine Folie vom Typ "video". Schreibe die Adresse unverändert in das Feld "url". Verwende keine anderen Videos und erfinde keine Adressen.',
+      'Jedes dieser Videos bekommt genau eine Folie vom Typ "video". Schreibe die Adresse unverändert in das Feld "url". Erfinde keine Adressen; weitere Hör- oder Videobeispiele nur als Platzhalter ohne "url" (siehe REGELN).',
       'Rufe jedes Video bzw. sein Transkript ab, wenn du das kannst, und plane den Inhalt ein: 2–4 Beobachtungsaufträge auf der Video-Folie ("tasks"), direkt danach passende Folien zum Video (Verständnisfragen, Lückentext, Zuordnung oder Quizfragen).',
       'Soll nur ein Ausschnitt gezeigt werden, trage Beginn und Ende in "start" und "end" ein (Format 1:30).',
       'Kannst du ein Video nicht abrufen, erfinde nichts über seinen Inhalt. Formuliere dann allgemeine Beobachtungsaufträge zum Thema und schreibe in "notes" dieser Folie: „Inhalt des Videos nicht geprüft – Aufträge und Fragen bitte anpassen.“',
@@ -74,7 +75,8 @@ const pickTypes = (types) => {
 export function exampleLesson(types, videos = []) {
   const list = pickTypes(types);
   // Mit vorgegebenen Videos steht im Beispiel gleich die richtige Adresse statt eines Platzhalters
-  const slides = list.map((t, i) => ({ type: t, section: i < 2 ? 'Einstieg' : 'Erarbeitung', ...stripType(TYPES[t].sample), ...(t === 'video' && videos[0] ? { url: videos[0].url } : {}) }));
+  // … ohne vorgegebene Videos zeigt es einen Platzhalter (ohne Adresse, mit „search“)
+  const slides = list.map((t, i) => ({ type: t, section: i < 2 ? 'Einstieg' : 'Erarbeitung', ...stripType(TYPES[t].sample), ...(t === 'video' ? (videos[0] ? { url: videos[0].url } : { url: undefined, search: 'Der Wasserkreislauf – Erklärfilm für Kinder' }) : {}) }));
   return {
     format: FORMAT, version: VERSION, title: 'Wasser im Alltag', subject: 'Biologie', grade: '6. Schulstufe', description: 'Wie viel Wasser brauchen wir?',
     sections: [{ name: 'Einstieg', color: 'indigo', icon: 'compass' }, { name: 'Erarbeitung', color: 'teal', icon: 'book' }],
@@ -108,6 +110,7 @@ const RULES = (scope) => [
   'Gliedere die Stunde in 2–5 Abschnitte („sections“) mit kurzen Namen. Jede Folie nennt in "section" den Namen ihres Abschnitts.',
   'Abwechslung: Inhaltsfolien, Aufgaben mit Selbstkontrolle und Live-Folien (Umfrage, Wortwolke, Skala, offene Antworten, Quiz) sinnvoll mischen. Schüler:innen werden geduzt.',
   'Lösungen stehen direkt in den Feldern ("correct": true/false, Kategorien mit ihren Begriffen, [[Lücken]]). Keine Nummern oder Indizes für Antworten verwenden.',
+  'Hör- und Videobeispiele (z. B. ein Musikstück, ein Lied, ein Filmausschnitt): Planst du eines ein, bekommt es an dieser Stelle eine eigene Folie vom Typ "video" – nicht nur eine Erwähnung in einem Text, einer Aufgabe oder den Notizen. Ist dafür keine Adresse vorgegeben, lass "url" weg und nenne in "search" genau, was zu hören oder zu sehen sein soll (Werk und Komponist:in bzw. Interpret:in oder Titel des Films, z. B. „Kanon in D – Johann Pachelbel“); in "tasks" stehen die Hör- bzw. Beobachtungsaufträge. Erfinde niemals eine Adresse.',
 ];
 
 function formatBlock(list) {
@@ -129,7 +132,8 @@ function formatBlock(list) {
 }
 
 // Neue Lektion erstellen
-const withVideo = (types, vids) => { const base = (types && types.length ? types : DEFAULT_TYPES).filter((t) => t !== 'video'); return vids.length ? [...base, 'video'] : base; };
+// Die Video-Folie steht immer zur Verfügung: mit vorgegebener Adresse oder als Platzhalter für ein Hör-/Videobeispiel
+const withVideo = (types) => [...(types && types.length ? types : DEFAULT_TYPES).filter((t) => t !== 'video'), 'video'];
 export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [] } = {}) {
   const vids = cleanVideos(videos);
   // Mit Arbeitsblatt-Material braucht es Arbeitsaufträge („Zuerst am Arbeitsblatt …“)
@@ -161,7 +165,7 @@ export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, 
 // Bestehende Lektion überarbeiten: IDs bleiben erhalten, damit gespeicherte Stände passen und ein Vergleich möglich ist
 export function buildRevisePrompt({ lesson, wish = '', types = [], material = null, videos = [] } = {}) {
   const used = [...new Set(lesson.slides.map((s) => s.type))], vids = cleanVideos(videos);
-  const list = pickTypes([...new Set([...used, ...(types.length ? types : DEFAULT_TYPES), ...(vids.length ? ['video'] : [])])]);
+  const list = pickTypes([...new Set([...used, ...(types.length ? types : DEFAULT_TYPES), 'video'])]);
   const L = { ...lesson };
   delete L.createdAt; delete L.updatedAt; delete L.appVersion; delete L.media; delete L.card; // eingebettete Bilder und das Aussehen der Karte bleiben in Plenum
   return [
