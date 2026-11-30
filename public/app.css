@@ -367,3 +367,8 @@ body.print .scrow{border:1px solid var(--line2)}
 
 .vposter.hold{border:2px dashed rgba(255,255,255,.35)}.vp-k{font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.7)}
 .vposter a.btn{text-decoration:none}
+
+.lc-todo{display:flex;align-items:flex-start;gap:8px;width:100%;margin-top:8px;padding:8px 10px;border:1px solid #fdba74;border-radius:10px;background:#fff7ed;color:#9a3412;font:inherit;font-size:13.5px;line-height:1.4;text-align:left;cursor:pointer}.lc-todo .ic{flex:none;margin-top:2px;color:#ea580c}.lc-todo b{color:#7c2d12}
+
+.ov-ic.warnic{background:#fff7ed;color:#ea580c}
+.todolist{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px;text-align:left}.todolist li{display:grid;gap:1px;padding:9px 12px;border:1px solid #fdba74;border-radius:10px;background:#fff7ed;font-size:14px}.todolist b{color:#7c2d12}.todolist span{color:#9a3412}

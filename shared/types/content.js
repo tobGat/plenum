@@ -132,6 +132,8 @@ export const video = {
     F.discussion, F.source, F.notes],
   sample: { type: 'video', title: 'Video: Der Weg des Wassers', url: 'https://www.youtube.com/watch?v=VIDEO_ID', intro: 'Ein kurzer Film über den Wasserkreislauf.', tasks: ['Welche drei Stationen durchläuft das Wasser?', 'Was treibt den Kreislauf an?'] },
   fresh: { title: 'Video', url: '', intro: '', tasks: ['Worum geht es in dem Video?'] }, // neue Folie im Editor: ohne Beispiel-Adresse
+  // Was fehlt noch, damit die Folie im Unterricht funktioniert? (Platzhalter ohne Adresse)
+  todo: (s) => (!String(s.url || '').trim() || /VIDEO_ID/.test(s.url) ? `Adresse des Videos fehlt${s.search ? ` („${s.search}“)` : ''}` : ''),
   repair(s, r, p) {
     if (s.url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s.url)) s.url = 'https://' + s.url.replace(/^\/+/, '');
     // Ohne Adresse ist die Folie ein Platzhalter: Sie zeigt, was zu hören oder zu sehen sein soll, bis die Lehrkraft eine Adresse einträgt

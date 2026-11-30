@@ -565,6 +565,17 @@ test('Gelöschte Lektion: ihre Karte in der Themenserie wird wieder zum Platzhal
   await api(`/series/${N.id}`, { method: 'DELETE' }); await api(`/lessons/${A.id}`, { method: 'DELETE' });
 });
 
+test('Unvollständige Folien (Hörbeispiel ohne Adresse) werden in der Übersicht gezählt', async () => {
+  const P = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title: 'Barock', slides: [{ type: 'title', title: 'Barock' }, { type: 'video', title: 'Hörbeispiel: Kanon in D', search: 'Kanon in D – Johann Pachelbel' }, { type: 'video', title: 'Film', url: 'https://youtu.be/abc123XYZ00' }] } }) })).json();
+  assert.equal(P.slides.length, 3);
+  const meta = async () => (await (await api('/lessons')).json()).find((l) => l.id === P.id);
+  assert.equal((await meta()).todo, 1);
+  P.slides[1].url = 'https://youtu.be/def456UVW11';
+  await api(`/lessons/${P.id}`, { method: 'PUT', body: JSON.stringify(P) });
+  assert.equal((await meta()).todo, 0);
+  await api(`/lessons/${P.id}`, { method: 'DELETE' });
+});
+
 test('Port belegt → nächster Port im Bereich', async () => {
   const blocker = net.createServer().listen(3190, '127.0.0.1');
   await new Promise((r) => blocker.once('listening', r));

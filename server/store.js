@@ -1,7 +1,7 @@
 // Ablage: Lektionen als .plenum-Dateien (Dokumente\Plenum-Lektionen), Stände/Einstellungen im App-Datenordner.
 import fs from 'node:fs';
 import path from 'node:path';
-import { normalizeLesson, newLesson, withNewIds, normCard } from '../shared/schema.js';
+import { normalizeLesson, newLesson, withNewIds, normCard, slideTodo } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
 import { normalizeSeries, newSeries, seriesWithNewIds, normLook } from '../shared/series.js';
 import { hash } from '../shared/util.js';
@@ -33,6 +33,8 @@ function collectText(v, out) {
   if (typeof v === 'string') { if (v.trim()) out.push(v.trim()); } else if (Array.isArray(v)) v.forEach((x) => collectText(x, out));
   else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (!SKIP_KEYS.has(k)) collectText(x, out);
 }
+// Anzahl der Folien, die noch unvollständig sind (z. B. Hörbeispiel ohne Adresse) – für die Markierung in der Übersicht
+const todoCount = (d) => (Array.isArray(d.slides) ? d.slides : []).filter((x) => slideTodo(x)).length;
 export function searchTexts(d) {
   return { desc: String(d.description || '').slice(0, 600), texts: (Array.isArray(d.slides) ? d.slides : []).map((s) => { const out = []; collectText(s, out); return out.join(' · ').replace(/\[\[|\]\]/g, '').replace(/\s+/g, ' ').slice(0, 2000); }) };
 }
@@ -76,7 +78,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
           writeAtomic(file, JSON.stringify(copy, null, 2));
           id = copy.id; d.title = copy.title; d.slides = copy.slides; d.updatedAt = copy.updatedAt;
         }
-        index.set(id, { file, meta: { id, title: String(d.title || 'Ohne Titel'), subject: String(d.subject || ''), grade: String(d.grade || ''), slides: Array.isArray(d.slides) ? d.slides.length : 0, updatedAt: String(d.updatedAt || ''), card: cardMeta(d.card), ...searchTexts(d) } });
+        index.set(id, { file, meta: { id, title: String(d.title || 'Ohne Titel'), subject: String(d.subject || ''), grade: String(d.grade || ''), slides: Array.isArray(d.slides) ? d.slides.length : 0, updatedAt: String(d.updatedAt || ''), card: cardMeta(d.card), ...searchTexts(d), todo: todoCount(d) } });
       } catch { /* unlesbare Datei überspringen */ }
     }
   }
@@ -131,7 +133,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       if (!index.has(L.id)) scan();
       const file = index.get(L.id)?.file || uniqueFile(L.title);
       writeAtomic(file, JSON.stringify(L, null, 2));
-      index.set(L.id, { file, meta: { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: cardMeta(L.card), ...searchTexts(L) } });
+      index.set(L.id, { file, meta: { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: cardMeta(L.card), ...searchTexts(L), todo: todoCount(L) } });
       return L;
     },
     // Farbe und Grafik der Karte in der Bibliothek: steht in der Lektionsdatei (wandert mit), ändert aber „geändert am“ nicht

@@ -18,7 +18,7 @@ const vars = (c) => `--lc:${c.c};--lcs:${c.s};--c:${c.c};--c-s:${c.s};--c-d:${c.
 export function cardLook(card, lessons) {
   const L = card.lesson ? lessons[card.lesson] : null;
   if (card.lesson && L) return { L, gone: !L, title: L ? L.title : card.title, meta: L ? [L.subject, L.grade].filter(Boolean).join(' · ') || 'Lektion' : 'Lektion nicht mehr vorhanden',
-    color: colorOf((L && L.card && L.card.color) || (L ? 'indigo' : 'slate')), graphic: L && L.card && L.card.graphic ? L.card.graphic : '', image: L && L.card && L.card.imgv ? { src: `/api/host/lessons/${L.id}/cardimage?v=${L.card.imgv}`, pos: L.card.pos } : null, info: L ? `${L.slides} ${L.slides === 1 ? 'Folie' : 'Folien'}` : '' };
+    color: colorOf((L && L.card && L.card.color) || (L ? 'indigo' : 'slate')), graphic: L && L.card && L.card.graphic ? L.card.graphic : '', image: L && L.card && L.card.imgv ? { src: `/api/host/lessons/${L.id}/cardimage?v=${L.card.imgv}`, pos: L.card.pos } : null, info: L ? `${L.slides} ${L.slides === 1 ? 'Folie' : 'Folien'}${L.todo ? ` · ⚠ ${L.todo} unvollständig` : ''}` : '' };
   return { L: null, gone: false, free: true, title: card.title, meta: 'Platzhalter', color: colorOf(card.color || 'slate'), graphic: card.icon ? `icon:${card.icon}` : '', info: card.note || (card.lesson ? 'Lektion gelöscht – noch ohne neue Präsentation' : 'noch ohne Präsentation') };
 }
 

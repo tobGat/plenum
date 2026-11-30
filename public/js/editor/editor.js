@@ -6,7 +6,7 @@ import { ic, logo } from '../core/icons.js';
 import { overlay, closeOv, ask } from '../core/overlay.js';
 import { colorOf, gfxHtml, iconGfx } from '../core/parts.js';
 import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
-import { LESSON_FIELDS, MAX_SLIDES, THEMES, GRAPHIC_POS, GRAPHIC_SIZES, MEDIA_MAX_CHARS, checkSlide, newSlide } from '/shared/schema.js';
+import { LESSON_FIELDS, MAX_SLIDES, THEMES, GRAPHIC_POS, GRAPHIC_SIZES, MEDIA_MAX_CHARS, checkSlide, newSlide, slideTodo } from '/shared/schema.js';
 import { LIBRARY, libSvg } from '/shared/graphics.js';
 import { COLORS, COLOR_NAMES, ICON_NAMES } from '/shared/palette.js';
 import { CHART_TYPES } from '/shared/fields.js';
@@ -204,15 +204,17 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
         last = sec.id;
         rows.push(html`<div class="esec click" data-action="selLesson" title="Abschnitt bearbeiten" data-sec="${sec.id}" style="--sc:${colorOf(sec.color).c}"><i></i><span>${sec.name}</span></div>`);
       }
-      const def = TYPES[s.type], on = s.id === sel, ck = checks[s.id];
-      rows.push(html`<div class="eslide${on ? ' on' : ''}" draggable="true" data-action="sel" data-id="${s.id}" role="button" tabindex="0" aria-current="${on ? 'true' : 'false'}" style="--sc:${colorOf(sec.color).c}">
+      const def = TYPES[s.type], on = s.id === sel, ck = checks[s.id], todo = slideTodo(s);
+      rows.push(html`<div class="eslide${on ? ' on' : ''}${todo ? ' todo' : ''}" draggable="true" data-action="sel" data-id="${s.id}" role="button" tabindex="0" aria-current="${on ? 'true' : 'false'}" style="--sc:${colorOf(sec.color).c}">
         <span class="en">${i + 1}</span><span class="eic" title="${def.label}">${ic(def.icon)}</span><span class="et">${s.title || def.label}</span>
+        ${todo ? html`<span class="etodo" title="${todo}">${ic('alert')}offen</span>` : ''}
         ${ck && ck.errors.length ? html`<span class="ewarn" title="${ck.errors.map(stripPrefix).join(' · ')}">${ic('alert')}</span>` : ''}
         ${on ? html`<span class="emove"><button class="ib" data-action="up" title="Nach oben" aria-label="Folie nach oben" ${i === 0 && L.sections.indexOf(sec) === 0 ? 'disabled' : ''}>${ic('up')}</button><button class="ib" data-action="down" title="Nach unten" aria-label="Folie nach unten" ${i === L.slides.length - 1 ? 'disabled' : ''}>${ic('down')}</button></span>` : ''}</div>`);
     });
     // leere Abschnitte als Ablageziel
     L.sections.filter((x) => !L.slides.some((s) => s.section === x.id)).forEach((sec) => rows.push(html`<div class="esec empty click" data-action="selLesson" title="Abschnitt bearbeiten" data-sec="${sec.id}" style="--sc:${colorOf(sec.color).c}"><i></i><span>${sec.name}</span><small>leer</small></div>`));
     list.innerHTML = String(html`<button class="eitem${sel === 'lesson' ? ' on' : ''}" data-action="selLesson">${ic('book')}<span><b>Lektion &amp; Abschnitte</b><small>${L.slides.length} Folien · ${L.sections.length} Abschnitte</small></span></button>
+      ${L.slides.some((x) => slideTodo(x)) ? html`<button class="etodobar" data-action="sel" data-id="${L.slides.find((x) => slideTodo(x)).id}" title="Zur ersten unvollständigen Folie">${ic('alert')}<span><b>${L.slides.filter((x) => slideTodo(x)).length === 1 ? '1 Folie ist' : `${L.slides.filter((x) => slideTodo(x)).length} Folien sind`} noch unvollständig</b><small>antippen, um hinzuspringen</small></span></button>` : ''}
       <div class="eslides">${rows}</div>
       <div class="edadd"><button class="btn primary addslide" data-action="add" ${L.slides.length >= MAX_SLIDES ? 'disabled' : ''}>${ic('plus')}Folie hinzufügen</button>
       <button class="btn addslide addsec" data-action="secNew" title="Abschnitte gliedern die Lektion und erscheinen als Reiter in der Präsentation">${ic('plus')}Abschnitt hinzufügen</button></div>`);
@@ -346,10 +348,12 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   }
 
   function issuesHtml(id) {
-    const ck = checks[id];
-    if (!ck) return '';
-    return html`${ck.errors.length ? html`<div class="warn fissue">${ic('alert')}<div><b>Bitte ergänzen:</b><ul>${ck.errors.map((t) => html`<li>${stripPrefix(t).replace(/ – Folie übersprungen$/, '')}</li>`)}</ul></div></div>` : ''}
-      ${ck.repairs.length ? html`<div class="hint fissue">${ic('info')}<div><ul>${ck.repairs.map((t) => html`<li>${stripPrefix(t)}</li>`)}</ul></div></div>` : ''}`;
+    const ck = checks[id], sl = L.slides.find((x) => x.id === id), todo = sl ? slideTodo(sl) : '';
+    const open = todo ? html`<div class="warn fissue ftodo">${ic('alert')}<div><b>Noch zu erledigen:</b> ${todo}. Solange zeigt die Folie in der Präsentation nur einen Platzhalter.</div></div>` : '';
+    if (!ck) return open;
+    const rest = ck.repairs.filter((t) => !(todo && /Platzhalter für ein Video/.test(t))); // steht schon bei „Noch zu erledigen“
+    return html`${open}${ck.errors.length ? html`<div class="warn fissue">${ic('alert')}<div><b>Bitte ergänzen:</b><ul>${ck.errors.map((t) => html`<li>${stripPrefix(t).replace(/ – Folie übersprungen$/, '')}</li>`)}</ul></div></div>` : ''}
+      ${rest.length ? html`<div class="hint fissue">${ic('info')}<div><ul>${rest.map((t) => html`<li>${stripPrefix(t)}</li>`)}</ul></div></div>` : ''}`;
   }
   function renderIssues() { const box = $('fissues'); if (box && sel !== 'lesson') box.innerHTML = String(issuesHtml(sel)); }
 

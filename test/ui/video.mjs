@@ -38,7 +38,9 @@ async function main() {
   await waitFor(host, `document.querySelector('[data-action="present"][data-id="${L.id}"]')`, 8000, 'Video-Lektion in der Bibliothek');
 
   await mustClick(host, `[data-action="present"][data-id="${L.id}"]`, 'Präsentieren');
-  await waitFor(host, `document.querySelector('#ov .ovbox')`, 4000, 'Beitritts-Fenster');
+  await waitFor(host, `document.querySelector('#ov [data-t="go"]')`, 4000, 'Rückfrage wegen der unvollständigen Folie');
+  await mustClick(host, '#ov [data-t="go"]', 'Trotzdem starten');
+  await waitFor(host, `location.hash === '#/present' && document.querySelector('#ov .ovbox')`, 4000, 'Beitritts-Fenster');
   await js(host, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   await waitFor(host, `document.querySelector('button.vposter')`, 4000, 'Startbild des Videos');
   check(!(await js(host, `document.querySelector('iframe.vframe')`)), 'Video wird ohne Klick geladen');
@@ -82,6 +84,49 @@ async function main() {
   await mustClick(host, '[data-action="exit"]', 'Beenden');
   await mustClick(host, '#ov [data-r="1"]', 'Beenden bestätigen');
   await waitFor(host, `document.querySelector('.lcard')`, 6000, 'zurück in der Bibliothek');
+
+  // Unvollständige Folie (Hörbeispiel ohne Adresse): in der Übersicht und in der Folienliste des Editors deutlich markiert
+  await waitFor(host, `document.querySelector('.lcard .lc-todo')`, 4000, 'Markierung „unvollständig“ in der Übersicht');
+  check(/1 Folie ist noch unvollständig/.test(await js(host, `document.querySelector('.lcard .lc-todo').innerText`)), 'Übersicht nennt die Anzahl unvollständiger Folien nicht');
+  await sleep(300); await shot(host, 'v06-uebersicht-unvollstaendig');
+  await mustClick(host, '.lcard .lc-todo', 'Markierung öffnet den Editor');
+  await waitFor(host, `document.querySelectorAll('.eslide').length === 4 && document.querySelector('.etodobar')`, 8000, 'Editor mit Hinweis auf die unvollständige Folie');
+  check((await js(host, `document.querySelectorAll('.eslide.todo .etodo').length`)) === 1 && /Kanon/.test(await js(host, `document.querySelector('.eslide.todo').innerText`)), 'Folienliste markiert die unvollständige Folie nicht');
+  await mustClick(host, '.etodobar', 'Zur unvollständigen Folie');
+  await waitFor(host, `document.querySelector('.ftodo') && /Adresse des Videos fehlt/.test(document.querySelector('.ftodo').innerText)`, 3000, 'Hinweis im Formular der Folie');
+  await sleep(300); await shot(host, 'v07-editor-unvollstaendig');
+  // Adresse eingetragen → Markierung verschwindet
+  await js(host, `(()=>{const i=document.querySelector('input[data-f="url"]'); i.value='https://youtu.be/jNQXAC9IVRw'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await waitFor(host, `!document.querySelector('.eslide.todo') && !document.querySelector('.etodobar')`, 4000, 'Markierung verschwindet mit der Adresse');
+  await js(host, `(()=>{const i=document.querySelector('input[data-f="url"]'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await waitFor(host, `document.querySelector('.eslide.todo')`, 4000, 'Markierung kommt ohne Adresse zurück');
+  await waitFor(host, `/Gespeichert/.test(document.getElementById('savestate').innerText)`, 6000, 'gespeichert');
+  await mustClick(host, '[data-action="back"]', 'Zurück zur Übersicht');
+  await waitFor(host, `document.querySelector('.lcard')`, 6000, 'zurück in der Bibliothek');
+
+  // Start mit unvollständiger Folie: Plenum fragt nach – „Abbrechen“ startet nicht, „Trotzdem starten“ schon
+  const startWarn = async () => {
+    await mustClick(host, `.lcard [data-action="present"][data-id="${L.id}"]`, 'Präsentieren');
+    for (let i = 0; i < 40; i++) { // erst der Stand-Dialog (es gibt eine letzte Sitzung), dann die Rückfrage
+      if (await js(host, `!!document.querySelector('#ov [data-t="go"]')`)) return;
+      if (await js(host, `!!document.querySelector('#ov [data-action="presentNew"]')`)) await mustClick(host, '#ov [data-action="presentNew"]', 'Neu beginnen');
+      await sleep(150);
+    }
+    report('Rückfrage „noch unvollständig“ beim Start fehlt');
+  };
+  await startWarn();
+  check(/1 Folie ist noch unvollständig/.test(await js(host, `document.getElementById('ov').innerText`)) && /Folie 4 „Hörbeispiel: Kanon in D“/.test(await js(host, `document.getElementById('ov').innerText`)) && /Adresse des Videos fehlt/.test(await js(host, `document.getElementById('ov').innerText`)), 'Rückfrage nennt die unvollständige Folie nicht');
+  await sleep(300); await shot(host, 'v08-start-rueckfrage');
+  await mustClick(host, '#ov [data-t="cancel"]', 'Abbrechen');
+  await sleep(500);
+  check(!srv.rooms.room && !!(await js(host, `document.querySelector('.lcard')`)), '„Abbrechen“ startet die Präsentation trotzdem');
+  await startWarn();
+  await mustClick(host, '#ov [data-t="go"]', 'Trotzdem starten');
+  await waitFor(host, `location.hash === '#/present' && document.getElementById('content')`, 6000, 'Präsentation nach „Trotzdem starten“');
+  check(!!srv.rooms.room, 'Präsentation läuft nach „Trotzdem starten“ nicht');
+  srv.rooms.stop();
+  await js(host, `location.hash = '#/'; location.reload()`);
+  await waitFor(host, `document.querySelector('.lcard')`, 8000, 'Bibliothek nach dem Test der Rückfrage');
 
   // PDF: Druckseite zeigt die Adresse statt eines Abspielknopfs
   const pw = makeWin(1280, 720, 'host', 'Druck');

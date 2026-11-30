@@ -177,6 +177,9 @@ export function normalizeLesson(input, opts = {}) {
 }
 
 // Prüfen einer einzelnen Folie (Editor-Hinweise), ohne sie zu verändern
+// Folie braucht noch menschliches Eingreifen (liefert, was fehlt – sonst '')? Die Typen melden das über „todo“.
+export function slideTodo(slide) { const def = slide && TYPES[slide.type]; try { return def && def.todo ? def.todo(slide) || '' : ''; } catch { return ''; } }
+
 export function checkSlide(slide) {
   const def = TYPES[slide.type];
   const r = reporter();
