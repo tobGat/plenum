@@ -100,7 +100,7 @@ export function exampleLesson(types, videos = []) {
   // … ohne vorgegebene Videos zeigt es einen Platzhalter (ohne Adresse, mit „search“)
   const slides = list.map((t, i) => ({ type: t, section: i < 2 ? 'Einstieg' : 'Erarbeitung', ...stripType(TYPES[t].sample), ...(t === 'video' ? (videos[0] ? { url: videos[0].url } : { url: undefined, search: 'Der Wasserkreislauf – Erklärfilm für Kinder' }) : {}) }));
   return {
-    format: FORMAT, version: VERSION, title: 'Wasser im Alltag', subject: 'Biologie', grade: '6. Schulstufe', description: 'Wie viel Wasser brauchen wir?',
+    format: FORMAT, version: VERSION, title: 'Wasser im Alltag', subject: 'Biologie', grade: '6. Schulstufe', description: 'Die Klasse untersucht, wofür wir im Alltag Wasser verbrauchen. Danach können die Schüler:innen ihren Verbrauch einschätzen und Sparmöglichkeiten nennen.',
     sections: [{ name: 'Einstieg', color: 'indigo', icon: 'compass' }, { name: 'Erarbeitung', color: 'teal', icon: 'book' }],
     slides,
   };
@@ -138,7 +138,8 @@ const RULES = (scope) => [
 function formatBlock(list) {
   return [
     'FORMAT DER ANTWORT:',
-    `{ "format": "${FORMAT}", "version": ${VERSION}, "title": Text (max. 90 Zeichen), "subject": Text, "grade": Text, "description": Text (max. 400 Zeichen),`,
+    `{ "format": "${FORMAT}", "version": ${VERSION}, "title": Text (max. 90 Zeichen), "subject": Text, "grade": Text,`,
+    '  "description": Zusammenfassung für die Übersicht der Lehrkraft – PFLICHT: genau zwei kurze Sätze (zusammen höchstens 220 Zeichen). Worum geht es in der Stunde, und was können die Schüler:innen danach?',
     `  "theme": Design, einer von ${THEMES.map((t) => `"${t.value}" (${t.label})`).join(', ')},`,
     `  "sections": [ { "name": Text (max. 40 Zeichen), "color": einer von ${COLOR_NAMES.map((c) => `"${c}"`).join(', ')}, "icon": einer von ${ICON_NAMES.map((c) => `"${c}"`).join(', ')} } ],`,
     '  "slides": [ { "type": Folientyp, "section": Name des Abschnitts, "graphic": optional (siehe GRAFIKEN), …Felder des Folientyps… } ] }',
@@ -203,6 +204,7 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
     ...[
       ...RULES(0),
       'Gib die VOLLSTÄNDIGE überarbeitete Lektion zurück, nicht nur die Änderungen.',
+      'Fehlt "description" oder passt sie nach der Überarbeitung nicht mehr, schreibe sie neu: genau zwei kurze Sätze für die Übersicht (worum geht es, was können die Schüler:innen danach).',
       'Behalte "id" der Lektion, der Abschnitte und aller Folien, die du übernimmst oder änderst. Neue Folien und Abschnitte bekommen KEINE "id". Entfernte Folien lässt du einfach weg.',
       'Ändere nur, was der Änderungswunsch verlangt. Vorhandene Quellenangaben, "graphic"-Angaben (auch "media:…") und Video-Adressen ("url") unverändert übernehmen.',
     ].map((r, i) => `${i + 1}. ${r}`),

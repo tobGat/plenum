@@ -8,7 +8,8 @@ async function main() {
   const w = makeWin(1366, 768, 'host', 'Host');
   await w.loadURL(`${base}/host`);
   await waitFor(w, `document.querySelector('.lcard')`, 8000, 'Bibliothek');
-  await mustClick(w, '[data-action="ai"]', 'Mit KI erstellen');
+  await mustClick(w, '[data-action="aiMenu"]', 'Mit KI erstellen');
+  await mustClick(w, '#ov [data-action="ai"]', 'Eine Lektion');
   await waitFor(w, `document.querySelector('#aiSubject')`, 4000, 'Dialog');
   const r = await js(w, `(()=>{const b=document.querySelector('#aiSubject').getBoundingClientRect(); return {x:Math.round(b.x+b.width/2),y:Math.round(b.y+b.height/2)}})()`);
   const mouse = (type, x, y) => w.webContents.sendInputEvent({ type, x, y, button: 'left', clickCount: 1 });

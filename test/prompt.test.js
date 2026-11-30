@@ -175,15 +175,15 @@ test('Info-Karten: passendes Symbol aus Titel und Text, eigene Angaben gehen vor
 test('Themenserie mit KI planen: Lektion als Grundlage wird aufgeteilt statt eingebunden', async () => {
   const { buildSeriesPrompt } = await import('../shared/seriesplan.js');
   const plain = buildSeriesPrompt({ topic: 'Zelle', count: 5 });
-  assert.ok(!/GRUNDLAGE/.test(plain) && /\n8\. Antworte ausschließlich/.test(plain) && /„inhalte“: 3–5 Stichworte.*überschneidungsfrei/.test(plain) && /"inhalte": \[/.test(plain));
+  assert.ok(!/GRUNDLAGE/.test(plain) && /\n9\. Antworte ausschließlich/.test(plain) && /„beschreibung“ der Serie ist Pflicht: genau zwei kurze Sätze/.test(plain) && /„inhalte“: 3–5 Stichworte.*überschneidungsfrei/.test(plain) && /"inhalte": \[/.test(plain));
   const p = buildSeriesPrompt({ topic: '', count: 6, lessons: [{ id: 'a', title: 'Mikroskopieren' }], bases: [{ title: 'Die Zelle komplett', subject: 'Biologie', grade: '6', desc: 'Alles zur Zelle', texts: ['Aufbau der Zelle · Zellkern', 'Mitose in Phasen'] }] });
   assert.match(p, /GRUNDLAGE DER SERIE/);
   assert.match(p, /G1: Die Zelle komplett \(Biologie, 6\) – Alles zur Zelle/);
   assert.match(p, /Folie 2: Mitose in Phasen/);
   assert.match(p, /L1: Mikroskopieren/);
   assert.match(p, /ergibt sich aus der Grundlage: Die Zelle komplett/);
-  assert.match(p, /\n9\. Verteile die Inhalte der Grundlage/);
-  assert.match(p, /\n10\. Antworte ausschließlich/);
+  assert.match(p, /\n10\. Verteile die Inhalte der Grundlage/);
+  assert.match(p, /\n11\. Antworte ausschließlich/);
   assert.ok(!/"lektion": "G1"/.test(p));
 });
 
@@ -224,11 +224,15 @@ test('Themenserie: Lektionen kennen ihren Platz – Kontext im Auftrag, Inhalte 
   assert.match(p, /Inhalte späterer Themen nicht vorwegnehmen/);
   assert.ok(p.indexOf('THEMENSERIE:') < p.indexOf('REGELN:'));
   assert.doesNotMatch(buildPrompt({ topic: 'Erweitern und Kürzen' }), /THEMENSERIE/);
+  // Zusammenfassung für die Übersicht: Pflicht im Auftrag, im Beispiel vorgemacht
+  assert.match(p, /"description": Zusammenfassung für die Übersicht der Lehrkraft – PFLICHT: genau zwei kurze Sätze/);
+  assert.ok(p.includes('"description":"Die Klasse untersucht, wofür wir im Alltag Wasser verbrauchen.'));
   // Überarbeiten
   const L = normalizeLesson(exampleLesson(['title', 'mc']), {}).lesson;
   const rp = buildRevisePrompt({ lesson: L, wish: 'Überschneidungen entfernen', series: seriesContext(S, { lessonId: 'L-a' }, info) });
   assert.match(rp, /THEMENSERIE:\nDiese Stunde ist Thema 1 von 3/);
   assert.match(rp, /Kürze oder entferne Folien, deren Inhalt ein anderes Thema der Serie behandelt/);
   assert.doesNotMatch(buildRevisePrompt({ lesson: L }), /THEMENSERIE/);
+  assert.match(rp, /Fehlt "description" oder passt sie nach der Überarbeitung nicht mehr, schreibe sie neu/);
   assert.equal(seriesBlock(null), '');
 });

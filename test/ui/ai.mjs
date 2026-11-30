@@ -43,7 +43,8 @@ async function main() {
   await waitFor(w, `document.querySelector('.lcard')`, 8000, 'Bibliothek');
 
   // Erstellen
-  await mustClick(w, '[data-action="ai"]', 'Mit KI erstellen');
+  await mustClick(w, '[data-action="aiMenu"]', 'Mit KI erstellen');
+  await mustClick(w, '#ov [data-action="ai"]', 'Eine Lektion');
   await waitFor(w, `document.querySelector('#aiTopic')`, 3000, 'KI-Formular');
   await setVal(w, '#aiTopic', 'Photosynthese');
   await setVal(w, '#aiSubject', 'Biologie');

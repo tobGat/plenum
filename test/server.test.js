@@ -576,6 +576,29 @@ test('Unvollständige Folien (Hörbeispiel ohne Adresse) werden in der Übersich
   await api(`/lessons/${P.id}`, { method: 'DELETE' });
 });
 
+test('Themenserie: Lektion anhängen und wieder lösen (Übersicht mit Stapeln)', async () => {
+  const mk = async (title) => (await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title, slides: [{ type: 'title', title }] } }) })).json());
+  const [A, B, C] = [await mk('Eins'), await mk('Zwei'), await mk('Drei')];
+  const N = await (await api('/series', { method: 'POST', body: JSON.stringify({}) })).json();
+  assert.equal((await fetch(`${base}/api/host/series/${N.id}/append`, { method: 'POST' })).status, 403);
+  for (const L of [A, B, C]) assert.equal((await (await api(`/series/${N.id}/append`, { method: 'POST', body: JSON.stringify({ lesson: L.id }) })).json()).ok, true);
+  assert.equal((await api(`/series/${N.id}/append`, { method: 'POST', body: JSON.stringify({ lesson: A.id }) })).status, 400, 'doppelt abgelehnt');
+  assert.equal((await api(`/series/${N.id}/append`, { method: 'POST', body: JSON.stringify({ lesson: 'gibt-es-nicht' }) })).status, 400);
+  let S = await (await api(`/series/${N.id}`)).json();
+  assert.deepEqual(S.cards.map((c) => [c.title, c.col, c.row]), [['Eins', 0, 0], ['Zwei', 1, 0], ['Drei', 2, 0]]);
+  assert.equal(S.links.length, 2);
+  // Mitte herauslösen: Karte weg, Nachbarn verbunden
+  assert.equal((await (await api(`/series/${N.id}/detach`, { method: 'POST', body: JSON.stringify({ lesson: B.id }) })).json()).cards, 2);
+  S = await (await api(`/series/${N.id}`)).json();
+  assert.deepEqual(S.links.map((l) => [S.cards.find((c) => c.id === l.from).title, S.cards.find((c) => c.id === l.to).title]), [['Eins', 'Drei']]);
+  // als Platzhalter behalten
+  await api(`/series/${N.id}/detach`, { method: 'POST', body: JSON.stringify({ lesson: C.id, keep: true }) });
+  S = await (await api(`/series/${N.id}`)).json();
+  assert.equal(S.cards.length, 2); assert.ok(!S.cards.find((c) => c.title === 'Drei').lesson);
+  await api(`/series/${N.id}`, { method: 'DELETE' });
+  for (const L of [A, B, C]) await api(`/lessons/${L.id}`, { method: 'DELETE' });
+});
+
 test('Port belegt → nächster Port im Bereich', async () => {
   const blocker = net.createServer().listen(3190, '127.0.0.1');
   await new Promise((r) => blocker.once('listening', r));

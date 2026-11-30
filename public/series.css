@@ -183,3 +183,63 @@ html:has(#app.library){scrollbar-gutter:stable}
 .pickrow .pk-b{flex:1}.pk-mode{flex:none;width:auto;max-width:215px;padding:5px 8px;font-size:13px}
 
 .planlist .pl-scope{display:block;color:var(--ink2,#475569)}
+
+/* ---------- Übersicht: Themenserien als Stapel ---------- */
+.library .libbtns .btn.big{min-width:168px}
+.libkind .segctl{display:inline-flex}
+.sstack{position:relative;display:flex;margin:0 12px 12px 0;animation:rise .55s var(--ease) both;animation-delay:calc(var(--i,0)*60ms + 80ms)}
+.sstack>.lcard{position:relative;z-index:2;flex:1;min-width:0;animation:none}
+.st-b{position:absolute;inset:0;border-radius:var(--r);background:var(--surface);border:var(--edge);box-shadow:var(--sh);transition:transform .25s var(--ease)}
+.st-b1{z-index:1;transform:translate(7px,7px) rotate(1.1deg);border-bottom:5px solid var(--s1)}
+.st-b2{z-index:0;transform:translate(13px,13px) rotate(2.3deg);border-bottom:5px solid var(--s2)}
+.sstack:hover .st-b1{transform:translate(10px,9px) rotate(2deg)}.sstack:hover .st-b2{transform:translate(19px,17px) rotate(4deg)}
+.sstack .sminibtn{position:relative}
+.st-badge{position:absolute;left:10px;bottom:9px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(11,18,32,.82);color:#fff;font-size:12.5px;font-weight:700;letter-spacing:.01em}
+.st-badge .ic{width:14px;height:14px}
+.st-next{flex:0 0 100%;min-width:0;justify-content:flex-start}.st-next span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sstack .lc-actions{flex-wrap:wrap}
+.lc-todo.static{cursor:default}
+.sstack.dropok>.lcard,.lcard.dropok{outline:3px dashed var(--lc,var(--c));outline-offset:3px}
+.lcard.dragging{opacity:.45}
+.lcard[draggable="true"]{cursor:grab}
+.sstack.pop{animation:stackpop .32s var(--ease)}
+@keyframes stackpop{0%{transform:scale(.94)}60%{transform:scale(1.025)}100%{transform:none}}
+.lc-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;margin-top:8px;padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--lc,var(--c)) 40%,transparent);background:var(--lcs,var(--c-s));color:var(--ink);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.lc-chip .ic{flex:none;width:14px;height:14px;color:var(--lc,var(--c))}.lc-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* aufgefächerte Serie */
+.sopen{grid-column:1/-1;border-radius:calc(var(--r) + 6px);padding:16px 18px 20px;background:color-mix(in srgb,var(--lc) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--lc) 30%,transparent);box-shadow:var(--sh)}
+.so-head{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:16px}
+.so-cover{flex:none;width:150px;height:84px;padding:0;border:none;border-radius:12px;overflow:hidden;background:color-mix(in srgb,var(--lc) 14%,var(--surface));cursor:pointer;box-shadow:4px 4px 0 color-mix(in srgb,var(--lc) 35%,transparent)}
+.so-cover .scover,.so-cover .smini{height:84px}.so-cover .smini{padding:8px 10px}
+.so-tt{flex:1 1 260px;min-width:0}.so-tt .lc-meta{display:flex;align-items:center;gap:6px}.so-tt .lc-meta .ic{width:15px;height:15px}
+.so-tt h2{font-size:24px;margin:4px 0 4px;line-height:1.2}.so-tt p{margin:0;font-size:14px;line-height:1.45}
+.so-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.so-btns .st-next{flex:0 1 auto;max-width:320px}
+.so-grid{gap:22px 26px}
+.so-item{position:relative;display:flex;min-width:0}.so-item>.lcard{flex:1;min-width:0}
+.so-nr{position:absolute;z-index:3;left:-9px;top:-9px;display:grid;place-items:center;min-width:30px;height:30px;padding:0 8px;border-radius:999px;background:var(--lc);color:#fff;font-family:var(--head);font-weight:800;font-size:14.5px;box-shadow:0 2px 6px rgba(11,18,32,.25);border:2px solid var(--surface)}
+.so-item:not(:last-child)::after{content:"";position:absolute;right:-19px;top:50%;margin-top:-7px;border:7px solid transparent;border-left-color:color-mix(in srgb,var(--lc) 70%,transparent)}
+.lcard.sfree{background:transparent;border:2px dashed color-mix(in srgb,var(--lc) 45%,var(--line2,#cbd5e1));box-shadow:none;justify-content:space-between}
+.lcard.sfree:hover{transform:none;box-shadow:none}.lcard.sfree h3{color:color-mix(in srgb,var(--ink) 80%,transparent)}
+.so-empty{display:flex;align-items:center;gap:10px;margin:0;padding:14px;border:2px dashed color-mix(in srgb,var(--lc) 40%,transparent);border-radius:12px;color:var(--muted)}
+@media (max-width:700px){.so-cover{display:none}.so-item:not(:last-child)::after{display:none}}
+@media (prefers-reduced-motion:reduce){.sstack,.sstack.pop{animation:none}.st-b{transition:none}}
+/* mehr Luft zwischen Karten und Stapeln */
+.library .lgrid{gap:36px 32px}
+.library .so-grid{gap:32px 32px}
+.library .so-item:not(:last-child)::after{right:-23px}
+.library .libgroup{margin-top:30px}
+.sstack .lc-actions .btn.st-next:first-child{flex:0 0 100%;justify-content:flex-start}
+.sstack .lc-actions .btn:not(.st-next):not(.icon){flex:1;justify-content:center}
+/* die Karten hinter dem Deckblatt: heller und zurückhaltender */
+.st-b{background:#fff;border:1px solid #eceef4;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.st-b1{border-bottom:5px solid color-mix(in srgb,var(--s1) 32%,#fff)}
+.st-b2{border-bottom:5px solid color-mix(in srgb,var(--s2) 22%,#fff)}
+
+/* Zusammenfassung auf der Karte; alle Karten einer Übersicht gleich hoch */
+.lc-desc{margin:0 0 10px;font-size:14px;line-height:1.45;color:color-mix(in srgb,var(--ink) 78%,transparent);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.lcard h3:has(+.lc-desc){margin-bottom:6px}
+.sstack .lc-desc{-webkit-line-clamp:2}
+.library .lgrid{grid-auto-rows:1fr}
+.library .lgrid>.lcard,.library .sstack{min-height:432px}
+.library .so-grid>.so-item{min-height:300px}
+.library .lgrid+.lgrid,.library .lgrid+.sopen,.library .sopen+.lgrid{margin-top:36px}

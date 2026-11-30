@@ -19,7 +19,7 @@ const baseBlock = (b, i) => [`G${i + 1}: ${text(b.title, 90)}${[b.subject, b.gra
 export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count = 8, notes = '', branch = false, lessons = [], bases = [] } = {}) {
   const have = lessonKeys(lessons), base = (bases || []).slice(0, BASE_MAX);
   const n = Math.max(2, have.length, Math.min(PLAN_MAX, parseInt(count, 10) || 8));
-  const example = { titel: 'Titel der Themenserie', fach: subject || 'Fach', schulstufe: grade || 'Schulstufe', beschreibung: 'Ein bis zwei Sätze: Worum geht es, was können die Schüler:innen am Ende?',
+  const example = { titel: 'Titel der Themenserie', fach: subject || 'Fach', schulstufe: grade || 'Schulstufe', beschreibung: 'Zwei kurze Sätze für die Übersicht: Worum geht es, und was können die Schüler:innen am Ende?',
     themen: ['Erstes Thema', have.length ? text(have[0].title, 60) : 'Zweites Thema', 'Drittes Thema'].map((titel, i) => ({ nr: i + 1, titel, notiz: 'Schwerpunkt in Stichworten', inhalte: ['Inhalt A', 'Inhalt B', 'Inhalt C'], ...(have.length && i === 1 ? { lektion: have[0].key } : {}), ...(branch ? { nach: i ? [i] : [] } : {}) })) };
   return [
     'Du hilfst einer Lehrkraft, eine Themenserie (Unterrichtsreihe) zu planen. Sie wird in der Unterrichts-App „Plenum“ als Matrix aus Themenkarten angelegt.',
@@ -38,6 +38,7 @@ export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count 
     ...[
       'Erstelle KEINE Unterrichtsinhalte, Folien, Aufgaben oder Texte – nur die Abfolge der Themen.',
       'Die Themen bauen sinnvoll aufeinander auf: vom Einstieg über Erarbeitung und Übung bis zu Wiederholung oder Abschluss.',
+      '„beschreibung“ der Serie ist Pflicht: genau zwei kurze Sätze (zusammen höchstens 220 Zeichen) – sie stehen in der Übersicht auf dem Deckblatt.',
       '„titel“: kurz und konkret, höchstens 50 Zeichen, ohne Nummer davor.',
       '„notiz“: Schwerpunkt oder Lernziel in Stichworten, höchstens 120 Zeichen.',
       '„inhalte“: 3–5 Stichworte, was genau in diesem Thema behandelt wird (zusammen höchstens 250 Zeichen). Die Themen sind überschneidungsfrei: Jeder Inhalt, Begriff und jedes Verfahren steht bei genau EINEM Thema. Was ein früheres Thema behandelt, wird später nur vorausgesetzt oder kurz wiederholt, aber nicht noch einmal eingeführt.',

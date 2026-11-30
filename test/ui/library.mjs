@@ -54,21 +54,21 @@ async function main() {
   check(await js(w, `document.activeElement === document.getElementById('libsearch')`), 'Suchfeld verliert beim Tippen den Fokus');
   const hitText = await js(w, `document.querySelector('.lc-hit')?.innerText || ''`);
   check(/Folie 2, 3:/.test(hitText) && /Chlorophyll in den Blättern/.test(hitText), `Trefferhinweis: ${hitText}`);
-  check(/1 von 6 Lektionen enthält „chlorophyll“/.test(await js(w, `document.querySelector('.libcount')?.innerText || ''`)), 'Trefferzahl fehlt');
+  check(/1 Lektion enthält „chlorophyll“/.test(await js(w, `document.querySelector('.libcount')?.innerText || ''`)), 'Trefferzahl fehlt');
   await shot(w, 'b03-suche');
   check(JSON.stringify(await search('BRUCH')) === JSON.stringify(['Bruchrechnen']), `Suche im Titel (Großschreibung egal): ${await titles(w)}`);
   check(!(await js(w, `document.querySelector('.lc-hit')`)), 'Treffer im Titel braucht keinen Folienhinweis');
   check(JSON.stringify((await search('mathematik')).sort()) === JSON.stringify(['Bruchrechnen', 'Prozente']), `Suche nach Fach: ${await titles(w)}`);
   check(JSON.stringify(await search('biologie zellkern')) === JSON.stringify(['Pflanzen']), `Zwei Wörter (beide müssen vorkommen): ${await titles(w)}`);
   check(JSON.stringify(await search('blatter')) === JSON.stringify(['Pflanzen']), `Suche ohne Umlaut-Punkte: ${await titles(w)}`);
-  check((await search('gibtesnicht')).length === 0 && /Keine Lektion enthält „gibtesnicht“/.test(await js(w, `document.querySelector('.empty')?.innerText || ''`)), 'Leerer Treffer ohne Meldung');
+  check((await search('gibtesnicht')).length === 0 && /Nichts enthält „gibtesnicht“/.test(await js(w, `document.querySelector('.empty')?.innerText || ''`)), 'Leerer Treffer ohne Meldung');
   await mustClick(w, '[data-action="clearSearch"]', 'Suche löschen');
   await sleep(200);
   check((await titles(w)).length === 6 && (await js(w, `document.getElementById('libsearch').value`)) === '', 'Suche löschen stellt die Liste nicht wieder her');
   // Suche und Filter zusammen
   await setSel(w, 'fSubject', 'Mathematik');
   await sleep(200);
-  check((await search('chlorophyll')).length === 0 && /nur in den gefilterten Lektionen/.test(await js(w, `document.querySelector('.empty')?.innerText || ''`)), 'Suche beachtet den Fach-Filter nicht');
+  check((await search('chlorophyll')).length === 0 && /nur in der gefilterten Auswahl/.test(await js(w, `document.querySelector('.empty')?.innerText || ''`)), 'Suche beachtet den Fach-Filter nicht');
   await mustClick(w, '[data-action="clearFilter"]', 'Filter zurücksetzen');
   await sleep(200);
   check(JSON.stringify(await titles(w)) === JSON.stringify(['Pflanzen']) && (await js(w, `document.getElementById('libsearch').value`)) === 'chlorophyll', 'Suche geht beim Zurücksetzen des Filters verloren');

@@ -43,20 +43,8 @@ async function main() {
     await post(w, `/api/host/lessons/${L.id}/card`, card, 'PUT');
   }
   await js(w, 'location.reload()');
-  await waitFor(w, `document.querySelectorAll('.lcard').length === 4 && document.querySelector('.libtabs')`, 6000, 'Bibliothek mit Tabs');
-
-  // Beide Übersichten: Schaltflächen oben an derselben Stelle und gleich breit, aber eigene Akzentfarbe
-  const btnPos = () => js(w, `JSON.stringify([...document.querySelectorAll('.libbtns .btn')].map(b=>{const r=b.getBoundingClientRect(); return [Math.round(r.left),Math.round(r.top),Math.round(r.width)];}))`);
-  const accent = () => js(w, `getComputedStyle(document.querySelector('.libbtns .btn.primary')).backgroundColor`);
-  const posLessons = await btnPos(), colLessons = await accent();
-  // Tab „Themenserien“: leer, „Neue Serie“ öffnet den Editor
-  await mustClick(w, '.libtab[data-v="series"]', 'Tab Themenserien');
-  await sleep(300);
-  check((await btnPos()) === posLessons, `Schaltflächen stehen in den beiden Übersichten nicht gleich: ${posLessons} / ${await btnPos()}`);
-  check((await accent()) !== colLessons, 'Die beiden Übersichten haben dieselbe Akzentfarbe');
-  await waitFor(w, `/Noch keine Themenserien/.test(document.body.innerText)`, 3000, 'leerer Serien-Tab');
-  check(!(await js(w, `document.querySelector('[data-action="new"]')`)) && !!(await js(w, `document.querySelector('.libbtns [data-action="newSeries"]')`)), 'Im Serien-Tab fehlt „Neue Serie“ oder „Neue Lektion“ steht noch da');
-  await shot(w, 't01-serien-leer');
+  await waitFor(w, `document.querySelectorAll('.lcard').length === 4 && document.querySelector('.libbtns [data-action="newSeries"]') && document.querySelector('.libbtns [data-action="new"]')`, 6000, 'Übersicht mit „Neue Lektion“ und „Neue Serie“');
+  await shot(w, 't01-uebersicht');
   await mustClick(w, '.libbtns [data-action="newSeries"]', 'Neue Serie');
   await waitFor(w, `document.querySelector('.sgrid .scell') && document.querySelectorAll('#sslist .sitem').length === 4`, 6000, 'Serien-Editor mit Seitenleiste');
   check(/^#\/serie\//.test(await js(w, 'location.hash')), 'Adresse zeigt nicht auf die Serie');
@@ -177,11 +165,74 @@ async function main() {
   await mustClick(w, '#ov [data-next="_back"]', 'Zurück zur Themenserie');
   await waitFor(w, `/^#\\/serie\\//.test(location.hash) && document.querySelectorAll('.sgrid .scard').length === 4`, 8000, 'Zurück zur Serie nach dem Beenden');
   await js(w, `location.hash = '#/'; location.reload()`);
-  await waitFor(w, `document.querySelector('.libtabs')`, 8000, 'Übersicht');
-  // Tab bleibt gemerkt, Serienkarte mit Vorschau
-  await waitFor(w, `document.querySelector('.serieslist .smini svg')`, 4000, 'Serienkarte mit Vorschau');
-  check(/Mathe 1\. Semester/.test(await js(w, `document.querySelector('.serieslist h3').textContent`)) && /4 Karten/.test(await js(w, `document.querySelector('.serieslist').innerText`)), 'Serienkarte zeigt Titel oder Anzahl nicht');
-  await sleep(400); await shot(w, 't05-serienliste');
+  await waitFor(w, `document.querySelector('.sstack .serieslist .smini svg')`, 8000, 'Übersicht mit Serien-Stapel');
+  check(/Mathe 1\. Semester/.test(await js(w, `document.querySelector('.serieslist h3').textContent`)), 'Stapel zeigt den Titel der Serie nicht');
+  await sleep(700); await shot(w, 't05-stapel');
+  // Eine Übersicht: Die Serie liegt als Stapel zwischen den Lektionen; ihre Lektionen stehen nicht noch einmal einzeln da
+  check(!(await js(w, `document.querySelector('.libtabs')`)), 'Die Tabs „Lektionen / Themenserien“ gibt es noch');
+  const looseTitles = () => js(w, `[...document.querySelectorAll('#libresults .lgrid > .lcard h3')].map(e=>e.textContent)`);
+  check(!(await looseTitles()).some((t) => ['Bruchrechnen', 'Prozente', 'Zellen'].includes(t)) && (await looseTitles()).length >= 1, `Lektionen der Serie stehen zusätzlich einzeln in der Übersicht: ${await looseTitles()}`);
+  check(/Themenserie · 4 Themen/.test(await js(w, `document.querySelector('.sstack .st-badge').textContent`)) && /3 von 4 Themen mit Präsentation/.test(await js(w, `document.querySelector('.sstack').innerText`)), 'Stapel zeigt Anzahl und Fortschritt nicht');
+  check((await js(w, `document.querySelectorAll('.sstack .st-b').length`)) === 2, 'Stapel hat keine Kartenränder dahinter');
+  // „Weiter mit“: Bruchrechnen wurde zuletzt präsentiert → danach kommt Prozente
+  check(/Weiter mit „Prozente“/.test(await js(w, `(document.querySelector('.sstack .st-next')||{}).innerText||''`)), `„Weiter mit“ nennt nicht das nächste Thema: ${await js(w, `(document.querySelector('.sstack .st-next')||{}).innerText||''`)}`);
+  // Auffächern: Themen nummeriert in Unterrichts-Reihenfolge, Platzhalter gestrichelt mit „Thema erstellen“
+  await mustClick(w, '.sstack .sminibtn', 'Stapel aufklappen');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 4 && !document.querySelector('.sstack')`, 3000, 'Aufgefächerte Serie');
+  check(JSON.stringify(await js(w, `[...document.querySelectorAll('.sopen .so-item')].map(e=>e.querySelector('.so-nr').textContent+' '+e.querySelector('h3').textContent)`)) === JSON.stringify(['1 Bruchrechnen', '2 Prozente', '3 Schularbeit', '4 Zellen']), `Reihenfolge der aufgefächerten Themen: ${await js(w, `[...document.querySelectorAll('.sopen .so-item')].map(e=>e.querySelector('.so-nr').textContent+' '+e.querySelector('h3').textContent)`)}`);
+  check((await js(w, `document.querySelectorAll('.sopen .lcard.sfree [data-action="fillCard"]').length`)) === 1 && (await js(w, `document.querySelectorAll('.sopen .so-item [data-action="present"]').length`)) === 3, 'Platzhalter oder Lektionskarten der aufgefächerten Serie stimmen nicht');
+  check(await js(w, `(()=>{const p=document.querySelector('.sopen').getBoundingClientRect(), g=document.querySelector('#libresults .lgrid').getBoundingClientRect(); return p.width > g.width - 4;})()`), 'Aufgefächerte Serie nimmt nicht die volle Breite ein');
+  await sleep(120); await shot(w, 't05x-auffaechern-flug');
+  await sleep(900); await shot(w, 't05y-aufgefaechert');
+  check(await js(w, `[...document.querySelectorAll('.sopen .so-item')].every(e=>e.getAnimations().every(a=>a.playState==='finished'))`), 'Animation des Auffächerns läuft nicht zu Ende');
+  // Platzhalter: „Thema erstellen“ bietet selbst oder mit KI an
+  await mustClick(w, '.sopen [data-action="fillCard"]', 'Thema erstellen');
+  await waitFor(w, `document.querySelector('#ov [data-x="manual"]') && document.querySelector('#ov [data-x="ai"]')`, 4000, 'Auswahl selbst oder mit KI (aus der Übersicht)');
+  await mustClick(w, '#ov [data-x="cancel"]', 'Abbrechen');
+  // Aufgeklappt bleibt gemerkt; Esc klappt zu
+  await js(w, 'location.reload()');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 4`, 8000, 'Serie ist nach dem Neuladen noch aufgeklappt');
+  await js(w, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+  await waitFor(w, `document.querySelector('.sstack') && !document.querySelector('.sopen')`, 3000, 'Esc klappt die Serie zu');
+  // Suche: Lektion aus der Serie erscheint flach mit Marke; ein Klick darauf klappt die Serie auf
+  await js(w, `(()=>{const i=document.getElementById('libsearch'); i.value='prozente'; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await waitFor(w, `document.querySelector('.lcard .lc-chip')`, 3000, 'Suchtreffer aus einer Serie mit Marke');
+  check(/in „Mathe 1\. Semester“/.test(await js(w, `document.querySelector('.lcard .lc-chip').innerText`)) && !(await js(w, `document.querySelector('.sstack')`)), 'Marke der Serie fehlt oder der Stapel erscheint bei der Suche nach einer Lektion');
+  await mustClick(w, '.lcard .lc-chip', 'Marke der Serie');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 4 && document.getElementById('libsearch').value === ''`, 3000, 'Marke klappt die Serie auf');
+  // Lektion aus der Serie lösen (Platz bleibt als Platzhalter) und wieder anhängen
+  await mustClick(w, `.sopen .so-item:nth-child(4) [data-action="more"]`, 'Weitere Aktionen (Zellen)');
+  await mustClick(w, '#ov [data-action="detach"]', 'Aus der Serie lösen');
+  await mustClick(w, '#ov [data-action="detachGo"][data-keep="1"]', 'Als Platzhalter behalten');
+  await waitFor(w, `document.querySelectorAll('.sopen .lcard.sfree').length === 2 && [...document.querySelectorAll('#libresults .lgrid > .lcard h3')].some(e=>e.textContent==='Zellen')`, 5000, 'Gelöste Lektion steht wieder einzeln, ihr Platz ist ein Platzhalter');
+  const sidX = await js(w, `document.querySelector('.sopen').dataset.open`);
+  await js(w, `fetch('/api/host/series/${sidX}').then(r=>r.json()).then(S=>{const c=S.cards.find(x=>x.title==='Zellen'); c.lesson='${ids.Zellen}'; return fetch('/api/host/series/${sidX}',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(S)});}).then(r=>r.status)`);
+  // Eine einzelne Lektion über „Zu Themenserie hinzufügen“ anhängen und wieder herausnehmen (Karte entfernen)
+  await js(w, 'location.reload()');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 4 && document.querySelectorAll('.sopen .lcard.sfree').length === 1`, 8000, 'Serie wieder vollständig');
+  const extra = await js(w, `document.querySelector('#libresults .lgrid > .lcard').dataset.lesson`);
+  check(await js(w, `document.querySelector('#libresults .lgrid > .lcard').draggable === true && document.querySelector('.sopen .so-item .lcard').draggable === false`), 'Nur einzelne Lektionen sind ziehbar');
+  await mustClick(w, '#libresults .lgrid > .lcard [data-action="more"]', 'Weitere Aktionen (einzelne Lektion)');
+  await mustClick(w, '#ov [data-action="toSeries"]', 'Zu Themenserie hinzufügen');
+  await mustClick(w, '#ov [data-action="toSeriesGo"]', 'Serie wählen');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 5`, 5000, 'Angehängte Lektion steht als fünftes Thema in der Serie');
+  await mustClick(w, `.sopen .so-item:nth-child(5) [data-action="more"]`, 'Weitere Aktionen (angehängt)');
+  await mustClick(w, '#ov [data-action="detach"]', 'Aus der Serie lösen');
+  await mustClick(w, '#ov [data-action="detachGo"]:not([data-keep])', 'Thema entfernen');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 4 && !!document.querySelector('#libresults .lgrid > .lcard[data-lesson="${extra}"]')`, 5000, 'Entferntes Thema ist weg, die Lektion steht wieder einzeln');
+  await mustClick(w, '.sopen [data-action="closeStack"]', 'Zuklappen');
+  await waitFor(w, `document.querySelector('.sstack') && !document.querySelector('.sopen')`, 3000, 'Zugeklappt');
+  // Eine einzelne Lektion auf den Stapel ziehen hängt sie an (danach wieder herausnehmen)
+  const dnd = await js(w, `(()=>{const card=document.querySelector('#libresults .lgrid > .lcard[draggable="true"]'), st=document.querySelector('.sstack'); if(!card||!st) return 'fehlt';
+    const dt=new DataTransfer(), ev=(t,el)=>el.dispatchEvent(new DragEvent(t,{bubbles:true,cancelable:true,dataTransfer:dt}));
+    ev('dragstart',card); const over=!ev('dragover',st.querySelector('h3')); const marked=st.classList.contains('dropok'); ev('drop',st.querySelector('h3')); ev('dragend',card); return JSON.stringify({over,marked,id:card.dataset.lesson});})()`);
+  check(/"over":true,"marked":true/.test(dnd), `Ziehen einer Lektion auf den Stapel wird nicht angenommen: ${dnd}`);
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 5`, 5000, 'Gezogene Lektion liegt in der Serie (Stapel klappt auf)');
+  await js(w, `fetch('/api/host/series/${sidX}/detach',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lesson:${JSON.stringify('')}+JSON.parse(${JSON.stringify(dnd)}).id})}).then(r=>r.status)`);
+  await js(w, 'location.reload()');
+  await waitFor(w, `document.querySelectorAll('.sopen .so-item').length === 4`, 8000, 'Serie wieder mit vier Themen');
+  await mustClick(w, '.sopen [data-action="closeStack"]', 'Zuklappen');
+  await waitFor(w, `document.querySelector('.sstack') && !document.querySelector('.sopen')`, 3000, 'Zugeklappt');
   // Bild und Farbe der Serie: Illustration, dann eigenes Bild; bleibt nach dem Bearbeiten der Serie erhalten
   await mustClick(w, '.serieslist [data-action="moreSeries"]', 'Weitere Aktionen');
   await mustClick(w, '.menu [data-action="lookSeries"]', 'Bild und Farbe');
@@ -325,17 +376,20 @@ async function main() {
   const file = await js(w, `fetch('/api/host/series/${sid}/export').then(r=>r.text())`);
   check(JSON.parse(file).lessons.length === 3, `Export enthält ${JSON.parse(file).lessons.length} statt 3 Lektionen`);
   await js(w, `location.hash = '#/'; location.reload()`);
-  await waitFor(w, `document.querySelector('.libtabs')`, 8000, 'Übersicht');
+  await waitFor(w, `document.querySelector('.sstack')`, 8000, 'Übersicht');
   await mustClick(w, '[data-action="import"]', 'Importieren');
   await waitFor(w, `document.getElementById('impText')`, 3000, 'Import-Dialog');
   await js(w, `document.getElementById('impText').value = ${JSON.stringify(file)}`);
   await mustClick(w, '[data-action="parseImport"]', 'Prüfen');
   await waitFor(w, `/Themenserie mit 3 Karten und 3 Lektionen/.test(document.getElementById('ov').innerText)`, 4000, 'Import-Vorschau der Serie');
   await mustClick(w, '[data-action="commitBundle"]', 'Importieren');
-  await waitFor(w, `document.querySelectorAll('.serieslist').length === 2`, 6000, 'zwei Serien nach dem Import');
+  await waitFor(w, `document.querySelectorAll('.serieslist').length === 1 && document.querySelectorAll('.sopen .so-item').length === 3`, 6000, 'importierte Serie ist aufgefächert, die andere bleibt ein Stapel');
+  await mustClick(w, '.sopen [data-action="closeStack"]', 'Zuklappen');
+  await waitFor(w, `document.querySelectorAll('.serieslist').length === 2`, 4000, 'zwei Stapel nach dem Import');
   check((await js(w, `fetch('/api/host/lessons').then(r=>r.json()).then(l=>l.length)`)) === 7, 'Import legt die Lektionen nicht als Kopien an');
   // Themenserie mit KI planen: Prompt, Antwort einfügen, Platzhalter in passender Reihenfolge
-  await mustClick(w, '.libbtns [data-action="aiSeries"]', 'Mit KI planen');
+  await mustClick(w, '.libbtns [data-action="aiMenu"]', 'Mit KI erstellen');
+  await mustClick(w, '#ov [data-action="aiSeries"]', 'Eine Themenserie planen');
   await waitFor(w, `document.getElementById('asTopic')`, 4000, 'Dialog „Themenserie mit KI planen“');
   await js(w, `document.getElementById('asTopic').value='Die Zelle'; document.getElementById('asSubject').value='Biologie'; document.getElementById('asCount').value='5'`);
   // Vorhandene Lektionen einbinden: suchen, ankreuzen, im Prompt genannt
@@ -437,25 +491,28 @@ async function main() {
   const fullB = await js(w, `fetch('/api/host/series/${allSer[1].id}').then(r=>r.json())`);
   await post(w, `/api/host/series/${allSer[1].id}`, { ...fullB, title: 'Algebra-Reihe', subject: 'Mathematik', grade: '7. Schulstufe' }, 'PUT');
   await js(w, 'location.reload()');
-  await waitFor(w, `document.querySelectorAll('.serieslist').length === 2 && document.querySelector('select[data-change="sfSubject"]')`, 8000, 'Serienliste mit Filtern');
+  await waitFor(w, `document.querySelectorAll('.serieslist').length === 2 && document.querySelector('select[data-change="fSubject"]')`, 8000, 'Übersicht mit Filtern');
   const sTitles = () => js(w, `[...document.querySelectorAll('.serieslist h3')].map(e=>e.textContent)`);
-  await setSel(w, 'sfSubject', 'Mathematik'); await sleep(250);
+  await setSel(w, 'fSubject', 'Mathematik'); await sleep(250);
   check(JSON.stringify(await sTitles()) === JSON.stringify(['Algebra-Reihe']), `Filter Fach bei Serien: ${await sTitles()}`);
-  await setSel(w, 'sfGrade', '6. Schulstufe'); await sleep(250);
-  check((await sTitles()).length === 0 && /Keine Themenserie passt zu diesem Filter/.test(await js(w, `document.querySelector('.empty').innerText`)), 'Leerer Filter ohne Meldung');
-  await mustClick(w, '[data-action="clearSeriesFilter"]', 'Filter zurücksetzen');
+  await setSel(w, 'fGrade', '6. Schulstufe'); await sleep(250);
+  check((await sTitles()).length === 0, `Filter Schulstufe bei Serien: ${await sTitles()}`);
+  await mustClick(w, '[data-action="clearFilter"]', 'Filter zurücksetzen');
   await sleep(250);
-  await setSel(w, 'sfSort', 'title'); await sleep(250);
+  await setSel(w, 'fSort', 'title'); await sleep(250);
   check(JSON.stringify(await sTitles()) === JSON.stringify(['Algebra-Reihe', 'Zellen-Reihe']), `Sortierung der Serien nach Titel: ${await sTitles()}`);
-  await setSel(w, 'sfSort', 'grade'); await sleep(250);
+  await setSel(w, 'fSort', 'grade'); await sleep(250);
   check(JSON.stringify(await sTitles()) === JSON.stringify(['Zellen-Reihe', 'Algebra-Reihe']), `Sortierung der Serien nach Schulstufe: ${await sTitles()}`);
-  await mustClick(w, '.libtab[data-v="lessons"]', 'Tab Lektionen');
+  // Auswahl „Alles · Serien · Einzelne Lektionen“ (gemeinsame Filter für Serien und Lektionen)
+  await mustClick(w, '[data-action="kind"][data-v="series"]', 'Nur Serien');
   await sleep(250);
-  check((await js(w, `document.querySelector('select[data-change="fSort"]').value`)) !== 'grade' || true, '');
-  check(!(await js(w, `document.querySelector('select[data-change="sfSort"]')`)), 'Serien-Filter erscheinen im Lektionen-Tab');
-  await mustClick(w, '.libtab[data-v="series"]', 'Tab Themenserien');
+  check((await sTitles()).length === 2 && (await js(w, `document.querySelectorAll('#libresults .lgrid > .lcard').length`)) === 0, 'Auswahl „Serien“ zeigt nicht nur Serien');
+  await mustClick(w, '[data-action="kind"][data-v="lessons"]', 'Nur einzelne Lektionen');
   await sleep(250);
-  check((await js(w, `document.querySelector('select[data-change="sfSort"]').value`)) === 'grade', 'Sortierung der Serien wird nicht gemerkt');
+  check((await sTitles()).length === 0 && (await js(w, `document.querySelectorAll('#libresults .lgrid > .lcard').length`)) >= 1, 'Auswahl „Einzelne Lektionen“ zeigt Serien');
+  await mustClick(w, '[data-action="kind"][data-v="all"]', 'Alles');
+  await sleep(250);
+  check((await js(w, `document.querySelector('select[data-change="fSort"]').value`)) === 'grade', 'Sortierung wird nicht gemerkt');
   await sleep(300); await shot(w, 't11-serien-filter');
   // Löschen einer Serie lässt die Lektionen stehen
   await mustClick(w, '.serieslist [data-action="moreSeries"]', 'Weitere Aktionen');

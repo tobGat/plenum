@@ -170,6 +170,9 @@ export async function startServer(opts) {
     try { res.json(lean(store.saveSeries(req.body, { keepLook: true }))); } catch (e) { fail(res, 400, e.message); }
   });
   api.post('/series/:id/duplicate', (req, res) => { const S = store.duplicateSeries(req.params.id); return S ? res.json(S) : fail(res, 404, 'Themenserie nicht gefunden'); });
+  // Übersicht: Lektion an eine Serie anhängen bzw. aus ihr lösen
+  api.post('/series/:id/append', (req, res) => { try { const S = store.appendToSeries(req.params.id, String(req.body?.lesson || '')); return S ? res.json({ ok: true, cards: S.cards.length }) : fail(res, 404, 'Themenserie nicht gefunden'); } catch (e) { return fail(res, 400, e.message); } });
+  api.post('/series/:id/detach', (req, res) => { try { const S = store.detachFromSeries(req.params.id, String(req.body?.lesson || ''), req.body?.keep === true); return S ? res.json({ ok: true, cards: S.cards.length }) : fail(res, 404, 'Themenserie nicht gefunden'); } catch (e) { return fail(res, 400, e.message); } });
   api.delete('/series/:id', (req, res) => (store.removeSeries(req.params.id) ? res.json({ ok: true }) : fail(res, 404, 'Themenserie nicht gefunden')));
   // Weitergeben: die Serie samt allen enthaltenen Lektionen in einer Datei
   api.get('/series/:id/export', (req, res) => {
