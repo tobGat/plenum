@@ -11,8 +11,13 @@ const text = (v, max) => str(v).replace(/\s+/g, ' ').trim().slice(0, max);
 // lessons: vorhandene Lektionen, die in die Serie eingebunden werden sollen – [{ key: 'L1', title, subject, grade, desc }].
 // Die KI ordnet sie an passender Stelle ein und kennzeichnet sie mit „lektion“: "L1".
 export const lessonKeys = (list) => (list || []).slice(0, PLAN_MAX).map((l, i) => ({ ...l, key: `L${i + 1}` }));
-export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count = 8, notes = '', branch = false, lessons = [] } = {}) {
-  const have = lessonKeys(lessons);
+// bases: Lektionen als GRUNDLAGE der Serie – [{ title, subject, grade, desc, texts: [Text je Folie] }]. Sie werden nicht selbst zu Karten:
+// Die KI verteilt ihre Inhalte auf mehrere Themen und erweitert sie zu einer vollständigen Reihe.
+export const BASE_MAX = 3;
+const baseBlock = (b, i) => [`G${i + 1}: ${text(b.title, 90)}${[b.subject, b.grade].filter(Boolean).length ? ` (${[b.subject, b.grade].filter(Boolean).join(', ')})` : ''}${b.desc ? ` – ${text(b.desc, 200)}` : ''}`,
+  ...(Array.isArray(b.texts) ? b.texts : []).slice(0, 40).map((t) => text(t, 220)).filter(Boolean).map((t, k) => `   Folie ${k + 1}: ${t}`)];
+export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count = 8, notes = '', branch = false, lessons = [], bases = [] } = {}) {
+  const have = lessonKeys(lessons), base = (bases || []).slice(0, BASE_MAX);
   const n = Math.max(2, have.length, Math.min(PLAN_MAX, parseInt(count, 10) || 8));
   const example = { titel: 'Titel der Themenserie', fach: subject || 'Fach', schulstufe: grade || 'Schulstufe', beschreibung: 'Ein bis zwei Sätze: Worum geht es, was können die Schüler:innen am Ende?',
     themen: ['Erstes Thema', have.length ? text(have[0].title, 60) : 'Zweites Thema', 'Drittes Thema'].map((titel, i) => ({ nr: i + 1, titel, notiz: 'Schwerpunkt in Stichworten', ...(have.length && i === 1 ? { lektion: have[0].key } : {}), ...(branch ? { nach: i ? [i] : [] } : {}) })) };
@@ -20,13 +25,14 @@ export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count 
     'Du hilfst einer Lehrkraft, eine Themenserie (Unterrichtsreihe) zu planen. Sie wird in der Unterrichts-App „Plenum“ als Matrix aus Themenkarten angelegt.',
     '',
     'AUFGABE:',
-    `Thema der Serie: ${text(topic, 200) || '(siehe Wünsche)'}`,
+    `Thema der Serie: ${text(topic, 200) || (base.length ? `(ergibt sich aus der Grundlage: ${base.map((b) => text(b.title, 90)).join('; ')})` : '(siehe Wünsche)')}`,
     ...(subject ? [`Fach: ${text(subject, 40)}`] : []),
     ...(grade ? [`Schulstufe / Klasse: ${text(grade, 40)}`] : []),
     `Umfang: genau ${n} Themen${have.length ? ` (einschließlich der ${have.length === 1 ? 'vorhandenen Lektion' : `${have.length} vorhandenen Lektionen`})` : ''}. Ein Thema entspricht einer Unterrichtseinheit (eine Stunde oder Doppelstunde).`,
     ...(notes ? [`Wünsche der Lehrkraft: ${text(notes, 600)}`] : []),
     ...(have.length ? ['', 'VORHANDENE LEKTIONEN (gibt es schon – jede kommt genau einmal in der Serie vor, an der fachlich passenden Stelle):',
       ...have.map((l) => `${l.key}: ${text(l.title, 90)}${[l.subject, l.grade].filter(Boolean).length ? ` (${[l.subject, l.grade].filter(Boolean).join(', ')})` : ''}${l.desc ? ` – ${text(l.desc, 160)}` : ''}`)] : []),
+    ...(base.length ? ['', `GRUNDLAGE DER SERIE (${base.length === 1 ? 'diese Lektion gibt es schon; sie ist' : 'diese Lektionen gibt es schon; sie sind'} zu umfangreich für eine Einheit und soll${base.length === 1 ? '' : 'en'} auf mehrere Themen aufgeteilt und erweitert werden):`, ...base.flatMap(baseBlock)] : []),
     '',
     'REGELN:',
     '1. Erstelle KEINE Unterrichtsinhalte, Folien, Aufgaben oder Texte – nur die Abfolge der Themen.',
@@ -39,7 +45,8 @@ export function buildSeriesPrompt({ topic = '', subject = '', grade = '', count 
       : ['5. Die Themen stehen in genau der Reihenfolge, in der sie unterrichtet werden – eine einfache Abfolge ohne Verzweigungen und ohne parallele Themen.',
         '6. Jedes Thema baut auf dem vorigen auf; gib keine Felder für Vorgänger oder Abhängigkeiten an.']),
     ...(have.length ? ['7. Für jede vorhandene Lektion gibt es genau ein Thema mit dem Feld „lektion“ (z. B. "lektion": "L1") und dem Titel dieser Lektion. Plane die übrigen Themen so, dass sie zu den vorhandenen passen und nichts doppelt vorkommt. Neue Themen haben kein Feld „lektion“.'] : []),
-    `${have.length ? 8 : 7}. Antworte ausschließlich mit einem JSON-Codeblock in genau dieser Form, ohne Text davor oder danach:`,
+    ...(base.length ? [`${have.length ? 8 : 7}. Verteile die Inhalte der Grundlage vollständig auf die Themen der Serie und ergänze, was für eine runde Unterrichtsreihe fehlt (z. B. Einstieg, Vertiefung, Übung, Wiederholung). Nenne in „notiz“, welche Inhalte der Grundlage in das Thema gehören. Die Grundlage selbst ist kein Thema und bekommt kein Feld „lektion“.`] : []),
+    `${(have.length ? 8 : 7) + (base.length ? 1 : 0)}. Antworte ausschließlich mit einem JSON-Codeblock in genau dieser Form, ohne Text davor oder danach:`,
     '',
     '```json',
     JSON.stringify(example, null, 2),

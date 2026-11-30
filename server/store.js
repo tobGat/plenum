@@ -166,6 +166,17 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       fs.rmSync(e.file, { force: true });
       fs.rmSync(path.join(statesDir, id), { recursive: true, force: true });
       index.delete(id);
+      // Karten dieser Lektion in den Themenserien werden wieder Platzhalter (Titel, Position und Pfeile bleiben)
+      try {
+        scanSeries();
+        for (const { meta } of [...sIndex.values()]) {
+          if (!meta.cards.some((c) => c.lesson === id)) continue;
+          const S = store.getSeries(meta.id);
+          if (!S) continue;
+          S.cards.forEach((c) => { if (c.lesson === id) delete c.lesson; });
+          store.saveSeries(S);
+        }
+      } catch { /* die Serie zeigt die Karte auch so als Platzhalter */ }
       return true;
     },
     fileOf: (id) => index.get(id)?.file,

@@ -17,9 +17,9 @@ const vars = (c) => `--lc:${c.c};--lcs:${c.s};--c:${c.c};--c-s:${c.s};--c-d:${c.
 // Aussehen einer Karte: Lektion (Farbe und Grafik ihrer Bibliothekskarte) oder freie Karte
 export function cardLook(card, lessons) {
   const L = card.lesson ? lessons[card.lesson] : null;
-  if (card.lesson) return { L, gone: !L, title: L ? L.title : card.title, meta: L ? [L.subject, L.grade].filter(Boolean).join(' · ') || 'Lektion' : 'Lektion nicht mehr vorhanden',
+  if (card.lesson && L) return { L, gone: !L, title: L ? L.title : card.title, meta: L ? [L.subject, L.grade].filter(Boolean).join(' · ') || 'Lektion' : 'Lektion nicht mehr vorhanden',
     color: colorOf((L && L.card && L.card.color) || (L ? 'indigo' : 'slate')), graphic: L && L.card && L.card.graphic ? L.card.graphic : '', image: L && L.card && L.card.imgv ? { src: `/api/host/lessons/${L.id}/cardimage?v=${L.card.imgv}`, pos: L.card.pos } : null, info: L ? `${L.slides} ${L.slides === 1 ? 'Folie' : 'Folien'}` : '' };
-  return { L: null, gone: false, free: true, title: card.title, meta: 'Platzhalter', color: colorOf(card.color || 'slate'), graphic: card.icon ? `icon:${card.icon}` : '', info: card.note || 'noch ohne Präsentation' };
+  return { L: null, gone: false, free: true, title: card.title, meta: 'Platzhalter', color: colorOf(card.color || 'slate'), graphic: card.icon ? `icon:${card.icon}` : '', info: card.note || (card.lesson ? 'Lektion gelöscht – noch ohne neue Präsentation' : 'noch ohne Präsentation') };
 }
 
 // sides: Seiten mit Pfeil-Anfasser (right, left, top, bottom) – dort, wo daneben noch Platz für eine Karte ist

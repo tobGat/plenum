@@ -268,7 +268,9 @@ async function main() {
   // „Präsentation anlegen“: neue Lektion mit dem Titel der Karte, Editor öffnet sich, zurück zur Serie
   await tap(w, `[data-card="${cS}"] .sc-title`, 'Schularbeit wählen');
   await waitFor(w, `document.querySelector('.sbar [data-action="fillNew"]')`, 2000, 'Leiste des Platzhalters');
-  await mustClick(w, '.sbar [data-action="fillNew"]', 'Präsentation anlegen');
+  await mustClick(w, '.sbar [data-action="fillNew"]', 'Neues Thema erstellen');
+  await waitFor(w, `document.querySelector('#ov [data-x="manual"]') && document.querySelector('#ov [data-x="ai"]')`, 3000, 'Auswahl: selbst oder mit KI erstellen');
+  await mustClick(w, '#ov [data-x="manual"]', 'Selbst erstellen');
   await waitFor(w, `/^#\\/edit\\//.test(location.hash) && document.querySelector('[data-action="back"]')`, 8000, 'Editor der neuen Präsentation');
   await sleep(600);
   check(/Schularbeit/.test(await js(w, `document.getElementById('etitle').textContent`)), 'Neue Präsentation trägt nicht den Titel der Karte');
@@ -280,11 +282,15 @@ async function main() {
   // Gelöschte Lektion bleibt als Platzhalter stehen
   await js(w, `fetch('/api/host/lessons/${ids.Zellen}',{method:'DELETE'}).then(r=>r.status)`);
   await js(w, 'location.reload()');
-  await waitFor(w, `document.querySelector('.sgrid .scard.gone')`, 8000, 'Platzhalter für gelöschte Lektion');
-  check(/nicht mehr vorhanden/i.test(await js(w, `document.querySelector('.scard.gone').innerText`)), 'Hinweis auf gelöschte Lektion fehlt');
+  await waitFor(w, `document.querySelectorAll('.sgrid .scard').length === 4 && document.querySelectorAll('.sgrid .scard.free').length === 1`, 8000, 'Gelöschte Lektion wird wieder zum Platzhalter');
+  check(/Zellen/.test(await js(w, `document.querySelector('.scard.free').innerText`)) && !(await js(w, `document.querySelector('.scard.gone')`)), 'Platzhalter behält den Titel der gelöschten Lektion nicht');
+  check((await js(w, `fetch('/api/host/series/${sid}').then(r=>r.json()).then(S=>S.cards.filter(c=>c.lesson==='${ids.Zellen}').length)`)) === 0, 'Serie verweist noch auf die gelöschte Lektion');
+  await tap(w, `.scard.free .sc-title`, 'Platzhalter wählen');
+  await waitFor(w, `document.querySelector('.sbar [data-action="fillNew"]')`, 2000, 'Aus dem Platzhalter lässt sich ein neues Thema erstellen');
+  await tap(w, `.scard.free .sc-title`, 'Auswahl aufheben');
 
   // Entfernen mit Entf: Karte und ihre Pfeile
-  await tap(w, `.scard.gone .sc-title`, 'Platzhalter wählen');
+  await tap(w, `.scard.free .sc-title`, 'Platzhalter wählen');
   await js(w, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Delete',bubbles:true}))`);
   await sleep(200);
   check((await cards(w)).length === 3 && (await js(w, `document.querySelectorAll('.slink').length`)) === 2, 'Entf entfernt Karte oder Pfeile nicht');
@@ -340,7 +346,13 @@ async function main() {
   await js(w, `document.querySelector('#asPick [data-pick="${ids.Prozente}"]').click()`);
   await js(w, `(()=>{const i=document.getElementById('asSearch'); i.value=''; i.dispatchEvent(new Event('input',{bubbles:true}));})()`);
   await sleep(150);
-  check(/1 Lektion ausgewählt/.test(await js(w, `document.getElementById('asPickSum').textContent`)) && await js(w, `document.querySelector('#asPick [data-pick="${ids.Prozente}"]').checked`), 'Auswahl bleibt nach dem Leeren der Suche nicht erhalten');
+  check(/1 als Thema/.test(await js(w, `document.getElementById('asPickSum').textContent`)) && await js(w, `document.querySelector('#asPick [data-pick="${ids.Prozente}"]').checked`), 'Auswahl bleibt nach dem Leeren der Suche nicht erhalten');
+  // Eine zweite Lektion als Grundlage: Ihre Inhalte werden auf mehrere Themen aufgeteilt, sie selbst wird keine Karte
+  const baseTitle = await js(w, `(()=>{const c=[...document.querySelectorAll('#asPick [data-pick]')].find(x=>!x.checked); c.click(); return c.closest('.pickrow').querySelector('b').textContent;})()`);
+  await sleep(150);
+  await js(w, `(()=>{const sels=[...document.querySelectorAll('#asPick select[data-mode]')]; const s2=sels.find(x=>x.closest('.pickrow').querySelector('b').textContent===${JSON.stringify(baseTitle)}); s2.value='base'; s2.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  await sleep(150);
+  check(/1 als Thema · 1 als Grundlage/.test(await js(w, `document.getElementById('asPickSum').textContent`)), 'Lektion lässt sich nicht als Grundlage wählen');
   await sleep(300); await shot(w, 't08a-lektionen-einbinden');
   check((await js(w, `document.getElementById('asBranch').checked`)) === false, 'Verzweigungen sind nicht standardmäßig aus');
   await js(w, `document.getElementById('asBranch').click()`); // dieser Test prüft die verzweigte Anordnung
@@ -348,6 +360,7 @@ async function main() {
   await waitFor(w, `document.getElementById('asAnswer')`, 3000, 'Schritt 2');
   const sprompt = await js(w, `document.querySelector('.aiprompt textarea').value`);
   check(/Thema der Serie: Die Zelle/.test(sprompt) && /genau 5 Themen/.test(sprompt) && /KEINE Unterrichtsinhalte/.test(sprompt) && /"nach"/.test(sprompt) && /VORHANDENE LEKTIONEN/.test(sprompt) && /L1: Prozente/.test(sprompt), 'Prompt für die Serie stimmt nicht');
+  check(/GRUNDLAGE DER SERIE/.test(sprompt) && sprompt.includes(`G1: ${baseTitle}`) && /Folie 1: /.test(sprompt) && /Verteile die Inhalte der Grundlage/.test(sprompt), 'Prompt nennt die Grundlage nicht mit ihren Inhalten');
   const sanswer = 'Hier ist der Plan:\n```json\n' + JSON.stringify({ titel: 'Die Zelle', fach: 'Biologie', schulstufe: '6. Schulstufe', beschreibung: 'Vom Aufbau bis zur Teilung.', themen: [
     { nr: 1, titel: 'Was ist eine Zelle?', notiz: 'Einstieg, Mikroskop', nach: [] }, { nr: 2, titel: 'Pflanzenzelle', notiz: 'Zellwand, Chloroplasten', nach: [1] }, { nr: 3, titel: 'Tierzelle', notiz: 'Vergleich', nach: [1] },
     { nr: 4, titel: 'Zellteilung', notiz: 'Mitose', nach: [2, 3] }, { nr: 5, titel: 'Prozente', notiz: 'Quiz', lektion: 'L1', nach: [4] }] }) + '\n```';

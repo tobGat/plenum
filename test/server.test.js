@@ -541,6 +541,21 @@ test('Robustheit: präparierte Kennungen, Lückentext im Stand, Sicherung mit An
   assert.equal(pr.bundle[0].lesson.slides[0].title, '„Hallo“, sagte er');
 });
 
+test('Gelöschte Lektion: ihre Karte in der Themenserie wird wieder zum Platzhalter', async () => {
+  const A = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title: 'Bleibt', slides: [{ type: 'title', title: 'Bleibt' }] } }) })).json();
+  const B = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title: 'Geht', slides: [{ type: 'title', title: 'Geht' }] } }) })).json();
+  const N = await (await api('/series', { method: 'POST', body: JSON.stringify({}) })).json();
+  const put = await api(`/series/${N.id}`, { method: 'PUT', body: JSON.stringify({ ...N, title: 'Reihe', cards: [{ id: 'k-eins1', col: 0, row: 0, title: 'Bleibt', lesson: A.id }, { id: 'k-zwei2', col: 1, row: 0, title: 'Geht', lesson: B.id }], links: [{ from: 'k-eins1', to: 'k-zwei2' }] }) });
+  assert.equal(put.status, 200);
+  assert.equal((await (await api(`/lessons/${B.id}`, { method: 'DELETE' })).json()).ok, true);
+  const S2 = await (await api(`/series/${N.id}`)).json();
+  assert.equal(S2.cards.length, 2); assert.equal(S2.links.length, 1);
+  const gone = S2.cards.find((c) => c.title === 'Geht');
+  assert.ok(gone && !gone.lesson, 'Karte ist wieder ein Platzhalter');
+  assert.equal(S2.cards.find((c) => c.title === 'Bleibt').lesson, A.id);
+  await api(`/series/${N.id}`, { method: 'DELETE' }); await api(`/lessons/${A.id}`, { method: 'DELETE' });
+});
+
 test('Port belegt → nächster Port im Bereich', async () => {
   const blocker = net.createServer().listen(3190, '127.0.0.1');
   await new Promise((r) => blocker.once('listening', r));

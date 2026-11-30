@@ -162,3 +162,18 @@ test('Info-Karten: passendes Symbol aus Titel und Text, eigene Angaben gehen vor
   const L = normalizeLesson({ slides: [{ type: 'info', title: 'T', colors: 'ja', cards: [{ title: 'A', text: 'x', icon: 'leaf', color: 'amber' }, { title: 'B', icon: 'gibtsnicht', color: 'pink' }] }] }).lesson;
   assert.deepEqual(L.slides[0].cards.map((c) => [c.icon, c.color]), [['leaf', 'amber'], ['', '']]); assert.equal(L.slides[0].colors, true);
 });
+
+test('Themenserie mit KI planen: Lektion als Grundlage wird aufgeteilt statt eingebunden', async () => {
+  const { buildSeriesPrompt } = await import('../shared/seriesplan.js');
+  const plain = buildSeriesPrompt({ topic: 'Zelle', count: 5 });
+  assert.ok(!/GRUNDLAGE/.test(plain) && /\n7\. Antworte ausschließlich/.test(plain));
+  const p = buildSeriesPrompt({ topic: '', count: 6, lessons: [{ id: 'a', title: 'Mikroskopieren' }], bases: [{ title: 'Die Zelle komplett', subject: 'Biologie', grade: '6', desc: 'Alles zur Zelle', texts: ['Aufbau der Zelle · Zellkern', 'Mitose in Phasen'] }] });
+  assert.match(p, /GRUNDLAGE DER SERIE/);
+  assert.match(p, /G1: Die Zelle komplett \(Biologie, 6\) – Alles zur Zelle/);
+  assert.match(p, /Folie 2: Mitose in Phasen/);
+  assert.match(p, /L1: Mikroskopieren/);
+  assert.match(p, /ergibt sich aus der Grundlage: Die Zelle komplett/);
+  assert.match(p, /\n8\. Verteile die Inhalte der Grundlage/);
+  assert.match(p, /\n9\. Antworte ausschließlich/);
+  assert.ok(!/"lektion": "G1"/.test(p));
+});

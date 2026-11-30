@@ -103,6 +103,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     if (!from.length) return;
     to.push(snapText());
     Object.assign(S, JSON.parse(from.pop()));
+    heal();
     sel = null; connectFrom = null; snapKey = '';
     $('stitle').value = S.title; $('ssubject').value = S.subject; $('sgrade').value = S.grade;
     renderAll(); changed();
@@ -180,12 +181,15 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     const k = cardLook(c, byId);
     return html`<span class="sbar-t">${k.title}</span>
       ${k.L ? html`<button class="btn primary" data-action="presentCard">${ic('play')}Präsentieren</button><button class="btn" data-action="boardCard" title="An der Tafel präsentieren – ohne Geräte der Klasse">${ic('monitor')}Tafel</button><button class="btn" data-action="editCard">${ic('edit')}Bearbeiten</button>` : ''}
-      ${k.free ? html`<button class="btn primary" data-action="fillNew" title="Neue Präsentation mit diesem Titel anlegen und hier einsetzen">${ic('plus')}Neues Thema erstellen</button><button class="btn" data-action="fillPick" title="Eine vorhandene Lektion hier einsetzen">${ic('book')}Lektion einsetzen</button><button class="btn" data-action="textCard">${ic('edit')}Öffnen</button>` : ''}
+      ${k.free ? html`<button class="btn primary" data-action="fillNew" title="Neue Präsentation für diese Karte – selbst oder mit KI erstellen">${ic('plus')}Neues Thema erstellen</button><button class="btn" data-action="fillPick" title="Eine vorhandene Lektion hier einsetzen">${ic('book')}Lektion einsetzen</button><button class="btn" data-action="textCard">${ic('edit')}Öffnen</button>` : ''}
       <button class="btn" data-action="connect" title="Danach die Zielkarte antippen">${ic('arrow')}Verbinden</button><button class="btn danger" data-action="remove">${ic('trash')}Entfernen</button>`;
   }
   function renderAll() { renderMap(); refreshList(); undoButtons(); setSave(); }
 
   // ---------- Änderungen an der Serie ----------
+  // Wurde die Lektion einer Karte gelöscht, wird die Karte wieder zum Platzhalter (Titel, Position und Pfeile bleiben) –
+  // so lässt sich daraus ein neues Thema erstellen oder eine andere Lektion einsetzen.
+  function heal() { let n = 0; S.cards.forEach((c) => { if (c.lesson && !byId[c.lesson]) { delete c.lesson; n++; } }); return n; }
   function place(what, col, row) {
     if (cardAt(col, row) || col < 0 || row < 0 || col > MAX_COL || row > MAX_ROW) return false;
     if (S.cards.length >= MAX_CARDS) { toast(`Eine Serie fasst höchstens ${MAX_CARDS} Karten.`, 'err'); return false; }
@@ -224,6 +228,25 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
       onEdit(L.id);
     } catch (e) { toast(e.message, 'err'); }
   }
+  // Präsentation für einen Platzhalter von einem KI-Chat schreiben lassen (Titel, Notiz, Fach und Stufe sind vorausgefüllt)
+  async function fillAi(cardId) {
+    const c = cardOf(cardId);
+    if (!c || c.lesson) return;
+    await flush();
+    const { showAiCreate } = await import('./ai.js');
+    showAiCreate({ api, preset: { topic: c.note ? `${c.title} – ${c.note}` : c.title, subject: S.subject, grade: S.grade },
+      onImported: async (L) => { const meta = { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: null }; lessons.push(meta); byId[L.id] = meta; if (fill(c.id, L.id)) { await flush(); onEdit(L.id); } } });
+  }
+  // „Neues Thema erstellen“: erst wählen, wie die Präsentation entstehen soll
+  function chooseNew(cardId) {
+    const c = cardOf(cardId);
+    if (!c || c.lesson) return;
+    const box = overlay(html`<div class="ov-ic">${ic('plus')}</div><h2>Neues Thema erstellen</h2><p class="ov-sub">Wie soll die Präsentation zu „${c.title}“ entstehen? Sie wird hier eingesetzt – Position und Pfeile bleiben.</p>
+      <div class="menu nextmenu"><button class="btn primary" data-x="manual">${ic('edit')}<span>Selbst erstellen<small>Legt eine leere Präsentation mit diesem Titel an und öffnet sie im Editor</small></span></button>
+        <button class="btn" data-x="ai">${ic('sparkles')}<span>Mit KI erstellen<small>Plenum schreibt den Auftrag für einen KI-Chat, die Antwort wird hier eingesetzt</small></span></button></div>
+      <div class="ov-actions"><button class="btn" data-x="cancel">Abbrechen</button></div>`);
+    box.addEventListener('click', (e) => { const x = e.target.closest('[data-x]'); if (!x) return; closeOv(); if (x.dataset.x === 'manual') fillNew(cardId); else if (x.dataset.x === 'ai') fillAi(cardId); });
+  }
   function move(id, col, row) {
     const c = cardOf(id);
     if (!c || (c.col === col && c.row === row) || cardAt(col, row) || col < 0 || row < 0 || col > MAX_COL || row > MAX_ROW) return false;
@@ -253,7 +276,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     const st = { color: card.color || 'slate', icon: card.icon || '' };
     const body = () => html`<h2>${fresh ? 'Freie Karte' : 'Platzhalter'}</h2><p class="ov-sub">Die Karte hält einen Platz in der Serie frei, bis es eine Präsentation dazu gibt.</p>
       <div class="fillbox"><div><b>Neues Thema erstellen</b><small>Legt eine Präsentation mit diesem Titel an und setzt sie hier ein – Position und Pfeile bleiben.</small></div>
-        <span class="fillbtns"><button class="btn primary" data-x="create">${ic('plus')}Neues Thema erstellen</button><button class="btn" data-x="createAi" title="Plenum schreibt den Auftrag für einen KI-Chat, die Antwort wird hier eingesetzt">${ic('sparkles')}Mit KI erstellen</button></span></div>
+        <span class="fillbtns"><button class="btn primary" data-x="create" title="Legt eine leere Präsentation an und öffnet sie im Editor">${ic('edit')}Selbst erstellen</button><button class="btn" data-x="createAi" title="Plenum schreibt den Auftrag für einen KI-Chat, die Antwort wird hier eingesetzt">${ic('sparkles')}Mit KI erstellen</button></span></div>
       <div class="freeform"><label class="fl"><span class="fl-l">Titel</span><input class="field" id="fcTitle" maxlength="60" value="${fresh ? '' : card.title}" placeholder="z. B. Schularbeit"></label>
       <label class="fl"><span class="fl-l">Notiz <small class="muted">(optional)</small></span><input class="field" id="fcNote" maxlength="160" value="${card.note || ''}" placeholder="z. B. Termin, Material, Hinweis"></label>
       <div class="fl"><span class="fl-l">Farbe</span><div class="swatches lookcols">${COLOR_NAMES.map((n) => html`<button type="button" class="swt${st.color === n ? ' on' : ''}" style="--sw:${COLORS[n].c}" data-col="${n}" title="${COLORS[n].name}" aria-label="Farbe ${COLORS[n].name}"></button>`)}</div></div>
@@ -274,13 +297,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
       return true;
     };
     // Neues Thema: Eingaben übernehmen, dann eine leere Präsentation anlegen – oder den KI-Dialog mit Titel, Fach und Stufe öffnen
-    const createAi = async () => {
-      if (!ok()) return;
-      await flush();
-      const { showAiCreate } = await import('./ai.js');
-      showAiCreate({ api, preset: { topic: card.note ? `${card.title} – ${card.note}` : card.title, subject: S.subject, grade: S.grade },
-        onImported: async (L) => { const meta = { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: null }; lessons.push(meta); byId[L.id] = meta; if (fill(card.id, L.id)) { await flush(); onEdit(L.id); } } });
-    };
+    const createAi = () => { if (ok()) fillAi(card.id); };
     box.addEventListener('click', (e) => {
       const col = e.target.closest('[data-col]'), icn = e.target.closest('[data-icon]'), x = e.target.closest('[data-x]');
       if (col) { st.color = col.dataset.col; redraw(keep()); } else if (icn) { st.icon = icn.dataset.icon; redraw(keep()); } else if (x && x.dataset.x === 'ok') ok(); else if (x && x.dataset.x === 'create') { if (ok()) fillNew(card.id); } else if (x && x.dataset.x === 'createAi') createAi(); else if (x) closeOv();
@@ -466,7 +483,7 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
     },
     presentCard: () => { const c = sel && cardOf(sel.card); if (c && c.lesson) presentLesson(c.lesson); },
     editCard: async () => { const c = sel && cardOf(sel.card); if (c && c.lesson && byId[c.lesson]) { await flush(); onEdit(c.lesson); } },
-    fillNew: () => { if (sel && sel.card) fillNew(sel.card); },
+    fillNew: () => { if (sel && sel.card) chooseNew(sel.card); },
     fillPick: () => { if (sel && sel.card) { fillFor = sel.card; armed = null; connectFrom = null; renderAll(); } },
     textCard: () => { const c = sel && cardOf(sel.card); if (c) editFree(c); },
     connect: () => { if (sel && sel.card) { connectFrom = sel.card; armed = null; renderAll(); } },
@@ -481,5 +498,6 @@ export async function createSeriesEditor({ root, api, seriesId, onClose, onPrese
   undel.push(delegate(document.body, 'click', actions), delegate(document.body, 'change', change, 'change'));
 
   renderSide(); renderAll();
+  if (heal()) { renderAll(); changed(); }
   return { destroy() { alive = false; clearTimeout(saveTimer); if (dirty) save(); undel.forEach((f) => f()); document.querySelectorAll('.sghost').forEach((g) => g.remove()); document.body.classList.remove('sdragging'); }, flush };
 }

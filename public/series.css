@@ -179,3 +179,5 @@ body.sdragging{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .library .libtop{align-items:flex-start}.library .libbtns{margin-top:14px}
 /* Platz für die Bildlaufleiste immer freihalten, damit nichts springt, wenn eine Übersicht länger ist als die andere */
 html:has(#app.library){scrollbar-gutter:stable}
+
+.pickrow .pk-b{flex:1}.pk-mode{flex:none;width:auto;max-width:215px;padding:5px 8px;font-size:13px}

@@ -45,7 +45,7 @@ async function planMain() {
     const col = COLORS[(m && m.card && m.card.color) || c.color || (c.lesson ? 'indigo' : 'slate')] || COLORS.indigo;
     const nr = el('td', 'c-nr'); const badge = el('span', 'pnr', String(i + 1)); badge.style.background = col.c; nr.append(badge);
     const topic = el('td', 'c-topic'); topic.append(el('b', '', L ? L.title : c.title));
-    const sub = L ? [L.subject !== S.subject ? L.subject : '', L.grade !== S.grade ? L.grade : ''].filter(Boolean).join(' · ') : c.lesson ? 'Lektion nicht mehr vorhanden' : 'Platzhalter – noch ohne Präsentation';
+    const sub = L ? [L.subject !== S.subject ? L.subject : '', L.grade !== S.grade ? L.grade : ''].filter(Boolean).join(' · ') : 'Platzhalter – noch ohne Präsentation';
     if (sub) topic.append(el('small', '', sub));
     const content = el('td', 'c-content');
     if (L) {
