@@ -129,6 +129,27 @@ async function main() {
   await mustClick(w, '[data-look="save"]', 'Übernehmen');
   await sleep(400);
   check(!(await js(w, `document.querySelector('.lgrid .lc-gfx.photo')`)), 'Grafik ersetzt das eigene Bild nicht');
+  // Beschreibung auf der Karte: kurze steht ganz da, lange wird gekürzt und über „mehr anzeigen“ in einem eigenen Fenster gezeigt.
+  // Alle Karten einer Reihe sind gleich hoch – aber nicht höher als nötig.
+  const mkL = (title, description) => js(w, `fetch('/api/host/lessons',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lesson:{title:${JSON.stringify(title)},description:${JSON.stringify(description)},slides:[{type:'title',title:${JSON.stringify(title)}}]}})}).then(r=>r.json())`);
+  const longText = 'Die Klasse untersucht, wofür wir im Alltag Wasser verbrauchen, und vergleicht den eigenen Verbrauch mit dem Durchschnitt in Österreich. Danach können die Schüler:innen ihren Verbrauch einschätzen, Sparmöglichkeiten nennen und erklären, warum Trinkwasser weltweit ungleich verteilt ist und geschützt werden muss.';
+  const A1 = await mkL('Kurz beschrieben', 'Zwei kurze Sätze. Mehr nicht.');
+  const A2 = await mkL('Lang beschrieben', longText);
+  await js(w, `(()=>{localStorage.removeItem('plenum.library'); location.reload();})()`);
+  await waitFor(w, `document.querySelector('.lcard[data-lesson="${A2.id}"] .lc-desc')`, 8000, 'Karten mit Beschreibung');
+  await sleep(400);
+  const more = (id) => js(w, `(()=>{const b=document.querySelector('.lcard[data-lesson="${id}"] .lc-more'); return !!b && !b.hidden && b.offsetHeight > 0;})()`);
+  check(!(await more(A1.id)), '„mehr anzeigen“ steht bei einer kurzen Beschreibung');
+  check(await more(A2.id), '„mehr anzeigen“ fehlt bei einer abgeschnittenen Beschreibung');
+  const hs = await js(w, `[...document.querySelectorAll('#libresults .lgrid > .lcard')].map(c=>Math.round(c.getBoundingClientRect().height))`);
+  check(new Set(hs).size === 1, `Karten sind nicht gleich hoch: ${hs}`);
+  check(hs[0] < 330, `Karten sind höher als nötig: ${hs[0]} px`);
+  await sleep(300); await shot(w, 'b20-beschreibung');
+  await mustClick(w, `.lcard[data-lesson="${A2.id}"] .lc-more`, 'mehr anzeigen');
+  await waitFor(w, `document.querySelector('#ov .descfull')`, 3000, 'Fenster mit der ganzen Beschreibung');
+  check((await js(w, `document.querySelector('#ov .descfull').textContent`)) === longText && /Lang beschrieben/.test(await js(w, `document.querySelector('#ov h2').textContent`)), 'Fenster zeigt nicht die ganze Beschreibung');
+  await sleep(200); await shot(w, 'b21-beschreibung-ganz');
+  await js(w, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
   finish(srv);
 }
 app.whenReady().then(() => main().catch((e) => { console.error(e); app.exit(2); }));

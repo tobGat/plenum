@@ -11,6 +11,10 @@ import { LIBRARY, libSvg } from '/shared/graphics.js';
 import { COLORS, COLOR_NAMES, ICON_NAMES } from '/shared/palette.js';
 import { CHART_TYPES } from '/shared/fields.js';
 import { newId, toNum, clone, hash } from '/shared/util.js';
+import { HANDOUT_KINDS, HANDOUT_MAX_BLOCKS, HANDOUT_MAX_ITEMS, draftHandout, handoutMedia } from '/shared/handout.js';
+import { layoutHandout } from '../core/handoutview.js';
+
+export const MERK_WISH = 'Merkblatt für die Schüler:innen erstellen (Feld „handout“): das Wichtigste der Stunde in ihrer Sprache, mit Merksatz – die Folien bleiben unverändert';
 
 const CHART_LABEL = { bar: ['Säulen', 'bars'], hbar: ['Balken', 'hbars'], pie: ['Kreis', 'pie'], line: ['Linie', 'line'] };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -89,7 +93,8 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       <section class="edstage" aria-label="Vorschau">
         <div class="pvbar"><label class="pvtheme">${ic('star')}<span>Design</span><select class="field" id="pvTheme" aria-label="Design der Präsentation">${THEMES.map((x) => html`<option value="${x.value}">${x.label}</option>`)}</select></label><div class="segctl"><button data-action="pvMode" data-v="host" class="on">${ic('monitor')}Beamer</button><button data-action="pvMode" data-v="student">${ic('phone')}Handy</button></div>
           <button class="tgl" data-action="pvDemo" id="pvdemo" title="Auswertungen mit erfundenen Beispielantworten zeigen"><i></i>Beispielantworten</button></div>
-        <div class="pvwrap" id="pvwrap"><div class="pvbox" id="pvbox"><iframe id="pv" src="/preview" title="Vorschau der Folie"></iframe></div></div>
+        <div class="mkstat" id="mkstat" role="status"></div>
+        <div class="pvwrap" id="pvwrap"><div class="pvbox" id="pvbox"><iframe id="pv" src="/preview" title="Vorschau der Folie"></iframe></div><div class="mkpv" id="mkpv"><div class="mkpv-in" id="mkpvIn"></div></div></div>
       </section>
       <section class="edform" id="edform" aria-label="Folie bearbeiten"></section>
     </div></div>`);
@@ -98,7 +103,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   $('pvTheme').addEventListener('change', (e) => setTheme(e.target.value));
 
   const cur = () => (sel === 'lesson' ? null : L.slides.find((s) => s.id === sel) || null);
-  const formRoot = () => (sel === 'lesson' ? L : cur());
+  const formRoot = () => (sel === 'lesson' ? L : sel === 'handout' ? L.handout || null : cur());
   const idx = (id) => L.slides.findIndex((s) => s.id === id);
   const secOf = (s) => L.sections.find((x) => x.id === s.section) || L.sections[0];
 
@@ -144,7 +149,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     to.push(snapText());
     const st = JSON.parse(from.pop());
     const media = L.media;
-    L = st.L; if (media) L.media = media; sel = st.sel === 'lesson' || L.slides.some((s) => s.id === st.sel) ? st.sel : L.slides[0].id;
+    L = st.L; if (media) L.media = media; sel = st.sel === 'lesson' || st.sel === 'handout' || L.slides.some((s) => s.id === st.sel) ? st.sel : L.slides[0].id;
     snapKey = '';
     renderAll();
     changed(true);
@@ -170,7 +175,10 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   // ---------- Vorschau ----------
   function preview(delay = 0) {
     clearTimeout(pvTimer);
+    const stage = document.querySelector('.edstage');
+    if (stage) stage.classList.toggle('merkmode', sel === 'handout');
     pvTimer = setTimeout(() => {
+      if (sel === 'handout') { if (L) previewHandout(); return; }
       if (!pvReady || !L || !pv.contentWindow) return;
       const sid = sel === 'lesson' ? L.slides[0].id : sel;
       const joinUrl = (info.urls && info.urls[0] && info.urls[0].url) || 'http://192.168.0.10:3080';
@@ -190,7 +198,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   }
   const onMsg = (e) => { if (e.source === pv.contentWindow && e.data && e.data.type === 'preview-ready') { pvReady = true; sentMediaRev = -1; preview(); } };
   window.addEventListener('message', onMsg);
-  const ro = new ResizeObserver(layoutPreview);
+  const ro = new ResizeObserver(() => { layoutPreview(); if (sel === 'handout' && L) preview(60); });
   ro.observe($('pvwrap'));
 
   // ---------- Folienliste ----------
@@ -214,6 +222,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     // leere Abschnitte als Ablageziel
     L.sections.filter((x) => !L.slides.some((s) => s.section === x.id)).forEach((sec) => rows.push(html`<div class="esec empty click" data-action="selLesson" title="Abschnitt bearbeiten" data-sec="${sec.id}" style="--sc:${colorOf(sec.color).c}"><i></i><span>${sec.name}</span><small>leer</small></div>`));
     list.innerHTML = String(html`<button class="eitem${sel === 'lesson' ? ' on' : ''}" data-action="selLesson">${ic('book')}<span><b>Lektion &amp; Abschnitte</b><small>${L.slides.length} Folien · ${L.sections.length} Abschnitte</small></span></button>
+      <button class="eitem emerk${sel === 'handout' ? ' on' : ''}" data-action="selHandout" title="Merkblatt für Schüler:innen zum Einkleben ins Heft">${ic('notebook')}<span><b>Merkblatt</b><small>${L.handout ? `${L.handout.blocks.length} ${L.handout.blocks.length === 1 ? 'Block' : 'Blöcke'} · für die Schüler:innen` : 'noch keines – für die Schüler:innen'}</small></span></button>
       ${L.slides.some((x) => slideTodo(x)) ? html`<button class="etodobar" data-action="sel" data-id="${L.slides.find((x) => slideTodo(x)).id}" title="Zur ersten unvollständigen Folie">${ic('alert')}<span><b>${L.slides.filter((x) => slideTodo(x)).length === 1 ? '1 Folie ist' : `${L.slides.filter((x) => slideTodo(x)).length} Folien sind`} noch unvollständig</b><small>antippen, um hinzuspringen</small></span></button>` : ''}
       <div class="eslides">${rows}</div>
       <div class="edadd"><button class="btn primary addslide" data-action="add" ${L.slides.length >= MAX_SLIDES ? 'disabled' : ''}>${ic('plus')}Folie hinzufügen</button>
@@ -401,7 +410,8 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     const st = form.scrollTop;
     FDEF.clear();
     const s = cur();
-    form.innerHTML = String(sel === 'lesson' || !s ? lessonForm() : slideForm(s));
+    form.innerHTML = String(sel === 'handout' ? handoutForm() : sel === 'lesson' || !s ? lessonForm() : slideForm(s));
+    if (sel === 'handout' && hPick >= 0) { const i = hPick; hPick = -1; const b = form.querySelector(`[data-action="h:pick"][data-i="${i}"]`); if (b) b.click(); }
     form.querySelectorAll('textarea').forEach(grow);
     form.scrollTop = top ? 0 : st;
   }
@@ -431,6 +441,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   };
   const onChange = (e) => {
     const el = e.target, obj = formRoot(); if (!obj) return;
+    if (el.dataset.change === 'hslide') { hEdit((h) => { const b = h.blocks[+el.dataset.i]; if (!b) return; if (el.value) b.slide = el.value; else delete b.slide; }); return; }
     if (el.dataset.change === 'section') { const s = cur(); snap(); moveToSection(s, el.value); renderList(); renderForm(); changed(true); return; }
     const k = el.dataset.k, path = el.dataset.f;
     if (k === 'bool') { snap(); setAt(obj, path, el.checked); changed(); }
@@ -497,6 +508,86 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
         <span class="gbtns"><button type="button" class="btn small" data-action="g:pick">${ic('refresh')}Ändern</button><button type="button" class="linkbtn" data-action="g:remove">${ic('trash')}entfernen</button></span></div></div>`
       : html`<button type="button" class="btn small addrow" data-action="g:pick">${ic('plus')}Grafik hinzufügen</button>`}</div>`;
   }
+  // ---------- Merkblatt für Schüler:innen ----------
+  // Auswahl sel === 'handout': Formular der Blöcke rechts, in der Mitte die Vorschau des Blatts (A5) statt der Folie.
+  const H = () => L.handout;
+  let mkSeq = 0, mkInfo = null;
+  async function previewHandout() {
+    const stage = document.querySelector('.edstage'), host = $('mkpvIn'), wrap = $('mkpv');
+    if (!stage || !host || !wrap) return;
+    const seq = ++mkSeq, top = wrap.scrollTop;
+    const tmp = document.createElement('div');
+    tmp.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+    document.body.append(tmp);
+    let info = null;
+    try { info = await layoutHandout(tmp, L, { handout: H() || { title: L.title, intro: '', blocks: [] }, size: 'a5', mediaUrl }); } catch { /* Vorschau bleibt stehen */ }
+    if (seq !== mkSeq || !alive) { tmp.remove(); return; }
+    host.replaceChildren(...tmp.children); tmp.remove();
+    mkInfo = info;
+    // auf die Breite der Bühne verkleinern (nie größer als Originalgröße)
+    const sheet = host.querySelector('.mk-sheet');
+    if (sheet) { const k = Math.min(1, (wrap.clientWidth - 28) / sheet.offsetWidth); host.style.zoom = String(Math.max(0.35, Math.round(k * 1000) / 1000)); }
+    wrap.scrollTop = top;
+    const st = $('mkstat');
+    if (st && info) st.innerHTML = String(!H() || !H().blocks.length ? html`${ic('info')}<span>Noch leer – füge rechts Blöcke hinzu.</span>`
+      : info.pages > 1 ? html`<span class="warnc">${ic('alert')}Zu lang für ein A5-Blatt: läuft auf ${info.pages} Blätter. Kürze Texte oder nimm einen Block heraus.</span>`
+      : info.fitted ? html`${ic('check')}<span>Passt auf ein A5-Blatt – die Schrift ist dafür etwas kleiner (${String(info.font).replace('.', ',')} pt).</span>`
+      : html`${ic('check')}<span>Passt auf ein A5-Blatt.</span>`);
+  }
+  function handoutForm() {
+    const h = H();
+    if (!h) return html`<div class="fhead"><span class="ftype">${ic('notebook')}Merkblatt</span></div>
+      <p class="fdesc">Das Merkblatt fasst das Wichtigste der Stunde für die Schüler:innen zusammen – zum Ausdrucken und Einkleben ins Heft (A5, zwei pro A4-Seite).</p>
+      <div class="mkstart"><button class="btn primary" data-action="h:draft">${ic('spark')}Entwurf aus den Folien</button><button class="btn" data-action="h:new">${ic('plus')}Leeres Merkblatt</button><button class="btn" data-action="h:ai" title="Die KI schreibt das Merkblatt passend zur Lektion">${ic('sparkles')}Mit KI schreiben lassen</button></div>
+      <p class="muted small">Der Entwurf entsteht aus Zusammenfassung, Info-Folien, Lückentexten und Zuordnungen und lässt sich danach frei bearbeiten.</p>`;
+    const kindOf = (k) => HANDOUT_KINDS.find((x) => x.value === k) || HANDOUT_KINDS[0];
+    const withPic = L.slides.map((s, i) => ({ s, i })).filter(({ s }) => s.graphic || s.chart);
+    const used = new Set(handoutMedia(h)), spare = Object.keys(L.media || {}).filter((id) => !used.has(id));
+    const inp = (path, v, max, ph) => html`<input class="field" data-f="${path}" data-k="text" value="${v ?? ''}" maxlength="${max}" placeholder="${ph || ''}">`;
+    const area = (path, v, max, ph) => html`<textarea class="field" data-f="${path}" data-k="textarea" rows="2" maxlength="${max}" placeholder="${ph || ''}">${v ?? ''}</textarea>`;
+    const block = (b, i) => {
+      const k = kindOf(b.kind), p = `blocks.${i}`;
+      const items = b.kind === 'list' ? html`<div class="mk-items">${(b.items || []).map((x, n) => html`<div class="mk-row">${inp(`${p}.items.${n}`, x, 200, 'Stichpunkt')}<button class="ib" data-action="h:itemDel" data-i="${i}" data-n="${n}" title="Punkt entfernen" aria-label="Punkt entfernen">${ic('x')}</button></div>`)}${(b.items || []).length < HANDOUT_MAX_ITEMS ? html`<button type="button" class="btn small addrow" data-action="h:itemAdd" data-i="${i}">${ic('plus')}Punkt</button>` : ''}</div>`
+        : b.kind === 'terms' ? html`<div class="mk-items">${(b.items || []).map((x, n) => html`<div class="mk-row terms">${inp(`${p}.items.${n}.term`, x.term, 50, 'Begriff')}${inp(`${p}.items.${n}.text`, x.text, 200, 'Erklärung')}<button class="ib" data-action="h:itemDel" data-i="${i}" data-n="${n}" title="Begriff entfernen" aria-label="Begriff entfernen">${ic('x')}</button></div>`)}${(b.items || []).length < HANDOUT_MAX_ITEMS ? html`<button type="button" class="btn small addrow" data-action="h:itemAdd" data-i="${i}">${ic('plus')}Begriff</button>` : ''}</div>` : '';
+      const pic = html`<div class="mk-pic"><span class="fl-l">${b.kind === 'image' ? 'Bild' : 'Bild daneben'}</span>
+        ${b.graphic ? html`<span class="mk-thumb">${b.graphic.src.startsWith('media:') ? html`<img src="${mediaUrl(b.graphic.src.slice(6))}" alt="">` : raw(b.graphic.src.startsWith('lib:') ? libSvg(b.graphic.src.slice(4)) : iconGfx(b.graphic.src.slice(5)))}</span>` : ''}
+        <button type="button" class="btn small" data-action="h:pick" data-i="${i}">${ic('upload')}${b.graphic ? 'Ändern' : 'Bild wählen'}</button>${b.graphic ? html`<button type="button" class="btn small" data-action="h:gdel" data-i="${i}">${ic('x')}Entfernen</button>` : ''}
+        ${withPic.length ? html`<select class="field" data-change="hslide" data-i="${i}" aria-label="Bild oder Diagramm einer Folie" ${b.graphic ? 'disabled' : ''}><option value="">${b.graphic ? 'eigenes Bild gewählt' : '– oder von einer Folie –'}</option>${withPic.map(({ s, i: n }) => html`<option value="${s.id}" ${b.slide === s.id ? 'selected' : ''}>${n + 1} · ${s.title} (${s.graphic ? 'Bild' : 'Diagramm'})</option>`)}</select>` : ''}</div>
+        ${b.graphic ? html`<label class="fl"><span class="fl-l">Bildunterschrift <small class="muted">(optional, z. B. Quelle)</small></span>${inp(`${p}.graphic.caption`, b.graphic.caption, 140)}</label>` : b.kind === 'image' ? html`<label class="fl"><span class="fl-l">Bildunterschrift <small class="muted">(optional)</small></span>${inp(`${p}.text`, b.text, 140)}</label>` : ''}`;
+      return html`<div class="mk-blk" data-kind="${b.kind}"><div class="mk-bh"><span class="ftype">${ic(k.icon)}${k.label}</span><span class="mk-bt"><button class="ib" data-action="h:up" data-i="${i}" title="Nach oben" aria-label="Block nach oben" ${i === 0 ? 'disabled' : ''}>${ic('up')}</button><button class="ib" data-action="h:down" data-i="${i}" title="Nach unten" aria-label="Block nach unten" ${i === h.blocks.length - 1 ? 'disabled' : ''}>${ic('down')}</button><button class="ib" data-action="h:del" data-i="${i}" title="Block löschen" aria-label="Block löschen">${ic('trash')}</button></span></div>
+        ${b.kind === 'memo' ? '' : html`<label class="fl"><span class="fl-l">Überschrift <small class="muted">(optional)</small></span>${inp(`${p}.heading`, b.heading, 80)}</label>`}
+        ${b.kind === 'text' ? html`<label class="fl"><span class="fl-l">Text <small class="muted">– **fett** mit zwei Sternchen</small></span>${area(`${p}.text`, b.text, 600)}</label>` : b.kind === 'memo' ? html`<label class="fl"><span class="fl-l">Merksatz</span>${area(`${p}.text`, b.text, 320, 'Das soll hängen bleiben …')}</label>` : items}
+        ${pic}</div>`;
+    };
+    return html`<div class="fhead"><span class="ftype">${ic('notebook')}Merkblatt</span><span class="mk-top"><button class="btn small" data-action="h:pdf" title="Merkblatt als PDF speichern">${ic('download')}PDF</button><button class="btn small" data-action="h:remove" title="Merkblatt dieser Lektion entfernen">${ic('trash')}</button></span></div>
+      <p class="fdesc">Für die Schüler:innen zum Einkleben ins Heft. Die Vorschau zeigt das Blatt in A5.</p>
+      <label class="fl"><span class="fl-l">Überschrift</span>${inp('title', h.title, 90, L.title)}</label>
+      <label class="fl"><span class="fl-l">Einleitung <small class="muted">(optional, ein bis zwei Sätze)</small></span>${area('intro', h.intro, 300)}</label>
+      ${h.blocks.map(block)}
+      ${h.blocks.length < HANDOUT_MAX_BLOCKS ? html`<div class="fl"><span class="fl-l">Block hinzufügen</span><div class="mk-add">${HANDOUT_KINDS.map((k) => html`<button type="button" class="btn small" data-action="h:add" data-v="${k.value}">${ic(k.icon)}${k.label}</button>`)}</div></div>` : html`<p class="muted small">Mehr als ${HANDOUT_MAX_BLOCKS} Blöcke passen nicht auf ein Merkblatt.</p>`}
+      ${spare.length && h.blocks.length < HANDOUT_MAX_BLOCKS ? html`<div class="fl"><span class="fl-l">Bilder dieser Lektion einfügen</span><div class="mk-spare">${spare.slice(0, 8).map((id) => html`<button type="button" class="mk-thumb click" data-action="h:addImg" data-id="${id}" title="${(L.media[id] || {}).name || 'Bild'} einfügen"><img src="${mediaUrl(id)}" alt=""></button>`)}</div></div>` : ''}`;
+  }
+  // Änderung am Aufbau des Merkblatts: merken (Rückgängig), anwenden, neu zeichnen
+  function hEdit(fn) { snap(); if (!L.handout) L.handout = { title: '', intro: '', blocks: [] }; fn(L.handout); renderList(); renderForm(); changed(true); }
+  const hActions = {
+    selHandout: () => select('handout'),
+    'h:draft': () => hEdit(() => { L.handout = draftHandout(L); if (!L.handout.blocks.length) toast('Aus den Folien ließ sich nichts übernehmen – das Merkblatt beginnt leer.'); }),
+    'h:new': () => hEdit((h) => { h.title = L.title; }),
+    'h:remove': async () => { if (await ask('Merkblatt entfernen?', 'Das Merkblatt dieser Lektion wird gelöscht. Mit „Rückgängig“ lässt es sich gleich wieder zurückholen.', { ok: 'Entfernen', danger: true })) { snap(); delete L.handout; renderList(); renderForm(); changed(true); } },
+    'h:add': (el) => hEdit((h) => { const k = el.dataset.v; if (h.blocks.length >= HANDOUT_MAX_BLOCKS) return; h.blocks.push(k === 'list' ? { kind: k, items: [''] } : k === 'terms' ? { kind: k, items: [{ term: '', text: '' }] } : k === 'image' ? { kind: k } : { kind: k, text: '' }); if (k === 'image') hPick = h.blocks.length - 1; }),
+    'h:del': (el) => hEdit((h) => { h.blocks.splice(+el.dataset.i, 1); }),
+    'h:up': (el) => hEdit((h) => { const i = +el.dataset.i; if (i > 0) [h.blocks[i - 1], h.blocks[i]] = [h.blocks[i], h.blocks[i - 1]]; }),
+    'h:down': (el) => hEdit((h) => { const i = +el.dataset.i; if (i < h.blocks.length - 1) [h.blocks[i + 1], h.blocks[i]] = [h.blocks[i], h.blocks[i + 1]]; }),
+    'h:itemAdd': (el) => hEdit((h) => { const b = h.blocks[+el.dataset.i]; b.items = b.items || []; if (b.items.length < HANDOUT_MAX_ITEMS) b.items.push(b.kind === 'terms' ? { term: '', text: '' } : ''); }),
+    'h:itemDel': (el) => hEdit((h) => { h.blocks[+el.dataset.i].items.splice(+el.dataset.n, 1); }),
+    'h:gdel': (el) => hEdit((h) => { delete h.blocks[+el.dataset.i].graphic; }),
+    'h:pick': (el) => { const i = +el.dataset.i; pickGraphic((src) => hEdit((h) => { const b = h.blocks[i]; if (!b) return; const cap = b.graphic && b.graphic.caption; b.graphic = { src }; if (cap) b.graphic.caption = cap; delete b.slide; })); },
+    'h:addImg': (el) => hEdit((h) => { if (h.blocks.length < HANDOUT_MAX_BLOCKS) h.blocks.push({ kind: 'image', graphic: { src: `media:${el.dataset.id}` } }); }),
+    'h:pdf': async () => { await flush(); const { showHandoutExport } = await import('./pdf.js'); showHandoutExport({ lessonId: L.id, title: L.title }); },
+    'h:ai': () => actions.aiRevise({ wish: MERK_WISH }),
+  };
+  let hPick = -1; // neuer Bild-Block: gleich den Bilddialog öffnen
+
   function setGraphic(src) {
     structural((o) => { const old = o.graphic || {}; o.graphic = { src, pos: old.pos || 'right', size: old.size || 'm' }; if (old.caption) o.graphic.caption = old.caption; });
   }
@@ -521,7 +612,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     mediaRev++;
     return id;
   }
-  function pickGraphic() {
+  function pickGraphic(apply = setGraphic) {
     const s0 = cur(), curSrc = s0 && s0.graphic ? s0.graphic.src : '';
     const groups = [...new Set(LIBRARY.map((g) => g.group))];
     const libPane = () => html`<div class="gpgrid">${groups.map((gr) => html`<h4>${gr}</h4>${LIBRARY.filter((g) => g.group === gr).map((g) => html`<button type="button" class="gopt${curSrc === 'lib:' + g.name ? ' on' : ''}" data-gsel="lib:${g.name}" title="${g.label}">${raw(libSvg(g.name))}<small>${g.label}</small></button>`)}`)}</div>`;
@@ -534,11 +625,11 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`, { wide: true });
     const pane = box.querySelector('#gpane'), file = box.querySelector('#gFile');
     const show = (k) => { box.querySelectorAll('[data-gtab]').forEach((b) => b.classList.toggle('on', b.dataset.gtab === k)); pane.innerHTML = String(k === 'icon' ? iconPane() : k === 'own' ? ownPane() : libPane()); };
-    const useFile = async (f) => { if (!f) return; const id = await addImage(f).catch(() => null); if (id) { closeOv(); setGraphic('media:' + id); toast('Bild eingefügt'); } };
+    const useFile = async (f) => { if (!f) return; const id = await addImage(f).catch(() => null); if (id) { closeOv(); apply('media:' + id); toast('Bild eingefügt'); } };
     box.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-gtab]'); if (tab) { show(tab.dataset.gtab); return; }
       if (e.target.closest('[data-gpick]')) { file.click(); return; }
-      const o = e.target.closest('[data-gsel]'); if (o) { closeOv(); setGraphic(o.dataset.gsel); }
+      const o = e.target.closest('[data-gsel]'); if (o) { closeOv(); apply(o.dataset.gsel); }
     });
     file.addEventListener('change', () => useFile(file.files && file.files[0]));
     box.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (!pane.querySelector('.gown')) show('own'); } });
@@ -562,15 +653,17 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       await flush();
       socket.emit('host:applyLesson', L.id, (r) => toast(r && r.ok ? 'Änderungen in die Präsentation übernommen' : 'Übernehmen nicht möglich', r && r.ok ? 'ok' : 'err'));
     },
-    aiRevise: async () => {
+    aiRevise: async (o) => {
       await flush();
+      const wish0 = o && typeof o.wish === 'string' ? o.wish : '';
       const { showAiRevise } = await import('./ai.js');
-      showAiRevise({ api, lessonId: L.id, lesson: clone(L), seriesId, onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }; L = nl; if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
+      showAiRevise({ api, lessonId: L.id, lesson: clone(L), seriesId, wish: wish0, onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }; L = nl; if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && sel !== 'handout' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
     },
     pvMode: (el) => { mode = el.dataset.v; root.querySelectorAll('[data-action="pvMode"]').forEach((b) => b.classList.toggle('on', b.dataset.v === mode)); layoutPreview(); preview(); },
     pvDemo: () => { demoOn = !demoOn; $('pvdemo').classList.toggle('on', demoOn); preview(); },
     setTheme: (el) => setTheme(el.dataset.v),
     'g:pick': () => pickGraphic(),
+    ...hActions,
     'g:remove': () => structural((o) => { delete o.graphic; }),
     'g:pos': (el) => structural((o) => { if (o.graphic) o.graphic.pos = el.dataset.v; }),
     'g:size': (el) => structural((o) => { if (o.graphic) o.graphic.size = el.dataset.v; }),

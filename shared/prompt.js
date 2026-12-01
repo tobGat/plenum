@@ -135,7 +135,21 @@ const RULES = (scope) => [
   'Hör- und Videobeispiele (z. B. ein Musikstück, ein Lied, ein Filmausschnitt): Planst du eines ein, bekommt es an dieser Stelle eine eigene Folie vom Typ "video" – nicht nur eine Erwähnung in einem Text, einer Aufgabe oder den Notizen. Ist dafür keine Adresse vorgegeben, lass "url" weg und nenne in "search" genau, was zu hören oder zu sehen sein soll (Werk und Komponist:in bzw. Interpret:in oder Titel des Films, z. B. „Kanon in D – Johann Pachelbel“); in "tasks" stehen die Hör- bzw. Beobachtungsaufträge. Erfinde niemals eine Adresse.',
 ];
 
-function formatBlock(list) {
+// Merkblatt für Schüler:innen (zum Einkleben ins Heft) – Teil der Lektion, Feld "handout"
+const HANDOUT_DOC = [
+  'MERKBLATT FÜR DIE SCHÜLER:INNEN ("handout", gehört zur Lektion – neben "slides"):',
+  '  "handout": { "title": Überschrift (max. 90 Zeichen), "intro": ein bis zwei Sätze (max. 300 Zeichen), "blocks": [ 3–6 Blöcke ] }',
+  '  Block-Arten ("kind"):',
+  '    { "kind": "memo", "text": Merksatz (max. 320 Zeichen) }  – der wichtigste Satz der Stunde, hervorgehoben',
+  '    { "kind": "text", "heading": Überschrift, "text": kurzer Absatz (max. 600 Zeichen) }',
+  '    { "kind": "list", "heading": Überschrift, "items": [ 2–8 Stichpunkte ] }',
+  '    { "kind": "terms", "heading": Überschrift, "items": [ { "term": Begriff, "text": Erklärung } ] }  – Fachbegriffe',
+  '  Jeder Block darf "slide" tragen: die Nummer der Folie (1 = erste Folie), zu der er gehört – ihr Bild oder Diagramm erscheint dann neben dem Block.',
+  '  **Wort** setzt ein Wort fett.',
+];
+const HANDOUT_RULE = 'Schreibe zusätzlich das Merkblatt ("handout"): Es fasst das Wichtigste der Stunde für die Schüler:innen zusammen und wird ins Heft geklebt. In ihrer Sprache (du-Form, kurze Sätze), nur gesichertes Wissen der Stunde – keine Aufgaben, keine Fragen, keine Lösungswörter aus Lückentexten als Rätsel. Mindestens ein Merksatz ("memo"). So knapp, dass es auf eine A5-Seite passt: insgesamt höchstens 900 Zeichen.';
+
+function formatBlock(list, handout = false) {
   return [
     'FORMAT DER ANTWORT:',
     `{ "format": "${FORMAT}", "version": ${VERSION}, "title": Text (max. 90 Zeichen), "subject": Text, "grade": Text,`,
@@ -151,17 +165,21 @@ function formatBlock(list) {
     '',
     'FOLIENTYPEN UND IHRE FELDER (nur diese Typen verwenden):',
     ...list.map((t) => typeDoc(TYPES[t])),
+    ...(handout ? ['', ...HANDOUT_DOC] : []),
   ].join('\n');
 }
+
+const EXAMPLE_HANDOUT = { title: 'Wasser im Alltag', intro: 'Wasser brauchen wir jeden Tag – und es ist kostbar.', blocks: [{ kind: 'memo', text: 'Rund **70 %** der Erde sind mit Wasser bedeckt, aber nur ein kleiner Teil ist trinkbar.' }, { kind: 'list', heading: 'So sparst du Wasser', slide: 2, items: ['kurz duschen statt baden', 'Wasserhahn beim Zähneputzen zudrehen'] }] };
 
 // Neue Lektion erstellen
 // Die Video-Folie steht immer zur Verfügung: mit vorgegebener Adresse oder als Platzhalter für ein Hör-/Videobeispiel
 const withVideo = (types) => [...(types && types.length ? types : DEFAULT_TYPES).filter((t) => t !== 'video'), 'video'];
-export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [], series = null } = {}) {
+export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [], series = null, handout = true } = {}) {
   const vids = cleanVideos(videos);
   // Mit Arbeitsblatt-Material braucht es Arbeitsaufträge („Zuerst am Arbeitsblatt …“)
   const list = pickTypes(withVideo(material && materialUse !== 'orient' && types.length && !types.includes('task') ? [...types, 'task'] : types, vids)), scope = scopeOf({ count, countMode, countMin, countMax });
   const ex = exampleLesson(list, vids);
+  if (handout) ex.handout = EXAMPLE_HANDOUT;
   return [
     'Du bist eine erfahrene Lehrkraft und bereitest eine interaktive Unterrichtsstunde für die App „Plenum“ vor. Die Lehrkraft zeigt die Folien am Beamer, die Klasse macht auf Handys mit (Abstimmungen, Quiz, Aufgaben).',
     '',
@@ -175,9 +193,9 @@ export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, 
     videoBlock(vids),
     '',
     'REGELN:',
-    ...RULES(scope).map((r, i) => `${i + 1}. ${r}`),
+    ...[...RULES(scope), ...(handout ? [HANDOUT_RULE] : [])].map((r, i) => `${i + 1}. ${r}`),
     '',
-    formatBlock(list),
+    formatBlock(list, handout),
     '',
     'BEISPIEL – zeigt nur die Form. Inhalt und Thema NICHT übernehmen:',
     '```json',
@@ -192,6 +210,7 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
   const list = pickTypes([...new Set([...used, ...(types.length ? types : DEFAULT_TYPES), 'video'])]);
   const L = { ...lesson };
   delete L.createdAt; delete L.updatedAt; delete L.appVersion; delete L.media; delete L.card; // eingebettete Bilder und das Aussehen der Karte bleiben in Plenum
+  if (L.handout && Array.isArray(L.handout.blocks)) L.handout = { ...L.handout, blocks: L.handout.blocks.map((b) => { const n = b.slide ? lesson.slides.findIndex((x) => x.id === b.slide) + 1 : 0; const { slide, ...rest } = b; return { ...rest, ...(n ? { slide: n } : {}) }; }) };
   return [
     'Du bist eine erfahrene Lehrkraft. Überarbeite die folgende Unterrichtsstunde für die App „Plenum“ (Folien am Beamer, die Klasse macht auf Handys mit).',
     '',
@@ -204,12 +223,13 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
     ...[
       ...RULES(0),
       'Gib die VOLLSTÄNDIGE überarbeitete Lektion zurück, nicht nur die Änderungen.',
+      'Das Merkblatt für die Schüler:innen ("handout") gehört zur Lektion: Übernimm es unverändert, außer der Änderungswunsch betrifft es oder der Inhalt der Stunde ändert sich so, dass es nicht mehr stimmt. Verlangt der Wunsch ein Merkblatt und es fehlt, schreibe es neu. In "handout" steht bei "slide" die Nummer der Folie (1 = erste Folie); "graphic"-Angaben der Blöcke unverändert übernehmen.',
       'Fehlt "description" oder passt sie nach der Überarbeitung nicht mehr, schreibe sie neu: genau zwei kurze Sätze für die Übersicht (worum geht es, was können die Schüler:innen danach).',
       'Behalte "id" der Lektion, der Abschnitte und aller Folien, die du übernimmst oder änderst. Neue Folien und Abschnitte bekommen KEINE "id". Entfernte Folien lässt du einfach weg.',
       'Ändere nur, was der Änderungswunsch verlangt. Vorhandene Quellenangaben, "graphic"-Angaben (auch "media:…") und Video-Adressen ("url") unverändert übernehmen.',
     ].map((r, i) => `${i + 1}. ${r}`),
     '',
-    formatBlock(list),
+    formatBlock(list, true),
     '',
     'AKTUELLE LEKTION:',
     '```json',

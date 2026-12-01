@@ -98,8 +98,8 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     return html`<article class="lcard${o.plain ? '' : ' anim'}${own ? ' tint' : ''}" data-color="${own || ''}" data-lesson="${L.id}" draggable="${o.drag ? 'true' : 'false'}" style="--i:${i};--lc:${c.c};--lcs:${c.s}"><div class="lc-band"></div><div class="lc-body">
       <div class="lc-top"><div class="lc-tt"><div class="lc-meta">${[L.subject, L.grade].filter(Boolean).join(' · ') || 'Lektion'}</div><h3>${L.title}</h3></div>
         ${L.card && (L.card.graphic || L.card.imgv) ? html`<button type="button" class="lc-gfx${L.card.imgv ? ' photo' : ''}" style="${colVars(c)}" data-action="look" data-id="${L.id}" title="Farbe und Bild ändern" aria-label="Farbe und Bild von „${L.title}“ ändern">${L.card.imgv ? cardImg(`/api/host/lessons/${L.id}/cardimage?v=${L.card.imgv}`, L.card.pos) : raw(gfx(L.card.graphic))}</button>` : ''}</div>
-      ${L.desc ? html`<p class="lc-desc">${L.desc}</p>` : ''}
-      <div class="lc-info">${ic('list')}${L.slides} ${L.slides === 1 ? 'Folie' : 'Folien'} · geändert ${whenStr(L.updatedAt)}</div>
+      ${L.desc ? html`<p class="lc-desc">${L.desc}</p><button type="button" class="lc-more" data-action="descMore" data-id="${L.id}" hidden>mehr anzeigen</button>` : ''}
+      <div class="lc-info">${ic('list')}${L.slides} ${L.slides === 1 ? 'Folie' : 'Folien'}${L.handout ? ' · Merkblatt' : ''} · geändert ${whenStr(L.updatedAt)}</div>
       ${o.chip ? html`<button type="button" class="lc-chip" data-action="openStack" data-id="${o.chip.id}" title="Themenserie aufklappen">${ic('puzzle')}<span>in „${o.chip.title}“</span></button>` : ''}
       ${L.todo ? html`<button type="button" class="lc-todo" data-action="edit" data-id="${L.id}" title="Im Editor öffnen – die betroffenen Folien sind dort markiert">${ic('alert')}<span><b>${L.todo === 1 ? '1 Folie ist' : `${L.todo} Folien sind`} noch unvollständig</b> – z. B. fehlt die Adresse eines Videos oder Hörbeispiels</span></button>` : ''}
       ${h && h.slides ? html`<div class="lc-hit">${ic('search')}<span><b>Folie ${h.slides.slice(0, 4).join(', ')}${h.slides.length > 4 ? ` und ${h.slides.length - 4} weitere` : ''}:</b> ${h.snippet}</span></div>` : ''}
@@ -136,7 +136,9 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     list.forEach((x) => { const name = (x[key] || '').trim() || (key === 'subject' ? 'Ohne Fach' : 'Ohne Schulstufe'); const g = groups[groups.length - 1]; if (g && g.name === name) g.items.push(x); else groups.push({ name, items: [x] }); });
     return html`${count}${groups.map((g) => html`<h2 class="libgroup">${g.name}<small>${g.items.length}</small></h2>${grid(g.items)}`)}`;
   }
-  const paint = () => {}; // Farben stehen direkt an der Karte (siehe card)
+  const paint = () => root.querySelectorAll('.lc-desc').forEach((p) => { const b = p.nextElementSibling; if (b && b.classList.contains('lc-more')) b.hidden = p.scrollHeight <= p.clientHeight + 1; });
+  const onResize = () => paint();
+  window.addEventListener('resize', onResize);
   // Nur die Trefferliste neu zeichnen (beim Tippen behält das Suchfeld den Fokus; beim Auf- und Zuklappen bleibt die Seite stehen)
   function redrawResults() { const box = root.querySelector('#libresults'); if (box) { box.innerHTML = String(resultsHtml()); paint(); } else render(); }
   function searchNow(v) { query = v; redrawResults(); }
@@ -389,6 +391,14 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
 
   const actions = {
     close: closeOv,
+    // ganze Beschreibung einer Lektion oder Themenserie in einem eigenen Fenster
+    descMore: (el) => {
+      const S = el.dataset.series ? series.find((x) => x.id === el.dataset.series) : null, L = S ? null : lessons.find((x) => x.id === el.dataset.id);
+      if (!S && !L) return;
+      overlay(html`<div class="ov-ic">${ic(S ? 'puzzle' : 'book')}</div><h2>${(S || L).title}</h2><p class="ov-sub">${[S ? 'Themenserie' : '', (S || L).subject, (S || L).grade].filter(Boolean).join(' · ')}</p>
+        <p class="descfull">${S ? S.description : L.desc}</p>
+        <div class="ov-actions"><button class="btn" data-action="close">Schließen</button>${S ? html`<button class="btn primary" data-action="openStack" data-id="${S.id}">${ic('list')}Aufklappen</button>` : html`<button class="btn primary" data-action="edit" data-id="${L.id}">${ic('edit')}Bearbeiten</button>`}</div>`);
+    },
     resume: () => onResume(),
     clearFilter: () => { view.subject = ''; view.grade = ''; view.kind = 'all'; saveView(); render(); },
     kind: (el) => { const v = ['series', 'lessons'].includes(el.dataset.v) ? el.dataset.v : 'all'; if (view.kind === v) return; view.kind = v; saveView(); render(); },
@@ -413,7 +423,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     aiSeries: async () => { closeOv(); const { showAiSeries } = await import('./aiseries.js'); showAiSeries({ api, lessons, onCreated: (S) => { toast(`„${S.title}“ angelegt – Karten jetzt mit Präsentationen füllen`); onSeries(S.id); } }); },
     moreSeries: (el) => {
       const S = series.find((x) => x.id === el.dataset.id);
-      overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="openSeries" data-id="${S.id}">${ic('edit')}Matrix bearbeiten</button><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button><button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="imageSeries" data-id="${S.id}">${ic('monitor')}Matrix als Bild speichern …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);
+      overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="openSeries" data-id="${S.id}">${ic('edit')}Matrix bearbeiten</button><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button><button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="merkSeries" data-id="${S.id}">${ic('notebook')}Merkblätter der Serie (PDF) …</button><button class="btn" data-action="imageSeries" data-id="${S.id}">${ic('monitor')}Matrix als Bild speichern …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);
     },
     lookSeries: (el) => showSeriesLook(series.find((x) => x.id === el.dataset.id)),
     dupSeries: async (el) => { closeOv(); try { await api(`/series/${el.dataset.id}/duplicate`, { method: 'POST' }); toast('Kopie angelegt'); load(); } catch (e) { toast(e.message, 'err'); } },
@@ -446,16 +456,18 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       if (!states) { try { states = await api(`/states/${id}`); } catch { states = []; } }
       if (L && states.length) stateDialog(L, states); else closeOv();
     },
-    edit: (el) => onEdit(el.dataset.id),
+    edit: (el) => { closeOv(); onEdit(el.dataset.id); },
     new: async () => { try { const L = await api('/lessons', { method: 'POST', body: {} }); onEdit(L.id); } catch (e) { toast(e.message, 'err'); } },
     more: (el) => {
       const L = lessons.find((x) => x.id === el.dataset.id), sid = el.dataset.series || '', free = series.some((s) => !s.cards.some((c) => c.lesson === L.id));
-      overlay(html`<h2>${L.title}</h2><div class="menu">${sid ? html`<button class="btn" data-action="detach" data-id="${L.id}" data-series="${sid}">${ic('x')}Aus der Serie lösen …</button>` : ''}${free ? html`<button class="btn" data-action="toSeries" data-id="${L.id}">${ic('puzzle')}Zu Themenserie hinzufügen …</button>` : ''}<button class="btn" data-action="look" data-id="${L.id}">${ic('star')}Farbe und Bild …</button><button class="btn" data-action="dup" data-id="${L.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="export" data-id="${L.id}">${ic('download')}Exportieren (.plenum)</button><button class="btn" data-action="pdf" data-id="${L.id}">${ic('file')}Als PDF exportieren …</button>
+      overlay(html`<h2>${L.title}</h2><div class="menu">${sid ? html`<button class="btn" data-action="detach" data-id="${L.id}" data-series="${sid}">${ic('x')}Aus der Serie lösen …</button>` : ''}${free ? html`<button class="btn" data-action="toSeries" data-id="${L.id}">${ic('puzzle')}Zu Themenserie hinzufügen …</button>` : ''}<button class="btn" data-action="look" data-id="${L.id}">${ic('star')}Farbe und Bild …</button><button class="btn" data-action="dup" data-id="${L.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="export" data-id="${L.id}">${ic('download')}Exportieren (.plenum)</button><button class="btn" data-action="pdf" data-id="${L.id}">${ic('file')}Als PDF exportieren …</button><button class="btn" data-action="merk" data-id="${L.id}">${ic('notebook')}Merkblatt für Schüler:innen (PDF) …</button>
         <button class="btn" data-action="aiRevise" data-id="${L.id}">${ic('sparkles')}Mit KI überarbeiten</button><button class="btn danger" data-action="del" data-id="${L.id}">${ic('trash')}Löschen</button></div>`);
     },
     look: (el) => showLook(lessons.find((x) => x.id === el.dataset.id)),
     dup: async (el) => { closeOv(); try { await api(`/lessons/${el.dataset.id}/duplicate`, { method: 'POST' }); toast('Kopie angelegt'); load(); } catch (e) { toast(e.message, 'err'); } },
     export: (el) => { closeOv(); download(`/lessons/${el.dataset.id}/export`); },
+    merk: async (el) => { const L = lessons.find((x) => x.id === el.dataset.id); closeOv(); const { showHandoutExport } = await import('./pdf.js'); showHandoutExport({ lessonId: L.id, title: L.title, draft: !L.handout }); },
+    merkSeries: async (el) => { const S = series.find((x) => x.id === el.dataset.id); closeOv(); const by = lessonsById(); if (!S.cards.some((c) => by[c.lesson] && by[c.lesson].handout)) return toast('In dieser Themenserie hat noch keine Lektion ein Merkblatt.'); const { showHandoutExport } = await import('./pdf.js'); showHandoutExport({ seriesId: S.id, title: S.title }); },
     pdf: async (el) => { const L = lessons.find((x) => x.id === el.dataset.id); closeOv(); const { showPdfExport } = await import('./pdf.js'); showPdfExport({ api, lessonId: L.id, title: L.title, live: presenting === L.id }); },
     del: async (el) => {
       const L = lessons.find((x) => x.id === el.dataset.id);
@@ -493,5 +505,6 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   };
   undel.push(delegate(document.body, 'click', actions), delegate(document.body, 'change', change, 'change'));
   load();
+  undel.push(() => window.removeEventListener('resize', onResize));
   return { destroy() { undel.forEach((f) => f()); }, reload: load };
 }

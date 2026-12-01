@@ -132,11 +132,13 @@ async function start() {
     if (!fromApp(e) || !o || !/^[\w-]{1,80}$/.test(String(isSeries ? o.series : o.lesson))) return { ok: false, error: 'Nicht erlaubt.' };
     const name = String(o.name || 'Plenum').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Plenum';
     const dir = lastPdf && fs.existsSync(path.dirname(lastPdf)) ? path.dirname(lastPdf) : app.getPath('documents');
-    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { title: isSeries && !o.plan ? 'Bild speichern' : 'PDF speichern', defaultPath: path.join(dir, `${name}.${isSeries && !o.plan ? 'png' : 'pdf'}`), filters: isSeries && !o.plan ? [{ name: 'Bild (PNG)', extensions: ['png'] }] : [{ name: 'PDF', extensions: ['pdf'] }] });
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { title: isSeries && !o.plan && !o.handouts ? 'Bild speichern' : 'PDF speichern', defaultPath: path.join(dir, `${name}.${isSeries && !o.plan && !o.handouts ? 'png' : 'pdf'}`), filters: isSeries && !o.plan && !o.handouts ? [{ name: 'Bild (PNG)', extensions: ['png'] }] : [{ name: 'PDF', extensions: ['pdf'] }] });
     if (r.canceled || !r.filePath) return { ok: false, canceled: true };
-    const asPng = isSeries && !o.plan; // die Matrix als Bild; das PDF einer Serie ist die Tabelle (plan)
+    const asPng = isSeries && !o.plan && !o.handouts; // die Matrix als Bild; das PDF einer Serie ist die Tabelle (plan) oder ihre Merkblätter (handouts)
     if (asPng && !/\.png$/i.test(r.filePath)) r.filePath += '.png';
-    const qs = isSeries ? new URLSearchParams(o.plan ? { series: String(o.series), plan: '1' } : { series: String(o.series) }) : new URLSearchParams({ lesson: String(o.lesson), variant: ['solution', 'results'].includes(o.variant) ? o.variant : 'blank', format: o.format === 'handout' ? 'handout' : 'slides' });
+    const qs = isSeries ? new URLSearchParams(o.plan ? { series: String(o.series), plan: '1' } : { series: String(o.series) }) : new URLSearchParams({ lesson: String(o.lesson), variant: ['solution', 'results'].includes(o.variant) ? o.variant : 'blank', format: ['handout', 'merkblatt'].includes(o.format) ? o.format : 'slides' });
+    if (isSeries && o.handouts) { qs.delete('plan'); qs.set('handouts', '1'); }
+    if (o.format === 'merkblatt' || o.handouts) { qs.set('size', o.size === 'a4' ? 'a4' : 'a5'); if (o.bw) qs.set('bw', '1'); if (['work', 'solution'].includes(o.sheet)) qs.set('sheet', o.sheet); }
     if (o.variant === 'results' && /^[\w-]{1,40}$/.test(String(o.state))) qs.set('state', String(o.state));
     if (o.notes) qs.set('notes', '1');
     if (o.light) qs.set('light', '1');
@@ -155,7 +157,7 @@ async function start() {
         return { ok: false, error: err.code === 'EBUSY' || err.code === 'EPERM' ? 'Die Datei ist gerade in einem anderen Programm geöffnet. Bitte dort schließen oder einen anderen Namen wählen.' : `Die Datei konnte nicht gespeichert werden: ${err.message}` };
       }
       lastPdf = r.filePath;
-      return { ok: true, path: r.filePath, slides: res.slides, over: res.over || [], clipped: !!(asPng && ((res.width || 0) > 8000 || (res.height || 0) > 8000)) };
+      return { ok: true, path: r.filePath, slides: res.slides, over: res.over || [], merk: !!res.merk, lessons: res.lessons || 0, fitted: !!res.fitted, long: res.long || [], clipped: !!(asPng && ((res.width || 0) > 8000 || (res.height || 0) > 8000)) };
     } catch (err) { log('PDF-Export', err); return { ok: false, error: `Das PDF konnte nicht erstellt werden: ${err.message}` }; } finally { if (!pw.isDestroyed()) pw.destroy(); }
   });
   ipcMain.handle('openPdf', (e) => (fromApp(e) && lastPdf ? shell.openPath(lastPdf) : 'nicht erlaubt'));

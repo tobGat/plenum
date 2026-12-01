@@ -1,0 +1,80 @@
+/* Merkblatt für Schüler:innen: ein Blatt in echten Maßen (A5 hoch bzw. A4 hoch) – für Druck und Editor-Vorschau */
+.mk-sheet{--mf:10.4pt;--mc:#3730a3;--mcs:#eef2ff;box-sizing:border-box;flex:none;background:#fff;color:#111827;font-family:"Inter",system-ui,sans-serif;font-size:var(--mf);line-height:1.42;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.mk-sheet.mk-a5{width:148.5mm;height:210mm;padding:9mm 9mm 7mm}
+.mk-sheet.mk-a4{width:210mm;height:297mm;padding:14mm 15mm 11mm}
+.merk{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}
+.mk-head{flex:none;border-bottom:.9mm solid var(--mc);padding-bottom:2mm;margin-bottom:3mm}
+.mk-kick{font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mc)}
+.mk-head h1{font-family:"Lexend","Inter",sans-serif;font-size:1.75em;line-height:1.15;margin:.5mm 0 0;color:#0b1220}
+.mk-intro{margin:1.6mm 0 0;font-size:1.02em;color:#374151}
+.mk-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:3mm;overflow:hidden}
+.mk-b{flex:none;break-inside:avoid}
+.mk-b.has-fig{display:grid;grid-template-columns:minmax(0,1fr) 31%;gap:4mm;align-items:start}
+.mk-b.has-fig:has(.mk-fig.chart){grid-template-columns:minmax(0,1fr) 42%}
+.mk-b h2{font-family:"Lexend","Inter",sans-serif;font-size:1.14em;line-height:1.2;margin:0 0 1mm;color:var(--mc)}
+.mk-b p{margin:0 0 1mm}.mk-b p:last-child{margin-bottom:0}
+.mk-b ul{margin:0;padding:0;list-style:none}
+.mk-b li{position:relative;padding-left:1.15em;margin-bottom:.7mm}
+.mk-b li::before{content:"";position:absolute;left:.2em;top:.58em;width:.42em;height:.42em;border-radius:50%;background:var(--mc)}
+.mk-b dl{margin:0;display:grid;gap:.9mm}
+.mk-b dl>div{display:grid;grid-template-columns:minmax(22%,max-content) minmax(0,1fr);gap:3mm;align-items:baseline;border-bottom:.2mm solid #d1d5db;padding-bottom:.8mm}
+.mk-b dl>div:last-child{border-bottom:none;padding-bottom:0}
+.mk-b dt{font-weight:700;color:#0b1220}.mk-b dd{margin:0}
+.mk-mbox{border:.5mm solid var(--mc);border-radius:2.2mm;background:var(--mcs);padding:2.2mm 3mm 2.4mm}
+.mk-ml{display:block;font-size:.74em;letter-spacing:.09em;text-transform:uppercase;color:var(--mc);margin-bottom:.6mm}
+.mk-mbox p{font-weight:600;font-size:1.04em}
+.mk-fig{margin:0;text-align:center}
+.mk-fig img{display:block;max-width:100%;max-height:42mm;margin:0 auto;border-radius:1.6mm;object-fit:contain}
+.mk-fig svg.gfx{display:block;width:100%;max-width:30mm;height:auto;margin:0 auto}
+.mk-fig figcaption{font-size:.78em;color:#4b5563;margin-top:1mm;line-height:1.3}
+.mk-image .mk-fig img{max-height:62mm}.mk-a4 .mk-fig img{max-height:60mm}.mk-a4 .mk-image .mk-fig img{max-height:95mm}
+.mk-image .mk-fig svg.gfx{max-width:42mm}
+.mk-image .mk-fig.chart{max-width:78%;margin:0 auto}
+.mk-ct{font-weight:700;font-size:.86em;margin-bottom:.6mm;text-align:left}
+.mk-foot{flex:none;display:flex;justify-content:space-between;gap:6mm;margin-top:2.5mm;padding-top:1.4mm;border-top:.2mm solid #9ca3af;font-size:.68em;color:#6b7280;min-height:1em}
+.mk-sheet.bw .mk-fig img{filter:grayscale(1)}
+/* Diagramme der Folien, ruhig gesetzt (ohne Animation) */
+.mk-fig svg.chart{display:block;width:100%;height:auto;font-family:inherit;overflow:visible}
+.mk-fig .chart .gl{stroke:#e5e7eb;stroke-dasharray:3 5}.mk-fig .chart .bl{stroke:#9ca3af;stroke-width:1.3}
+.mk-fig .chart .ax{font-size:15px;fill:#4b5563}.mk-fig .chart .cl,.mk-fig .chart .lg{font-size:17px;font-weight:600;fill:#1f2937}
+.mk-fig .chart .vl{font-size:17px;font-weight:700;fill:#111827;animation:none}.mk-fig .chart .pl{font-size:16px;font-weight:700;fill:#fff}
+.mk-fig .chart .ctr{font-size:32px;font-weight:700;fill:#111827}.mk-fig .chart .ctl{font-size:15px;fill:#4b5563}
+.mk-fig .chart .cline{fill:none;stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
+.mk-fig .chart .br,.mk-fig .chart .bh,.mk-fig .chart .sweep,.mk-fig .chart .cline.draw,.mk-fig .chart .dot,.mk-fig .chart .pfade .pl{animation:none!important;stroke-dasharray:none}
+
+/* Druck: A4 quer mit zwei gleichen A5-Blättern und Schnittlinie – oder ein A4-Blatt */
+body.f-merk{margin:0;background:#fff}
+.mk-a4page{display:flex;width:297mm;height:210mm;break-after:page;page-break-after:always;overflow:hidden}
+.mk-a4page:last-child,.mk-single:last-child{break-after:auto;page-break-after:auto}
+.mk-a4page .mk-sheet+.mk-sheet{border-left:.25mm dashed #9ca3af;position:relative}
+.mk-a4page .mk-sheet+.mk-sheet::before{content:"✂";position:absolute;left:-2.1mm;top:4mm;font-size:10pt;color:#6b7280;background:#fff;line-height:1.3;transform:rotate(-90deg)}
+.mk-single{width:210mm;height:297mm;break-after:page;page-break-after:always;overflow:hidden}
+@media screen{body.f-merk{background:#e5e7eb}.mk-a4page,.mk-single{margin:12px auto;box-shadow:0 4px 18px rgba(0,0,0,.2);background:#fff}}
+
+/* Diagramme neben einem Block bleiben flach, damit das Blatt nicht unnötig lang wird */
+.mk-b.has-fig .mk-fig.chart svg.chart{max-height:34mm}
+.mk-a4 .mk-b.has-fig .mk-fig.chart svg.chart{max-height:48mm}
+/* Schnittlinie ohne Einfluss auf die Breite des zweiten Blatts (beide Exemplare brechen gleich um) */
+.mk-a4page .mk-sheet+.mk-sheet{border-left:none}
+.mk-a4page .mk-sheet+.mk-sheet::after{content:"";position:absolute;left:0;top:0;bottom:0;border-left:.25mm dashed #9ca3af}
+
+/* Arbeitsblatt: Aufgaben zum Ausfüllen */
+.mk-name{display:flex;align-items:flex-end;gap:2mm;margin-top:2.4mm;font-size:.9em;color:#374151}
+.mk-name i{flex:1;border-bottom:.25mm solid #6b7280;height:1.1em}.mk-name i.short{flex:0 0 26%}
+.mk-nr{display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;margin-right:.5em;padding:0 .3em;border-radius:50%;background:var(--mc);color:#fff;font-size:.82em;vertical-align:.08em}
+.mk-tip{font-size:.92em;color:#4b5563;font-style:italic}
+.mk-bank{display:flex;flex-wrap:wrap;align-items:center;gap:1.2mm 1.6mm;padding:1.6mm 2.2mm;border:.25mm solid #9ca3af;border-radius:1.8mm;margin:0 0 1.6mm!important}
+.mk-bank span{padding:.2mm 1.6mm;border-radius:1.2mm;background:var(--mcs)}
+.mk-gapline{line-height:2.05!important}
+.mk-gap{display:inline-block;border-bottom:.3mm solid #111827;vertical-align:baseline;height:1.15em;margin:0 .15em}
+.mk-gap.on{height:auto;min-width:0;padding:0 .3em;font-weight:700;color:var(--mc)}
+.mk-tab,.mk-tf{width:100%;border-collapse:collapse;table-layout:fixed}
+.mk-tab th{background:var(--mcs);border:.25mm solid #6b7280;padding:1mm 1.6mm;text-align:left;font-size:.95em}
+.mk-tab td{border:.25mm solid #6b7280;height:2em;padding:.6mm 1.6mm}
+.mk-tf th{font-size:.78em;font-weight:700;color:#374151;padding:0 1mm 1mm;text-align:center;width:17%}.mk-tf th:first-child{width:auto}
+.mk-tf td{border-top:.2mm solid #d1d5db;padding:1.1mm 1mm;vertical-align:middle}.mk-tf td:not(:first-child){text-align:center}
+.mk-box{display:inline-grid;place-items:center;width:1.25em;height:1.25em;border:.3mm solid #111827;border-radius:.6mm;font-size:.95em;line-height:1;font-weight:700;vertical-align:middle;flex:none}
+.mk-box.on{background:var(--mcs);color:var(--mc)}
+.mk-opts{display:grid;gap:1.1mm}.mk-b .mk-opts li{display:flex;align-items:flex-start;gap:2mm;padding-left:0;margin:0}.mk-b .mk-opts li::before{display:none}
+.mk-lines{height:7.2em;background:repeating-linear-gradient(transparent 0 2.25em,#6b7280 2.25em calc(2.25em + .2mm));margin-top:-.4em}
+.mk-task{padding-bottom:.6mm}

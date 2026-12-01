@@ -299,3 +299,25 @@ body.preview{overflow:hidden}
 .etodo{flex:none;display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:#ea580c;color:#fff;font-size:11.5px;font-weight:700}.etodo .ic{width:13px;height:13px}
 .etodobar{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;text-align:left;border:1px solid #fdba74;background:#fff7ed;border-radius:12px;padding:9px 12px;color:#9a3412;cursor:pointer}.etodobar .ic{flex:none;width:20px;height:20px;color:#ea580c}.etodobar b{display:block;font-size:13.5px}.etodobar small{display:block;font-size:12px;color:#c2410c}
 .eslide.on .etodo{font-size:0;gap:0;padding:4px 6px}
+
+/* Merkblatt im Editor */
+.eitem.emerk{margin-top:8px}
+.mkstat{display:none;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);min-height:22px}
+.mkstat .ic{width:16px;height:16px;flex:none}.mkstat .warnc{display:inline-flex;align-items:center;gap:8px;color:#b45309;font-weight:600}
+.mkpv{display:none;width:100%;height:100%;overflow:auto;text-align:center;padding:6px 0 18px}
+.mkpv-in{display:inline-flex;flex-direction:column;gap:18px;text-align:left}
+.mkpv .mk-sheet{box-shadow:var(--sh-lg);border-radius:3px}
+.edstage.merkmode .pvbar,.edstage.merkmode .pvbox{display:none}
+.edstage.merkmode .mkstat{display:flex}.edstage.merkmode .mkpv{display:block}
+.edstage.merkmode .pvwrap{align-items:flex-start}
+.mkstart{display:grid;gap:8px;margin:14px 0}
+.mk-top{display:inline-flex;gap:6px;margin-left:auto}
+.mk-blk{border:1px solid var(--line2);border-radius:12px;padding:10px 12px 12px;margin:0 0 12px;background:var(--surface)}
+.mk-blk[data-kind="memo"]{border-color:color-mix(in srgb,var(--c) 45%,transparent);background:var(--c-s)}
+.mk-bh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.mk-bt{display:inline-flex;gap:2px}
+.mk-items{display:grid;gap:6px;margin-bottom:10px}
+.mk-row{display:flex;gap:6px;align-items:center}.mk-row .field{flex:1;min-width:0}.mk-row.terms .field:first-child{flex:0 0 34%}
+.mk-pic{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 8px}.mk-pic .fl-l{flex:0 0 100%}.mk-pic select.field{flex:1 1 160px;min-width:0}
+.mk-thumb{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:8px;overflow:hidden;border:1px solid var(--line2);background:#fff;padding:0}
+.mk-thumb img{width:100%;height:100%;object-fit:cover}.mk-thumb svg{width:100%;height:100%}.mk-thumb.click{cursor:pointer}
+.mk-add,.mk-spare{display:flex;flex-wrap:wrap;gap:6px}

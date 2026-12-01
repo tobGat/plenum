@@ -1,4 +1,5 @@
 // Lektionsformat (.plenum): Prüfen, Reparieren, Versionen, Gliederung für die Klasse
+import { normHandout, handoutMedia } from './handout.js';
 import { TYPES, resolveType } from './types/index.js';
 import { normObject, normField } from './fields.js';
 import { COLORS, COLOR_NAMES, ICON_NAMES } from './palette.js';
@@ -168,8 +169,11 @@ export function normalizeLesson(input, opts = {}) {
   lesson.sections = sections.filter((sec) => slides.some((s) => s.section === sec.id) || opts.keepEmptySections);
   if (!lesson.sections.length) lesson.sections = [sections[0]];
   lesson.slides = slides;
-  // nur Bilder behalten, die eine Folie verwendet
-  const usedMedia = new Set(slides.map((s) => s.graphic && s.graphic.src.startsWith('media:') && s.graphic.src.slice(6)).filter(Boolean));
+  // Merkblatt für Schüler:innen (optional); Folienverweise der KI (Nummer oder Titel) werden zu IDs
+  const handout = normHandout(L.handout ?? L.merkblatt, { media, slides, r });
+  if (handout) lesson.handout = handout;
+  // nur Bilder behalten, die eine Folie oder das Merkblatt verwendet
+  const usedMedia = new Set([...slides.map((s) => s.graphic && s.graphic.src.startsWith('media:') && s.graphic.src.slice(6)).filter(Boolean), ...handoutMedia(handout)]);
   const keep = Object.fromEntries(Object.entries(media).filter(([id]) => usedMedia.has(id)));
   if (Object.keys(keep).length) lesson.media = keep;
   if (!slides.length) r.error('Die Lektion enthält keine gültige Folie');
@@ -212,7 +216,9 @@ export function withNewIds(lesson) {
   const map = {};
   L.id = newId('L');
   L.sections.forEach((s) => { map[s.id] = newId('S'); s.id = map[s.id]; });
-  L.slides.forEach((s) => { s.id = newId('s'); s.section = map[s.section] || L.sections[0].id; });
+  const smap = {};
+  L.slides.forEach((s) => { const old = s.id; s.id = newId('s'); smap[old] = s.id; s.section = map[s.section] || L.sections[0].id; });
+  if (L.handout && Array.isArray(L.handout.blocks)) L.handout.blocks.forEach((b) => { if (b.slide) { if (smap[b.slide]) b.slide = smap[b.slide]; else delete b.slide; } });
   const now = new Date().toISOString();
   L.createdAt = now; L.updatedAt = now;
   return L;

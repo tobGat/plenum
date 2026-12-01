@@ -97,7 +97,8 @@ async function main() {
   // Überarbeiten im Editor
   await mustClick(w, '[data-action="aiRevise"]', 'Mit KI überarbeiten');
   await waitFor(w, `document.querySelector('#aiWish')`, 3000, 'Änderungswunsch');
-  await mustClick(w, '[data-ai="sug"]', 'Vorschlag übernehmen');
+  check((await js(w, `document.querySelector('[data-ai="sug"]').textContent`)) === 'Merkblatt für die Schüler:innen erstellen', 'Vorschlag „Merkblatt … erstellen“ fehlt (die Lektion hat noch keines)');
+  check(await js(w, `(()=>{const b=[...document.querySelectorAll('[data-ai="sug"]')].find(x=>x.textContent==='Sprache vereinfachen'); if(!b) return false; b.click(); return true;})()`), 'Vorschlag „Sprache vereinfachen“ fehlt');
   check((await js(w, `document.querySelector('#aiWish').value`)) === 'Sprache vereinfachen', 'Vorschlag nicht übernommen');
   await mustClick(w, '[data-ai="next"]', 'Prompt erstellen');
   await waitFor(w, `document.querySelector('#aiAnswer')`, 3000, 'Prompt-Schritt (Überarbeiten)');

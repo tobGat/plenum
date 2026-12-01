@@ -82,6 +82,59 @@ async function seriesMain() {
   return { ok: true, slides: S.cards.length, over: [], title: S.title, width: w, height: h };
 }
 
+// Merkblatt für Schüler:innen: A5 hoch, zweimal nebeneinander auf A4 quer (mit Schnittlinie) – oder ein A4-Blatt.
+// ?lesson=…&format=merkblatt&size=a5|a4&bw=1  bzw.  ?series=…&handouts=1 (alle Merkblätter einer Themenserie)
+const MERK = q.get('format') === 'merkblatt' || q.get('handouts') === '1';
+async function merkMain() {
+  const [{ layoutHandout }, { draftHandout, hasHandout, worksheetOf }] = await Promise.all([import('./core/handoutview.js'), import('/shared/handout.js')]);
+  const size = q.get('size') === 'a4' ? 'a4' : 'a5', bw = q.get('bw') === '1';
+  // sheet=work: Arbeitsblatt (Aufgaben der Lektion zum Ausfüllen), sheet=solution: dasselbe ausgefüllt – sonst das Merkblatt
+  const WORK = ['work', 'solution'].includes(q.get('sheet')), solved = q.get('sheet') === 'solution', KIND = WORK ? (solved ? 'Arbeitsblatt mit Lösungen' : 'Arbeitsblatt') : 'Merkblatt';
+  page.textContent = size === 'a4' ? '@page{size:A4 portrait;margin:0}' : '@page{size:A4 landscape;margin:0}';
+  document.body.className = 'f-merk';
+  // Lektionen: eine einzelne oder alle einer Serie in Unterrichts-Reihenfolge
+  let jobs = [], title = '';
+  if (SERIES) {
+    if (!/^[\w-]{1,80}$/.test(SERIES)) throw new Error('Themenserie fehlt.');
+    const [{ orderedCards }, S] = await Promise.all([import('/shared/series.js'), api(`/series/${SERIES}`)]);
+    const cards = orderedCards(S);
+    title = S.title;
+    for (const [i, c] of cards.entries()) {
+      if (!c.lesson) continue;
+      let L = null; try { L = await api(`/lessons/${c.lesson}`); } catch { /* fehlt */ }
+      const h = L ? (WORK ? worksheetOf(L) : hasHandout(L) ? L.handout : null) : null;
+      if (h && h.blocks.length) jobs.push({ L, h, foot: `${S.title} · Thema ${i + 1} von ${cards.length}` });
+    }
+    if (!jobs.length) throw new Error(WORK ? 'In dieser Themenserie enthält keine Lektion Aufgaben für ein Arbeitsblatt.' : 'In dieser Themenserie hat noch keine Lektion ein Merkblatt.');
+  } else {
+    if (!/^[\w-]{1,80}$/.test(O.lesson)) throw new Error('Lektion fehlt.');
+    const L = await api(`/lessons/${O.lesson}`), h = WORK ? worksheetOf(L) : hasHandout(L) ? L.handout : draftHandout(L);
+    if (!h.blocks.length) throw new Error(WORK ? 'Diese Lektion enthält keine Aufgaben für ein Arbeitsblatt (Lückentext, Zuordnen, Richtig/Falsch, Multiple Choice, Quiz oder offene Frage).' : 'Diese Lektion hat noch kein Merkblatt, und aus den Folien ließ sich kein Entwurf bilden.');
+    let foot = '';
+    try { const ss = await api(`/lessons/${L.id}/series`); if (ss[0]) { const c = await api(`/series/${ss[0].id}/context?lesson=${L.id}`); foot = `${c.title} · Thema ${c.index} von ${c.total}`; } } catch { /* ohne Serie */ }
+    jobs = [{ L, h, foot }]; title = L.title;
+  }
+  document.title = `${title} – ${KIND}`;
+  let sheets = 0, fitted = false; const long = [];
+  const work = el('div');
+  work.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden';
+  document.body.append(work);
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  for (const j of jobs) {
+    const r = await layoutHandout(work, j.L, { handout: j.h, size, bw, foot: j.foot, solved, mediaUrl: (id) => `/media/${j.L.id}/${id}` });
+    if (r.fitted) fitted = true;
+    if (r.pages > 1) long.push(j.L.title);
+    for (const sh of [...work.children]) {
+      sheets++;
+      if (size === 'a4') { const pg = el('div', 'mk-single'); pg.append(sh); pages.append(pg); }
+      else { const pg = el('div', 'mk-a4page'); pg.append(sh, sh.cloneNode(true)); pages.append(pg); }
+    }
+  }
+  work.remove();
+  await Promise.all([...pages.querySelectorAll('img')].map((im) => (im.complete ? null : new Promise((res) => { im.onload = im.onerror = res; }))));
+  return { ok: true, slides: sheets, over: [], title, merk: true, lessons: jobs.length, fitted, long };
+}
+
 // Tafelmodus: „Ergebnisse je Kind“. Die Daten (mit Namen) kommen nicht vom Dienst, sondern werden vom Hauptprozess
 // direkt in diese Seite gegeben (window.plenumReport) – sie verlassen den Computer nicht.
 const REPORT = q.get('report') === '1';
@@ -192,7 +245,7 @@ async function main() {
   return { ok: true, slides: slides.length, over, title: L.title };
 }
 
-window.printReady = REPORT ? Promise.resolve({ ok: true, report: true }) : (SERIES ? (q.get('plan') === '1' ? planMain() : seriesMain()) : main()).catch((e) => {
+window.printReady = REPORT ? Promise.resolve({ ok: true, report: true }) : (MERK ? merkMain() : SERIES ? (q.get('plan') === '1' ? planMain() : seriesMain()) : main()).catch((e) => {
   pages.innerHTML = ''; pages.append(el('div', 'perr', `Das PDF konnte nicht vorbereitet werden: ${e.message || e}`));
   return { ok: false, error: String(e.message || e) };
 });

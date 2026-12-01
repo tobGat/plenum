@@ -78,7 +78,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
           writeAtomic(file, JSON.stringify(copy, null, 2));
           id = copy.id; d.title = copy.title; d.slides = copy.slides; d.updatedAt = copy.updatedAt;
         }
-        index.set(id, { file, meta: { id, title: String(d.title || 'Ohne Titel'), subject: String(d.subject || ''), grade: String(d.grade || ''), slides: Array.isArray(d.slides) ? d.slides.length : 0, updatedAt: String(d.updatedAt || ''), card: cardMeta(d.card), ...searchTexts(d), todo: todoCount(d) } });
+        index.set(id, { file, meta: { id, title: String(d.title || 'Ohne Titel'), subject: String(d.subject || ''), grade: String(d.grade || ''), slides: Array.isArray(d.slides) ? d.slides.length : 0, updatedAt: String(d.updatedAt || ''), card: cardMeta(d.card), ...searchTexts(d), todo: todoCount(d), handout: !!(d.handout && Array.isArray(d.handout.blocks) && d.handout.blocks.length) } });
       } catch { /* unlesbare Datei überspringen */ }
     }
   }
@@ -133,7 +133,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       if (!index.has(L.id)) scan();
       const file = index.get(L.id)?.file || uniqueFile(L.title);
       writeAtomic(file, JSON.stringify(L, null, 2));
-      index.set(L.id, { file, meta: { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: cardMeta(L.card), ...searchTexts(L), todo: todoCount(L) } });
+      index.set(L.id, { file, meta: { id: L.id, title: L.title, subject: L.subject || '', grade: L.grade || '', slides: L.slides.length, updatedAt: L.updatedAt, card: cardMeta(L.card), ...searchTexts(L), todo: todoCount(L), handout: !!(L.handout && L.handout.blocks.length) } });
       return L;
     },
     // Farbe und Grafik der Karte in der Bibliothek: steht in der Lektionsdatei (wandert mit), ändert aber „geändert am“ nicht

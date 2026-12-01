@@ -240,6 +240,11 @@ html:has(#app.library){scrollbar-gutter:stable}
 .lcard h3:has(+.lc-desc){margin-bottom:6px}
 .sstack .lc-desc{-webkit-line-clamp:2}
 .library .lgrid{grid-auto-rows:1fr}
-.library .lgrid>.lcard,.library .sstack{min-height:432px}
-.library .so-grid>.so-item{min-height:300px}
 .library .lgrid+.lgrid,.library .lgrid+.sopen,.library .sopen+.lgrid{margin-top:36px}
+
+/* Karten nur so hoch wie nötig; abgeschnittene Beschreibung über „mehr anzeigen“ */
+.lc-desc{margin-bottom:4px}
+.lc-more{display:inline-block;margin:0 0 8px;padding:0;border:none;background:none;font:inherit;font-size:13px;font-weight:600;color:var(--lc,var(--c));cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.lc-more[hidden]{display:none}
+.lc-desc:has(+.lc-more[hidden]){margin-bottom:10px}
+.descfull{margin:6px 0 0;font-size:16px;line-height:1.55;text-align:left;white-space:pre-line}

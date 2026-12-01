@@ -372,3 +372,7 @@ body.print .scrow{border:1px solid var(--line2)}
 
 .ov-ic.warnic{background:#fff7ed;color:#ea580c}
 .todolist{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px;text-align:left}.todolist li{display:grid;gap:1px;padding:9px 12px;border:1px solid #fdba74;border-radius:10px;background:#fff7ed;font-size:14px}.todolist b{color:#7c2d12}.todolist span{color:#9a3412}
+
+.linkbtn{border:none;background:none;padding:0;font:inherit;font-weight:600;color:var(--c);text-decoration:underline;cursor:pointer}
+.pdfmerk{display:flex;align-items:center;gap:8px;margin:14px 0 0}.pdfmerk .ic{width:16px;height:16px}
+.pdfform.one{grid-template-columns:1fr}

@@ -29,7 +29,7 @@ export function stackHtml(s, i, { by, cover }) {
     <article class="lcard serieslist${k.color ? ' tint' : ''}" data-color="${k.color || ''}"><div class="lc-band"></div>
       <button type="button" class="sminibtn" data-action="openStack" data-id="${s.id}" aria-expanded="false" aria-label="Themenserie „${s.title}“ aufklappen">${cover(s, k, c)}<span class="st-badge">${ic('puzzle')}Themenserie · ${info.total} ${info.total === 1 ? 'Thema' : 'Themen'}</span></button>
       <div class="lc-body"><div class="lc-meta">${[s.subject, s.grade].filter(Boolean).join(' · ') || 'Themenserie'}</div><h3>${s.title}</h3>
-        ${s.description ? html`<p class="lc-desc">${s.description}</p>` : ''}
+        ${s.description ? html`<p class="lc-desc">${s.description}</p><button type="button" class="lc-more" data-action="descMore" data-series="${s.id}" hidden>mehr anzeigen</button>` : ''}
         <div class="lc-info">${ic('list')}${info.total ? progress(info) : 'Noch keine Themen – aufklappen oder Lektionen hierher ziehen'} · geändert ${whenStr(s.updatedAt)}</div>
         ${info.todo ? html`<div class="lc-todo static">${ic('alert')}<span><b>${info.todo === 1 ? '1 Folie ist' : `${info.todo} Folien sind`} noch unvollständig</b></span></div>` : ''}</div>
       <div class="lc-actions">${nextBtn(info)}<button class="btn${info.next ? '' : ' primary'}" data-action="openStack" data-id="${s.id}">${ic('list')}Aufklappen</button><button class="btn icon" data-action="moreSeries" data-id="${s.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen für ${s.title}">${ic('more')}</button></div>

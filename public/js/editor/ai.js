@@ -92,7 +92,7 @@ const unreadable = (answer) => (answer.includes(NO_FILES_REPLY.slice(0, -1))
 const seriesNote = (ctx) => { const before = ctx.topics.filter((t) => t.nr < ctx.index).length, have = ctx.topics.filter((t) => t.lesson && !t.current).length; return `Thema ${ctx.index} von ${ctx.total}${have ? ` · ${have} ${have === 1 ? 'Lektion' : 'Lektionen'} der Serie ${have === 1 ? 'ist' : 'sind'} schon vorhanden` : ''}${before ? '' : ' · erstes Thema'}`; };
 export function showAiCreate({ api, onImported, preset = null, series = null }) {
   let useSeries = !!series;
-  const P = { topic: '', subject: '', grade: '', count: 12, countMode: 'exact', countMin: 8, countMax: 15, types: DEFAULT_TYPES, notes: '', ...loadPrefs(), ...(preset || {}) };
+  const P = { topic: '', subject: '', grade: '', count: 12, countMode: 'exact', countMin: 8, countMax: 15, types: DEFAULT_TYPES, notes: '', handout: true, ...loadPrefs(), ...(preset || {}) };
   const M = createMaterial();
   let answer = '', videoText = '', videos = [];
 
@@ -110,6 +110,7 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
           <span class="aic muted" data-m="open">Die KI wählt die Anzahl passend zum Thema (höchstens 40).</span>
         </div></div>
         ${series ? html`<label class="fl fl-check span2"><input type="checkbox" id="aiSeries" ${useSeries ? 'checked' : ''}><span class="sw"></span><span><b>Themenserie „${series.title}“ berücksichtigen</b> <span class="muted">– ${seriesNote(series)}. Der Auftrag nennt die anderen Themen der Serie: Was davor behandelt wird, gilt als bekannt, was danach kommt, wird nicht vorweggenommen.</span></span></label>` : ''}
+        <label class="fl fl-check span2"><input type="checkbox" id="aiHandout" ${P.handout ? 'checked' : ''}><span class="sw"></span><span><b>Merkblatt für Schüler:innen mitliefern</b> <span class="muted">– das Wichtigste der Stunde zum Einkleben ins Heft (A5), im Editor nachbearbeitbar</span></span></label>
         ${materialSection(M)}
         ${videoSection(videoText)}
         <div class="fl span2"><span class="fl-l">Folientypen</span><div class="aitypes">${GROUPS.map((g) => html`<div class="aig"><small>${g}</small><div>${TYPE_LIST.filter((t) => t.group === g && t.type !== 'video').map((t) => html`<label class="chipcheck"><input type="checkbox" value="${t.type}" ${t.type === 'title' ? 'checked disabled' : P.types.includes(t.type) ? 'checked' : ''}><span>${ic(t.icon)}${t.label}</span></label>`)}</div></div>`)}</div></div>
@@ -130,6 +131,7 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
         if (P.countMin > P.countMax) [P.countMin, P.countMax] = [P.countMax, P.countMin];
         P.types = ['title', ...[...box.querySelectorAll('.aitypes input:checked:not(:disabled)')].map((x) => x.value)];
         if (series) useSeries = box.querySelector('#aiSeries').checked;
+        P.handout = box.querySelector('#aiHandout').checked;
         videoText = box.querySelector('#aiVideos').value; videos = parseVideos(videoText);
         if (videoText.trim() && !videos.length) { toast('Bei den Video-Links wurde keine Adresse erkannt – sie muss mit https:// beginnen', 'err'); box.querySelector('#aiVideos').focus(); return; }
         if (!P.topic && !M.on && !videos.length) { toast('Bitte ein Thema angeben, Material ankreuzen oder einen Video-Link eintragen', 'err'); box.querySelector('#aiTopic').focus(); return; }
@@ -186,8 +188,9 @@ export function diffLessons(oldL, newL) {
 
 // seriesId: die Themenserie, aus der die Lektion geöffnet wurde (wird vorgewählt, wenn die Lektion in mehreren liegt)
 const SERIES_WISH = 'Überschneidungen mit den anderen Themen der Serie entfernen und an die Reihenfolge anpassen';
-export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onImported = null, seriesId = '' }) {
-  let L0 = lesson, wish = '', answer = '', videoText = '', videos = [];
+const MERK_SUGGEST = 'Merkblatt für die Schüler:innen erstellen';
+export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onImported = null, seriesId = '', wish: wish0 = '' }) {
+  let L0 = lesson, wish = wish0, answer = '', videoText = '', videos = [];
   let inSeries = null, pickSeries = seriesId, ctx = null; // Serien der Lektion, gewählte Serie ('' = keine), ihr Kontext
   const M = createMaterial();
   const SUGGEST = ['Sprache vereinfachen', 'Zwei Quizfragen mit Rangliste ergänzen', 'Mehr Live-Umfragen einbauen', 'Für eine jüngere Klasse anpassen', 'Rechtschreibung und Zeichensetzung prüfen', 'Einen Arbeitsauftrag für Gruppen ergänzen', 'Aufgaben zum angehängten Arbeitsblatt ergänzen'];
@@ -198,7 +201,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
     const box = overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>„${L0.title}“ mit KI überarbeiten</h2>
       <p class="ov-sub">Beschreibe, was sich ändern soll. Die KI bekommt die ganze Lektion und gibt eine überarbeitete Fassung zurück; vor dem Übernehmen siehst du einen Vergleich.</p>
       <textarea class="field" id="aiWish" rows="3" maxlength="800" placeholder="Was soll die KI ändern?">${wish}</textarea>
-      <div class="aisuggest">${(inSeries.length ? [SERIES_WISH, ...SUGGEST] : SUGGEST).map((t) => html`<button class="chip click" data-ai="sug">${t}</button>`)}</div>
+      <div class="aisuggest">${[...(inSeries.length ? [SERIES_WISH] : []), ...(L0.handout ? [] : [MERK_SUGGEST]), ...SUGGEST].map((t) => html`<button class="chip click" data-ai="sug">${t}</button>`)}</div>
       ${inSeries.length ? html`<label class="fl"><span class="fl-l">Themenserie berücksichtigen <small class="muted">– der Auftrag nennt die anderen Themen der Serie, damit sich nichts überschneidet</small></span><select class="field" id="aiSeries">${inSeries.map((x) => html`<option value="${x.id}" ${x.id === pickSeries ? 'selected' : ''}>„${x.title}“</option>`)}<option value="" ${pickSeries ? '' : 'selected'}>nicht berücksichtigen</option></select></label>` : ''}
       <div class="aiform one">${materialSection(M, { withUse: false })}${videoSection(videoText)}</div>
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><button class="btn primary" data-ai="next">${ic('arrow')}Prompt erstellen</button></div>`, { wide: true });
@@ -232,6 +235,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
       ${d ? html`<div class="dsum"><span class="chip add">${d.added.length} neu</span><span class="chip chg">${d.changed.length} geändert</span><span class="chip rem">${d.removed.length} entfernt</span><span class="chip">${d.same.length} unverändert</span>${d.moved ? html`<span class="chip">Reihenfolge geändert</span>` : ''}${d.meta ? html`<span class="chip">Titel/Abschnitte geändert</span>` : ''}</div>
         ${d.added.length + d.changed.length + d.removed.length ? html`<ul class="dlist">${d.added.map((s) => row(s, 'add'))}${d.changed.map((s) => row(s, 'chg'))}${d.removed.map((s) => row(s, 'rem'))}</ul>` : html`<p class="ov-sub">Keine Folie wurde verändert.</p>`}
         ${d.removed.length ? html`<p class="muted small">Gespeicherte Ergebnisse zu entfernten oder inhaltlich geänderten Folien passen danach eventuell nicht mehr.</p>` : ''}` : unreadable(answer)}
+      ${N && JSON.stringify(N.handout || null) !== JSON.stringify(L0.handout || null) ? html`<p class="ov-sub">${ic('notebook')} Merkblatt für Schüler:innen: <b>${!N.handout ? 'entfernt' : L0.handout ? 'geändert' : `neu (${N.handout.blocks.length} ${N.handout.blocks.length === 1 ? 'Block' : 'Blöcke'})`}</b></p>` : ''}
       ${problemsHtml(r)}
       ${videoMissHtml(missingVideos(N, videos))}
       <div class="ov-actions"><button class="btn" data-ai="back">${ic('arrowl')}Zurück</button>${N ? html`<button class="btn primary" data-ai="apply">${ic('check')}Übernehmen</button>` : ''}</div>`, { wide: true });
