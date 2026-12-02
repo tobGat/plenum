@@ -137,6 +137,19 @@ async function main() {
     check(p.res && p.res.ok, `Merkblatt mit Übungen ohne Aufgaben: ${JSON.stringify(p.res)}`);
   }
 
+  // 2d. Sehr viele Aufgaben: alles wird auf Blätter verteilt, nichts ist unten abgeschnitten
+  {
+    const ML = await post('/api/host/lessons', { lesson: { title: 'Viele Aufgaben', slides: Array.from({ length: 40 }, (_, i) => ({ type: 'mc', title: `Frage ${i + 1}`, question: `Was gehört in die Einleitung einer Diagrammbeschreibung, Frage Nummer ${i + 1}?`, options: [{ text: 'die eigene Meinung', correct: false }, { text: 'alle Detailergebnisse', correct: false }, { text: 'Thema, Diagrammtyp und wer wann untersucht hat', correct: true }, { text: 'die Schlussfolgerung', correct: false }] })) } });
+    const w = makeWin(1280, 800, 'host', 'Druck viele Aufgaben');
+    await w.loadURL(`${base}/print?lesson=${ML.id}&format=merkblatt&size=a5&sheet=work`);
+    const res = await Promise.race([js(w, 'window.printReady'), sleep(120000).then(() => ({ ok: false, error: 'Zeitüberschreitung' }))]);
+    if (!res || !res.ok) report(`Druckseite viele Aufgaben: ${JSON.stringify(res)}`);
+    else {
+      const d = await js(w, `(()=>{const bodies=[...document.querySelectorAll('.mk-a4page .mk-sheet:first-child .mk-body')]; return { sheets: bodies.length, tasks: bodies.reduce((n,m)=>n+m.querySelectorAll('.mk-task').length,0), cut: bodies.filter((m)=>{const r=m.getBoundingClientRect(); return m.scrollHeight > m.clientHeight + 1 || [...m.querySelectorAll('.mk-task')].some(t=>t.getBoundingClientRect().bottom > r.bottom + 1);}).length }; })()`);
+      check(d.tasks === 40 && d.cut === 0 && d.sheets >= 6, `Viele Aufgaben: abgeschnitten oder unvollständig (${JSON.stringify(d)})`);
+    }
+    w.destroy();
+  }
   // 3. Zu lang: Schrift wird kleiner, dann läuft es auf ein zweites Blatt
   const longBlocks = Array.from({ length: 8 }, (_, i) => ({ kind: 'list', heading: `Abschnitt ${i + 1}`, items: Array.from({ length: 8 }, (_, k) => `Ein ziemlich langer Stichpunkt Nummer ${k + 1}, der gut eine ganze Zeile auf dem Merkblatt füllt und noch etwas weiterläuft`) }));
   const LL = await post('/api/host/lessons', { lesson: { ...LESSON, title: 'Sehr langes Merkblatt', handout: { blocks: longBlocks } } });

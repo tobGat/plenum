@@ -104,7 +104,9 @@ export async function layoutHandout(host, lesson, { handout = lesson.handout, si
     // so wird jedes Blatt gefüllt. Ist ein Block nicht (weiter) teilbar, wandert er ganz.
     const head = (k) => (groups[k + 1] ? groups[k + 1][0] : null);
     const push = (k, b) => { if (groups[k + 1]) groups[k + 1].unshift(b); else groups.push([b]); };
-    for (let guard = 0, k = over(); k >= 0 && guard < 400; guard++, k = over()) {
+    // Obergrenze der Schritte: Jeder Block kann über jedes Blatt wandern – bei vielen Aufgaben sind das viele Schritte
+    const maxSteps = Math.max(600, (h.blocks || []).reduce((n, b) => n + 1 + parts(b).length, 0) ** 2);
+    for (let guard = 0, k = over(); k >= 0 && guard < maxSteps; guard++, k = over()) {
       const g = groups[k], b = g[g.length - 1], list = parts(b), src = b._src || b._cont || b, next = head(k);
       if (list.length > 1) { // letzten Teil abgeben
         g[g.length - 1] = { ...withParts(b, list.slice(0, -1)), _src: src };
