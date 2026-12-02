@@ -4,9 +4,9 @@
 import { html, raw, delegate, toast } from '../core/dom.js';
 import { ic, logo } from '../core/icons.js';
 import { overlay, closeOv, ask } from '../core/overlay.js';
-import { colorOf, gfxHtml, iconGfx } from '../core/parts.js';
+import { colorOf, gfxHtml, iconGfx, isPhoto } from '../core/parts.js';
 import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
-import { LESSON_FIELDS, MAX_SLIDES, THEMES, GRAPHIC_POS, GRAPHIC_SIZES, MEDIA_MAX_CHARS, checkSlide, newSlide, slideTodo } from '/shared/schema.js';
+import { LESSON_FIELDS, MAX_SLIDES, THEMES, GRAPHIC_POS, GRAPHIC_SIZES, MEDIA_MAX_CHARS, CARD_IMAGE_MAX, checkSlide, newSlide, slideTodo } from '/shared/schema.js';
 import { LIBRARY, libSvg } from '/shared/graphics.js';
 import { COLORS, COLOR_NAMES, ICON_NAMES } from '/shared/palette.js';
 import { CHART_TYPES } from '/shared/fields.js';
@@ -509,7 +509,9 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
         ${isTitle ? '' : html`<div class="segctl gpos">${GRAPHIC_POS.map((p) => html`<button type="button" class="${g.pos === p.value ? 'on' : ''}" data-action="g:pos" data-v="${p.value}">${p.label}</button>`)}</div>
         <div class="segctl gsize">${GRAPHIC_SIZES.map((p) => html`<button type="button" class="${g.size === p.value ? 'on' : ''}" data-action="g:size" data-v="${p.value}">${p.label}</button>`)}</div>`}
         <input class="field" data-f="graphic.caption" data-k="text" maxlength="140" value="${g.caption || ''}" placeholder="Bildunterschrift oder Quelle (optional)" aria-label="Bildunterschrift">
-        <span class="gbtns"><button type="button" class="btn small" data-action="g:pick">${ic('refresh')}Ändern</button><button type="button" class="linkbtn" data-action="g:remove">${ic('trash')}entfernen</button></span></div></div>`
+        <span class="gbtns"><button type="button" class="btn small" data-action="g:pick">${ic('refresh')}Ändern</button><button type="button" class="linkbtn" data-action="g:remove">${ic('trash')}entfernen</button></span></div></div>
+        ${isTitle && isPhoto(g) ? html`<div class="gcrop"><div class="gcrop-box" title="Bild ziehen, um den Ausschnitt zu wählen"><img src="${mediaUrl(g.src.slice(6))}" alt="" draggable="false" style="object-position:${g.focus ? g.focus.x : 50}% ${g.focus ? g.focus.y : 50}%"></div>
+          <p class="muted small">${ic('grip')}<span><b>Ausschnitt wählen:</b> Ziehe das Bild, bis der passende Teil zu sehen ist. Gilt für den Aufbau „Geteilt“, in dem das Foto die Fläche neben dem Titel füllt. <button type="button" class="linkbtn" data-action="g:center">Mittig</button></span></p></div>` : ''}`
       : html`<button type="button" class="btn small addrow" data-action="g:pick">${ic('plus')}Grafik hinzufügen</button>`}</div>`;
   }
   // ---------- Merkblatt für Schüler:innen ----------
@@ -585,15 +587,40 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     'h:itemAdd': (el) => hEdit((h) => { const b = h.blocks[+el.dataset.i]; b.items = b.items || []; if (b.items.length < HANDOUT_MAX_ITEMS) b.items.push(b.kind === 'terms' ? { term: '', text: '' } : ''); }),
     'h:itemDel': (el) => hEdit((h) => { h.blocks[+el.dataset.i].items.splice(+el.dataset.n, 1); }),
     'h:gdel': (el) => hEdit((h) => { delete h.blocks[+el.dataset.i].graphic; }),
-    'h:pick': (el) => { const i = +el.dataset.i; pickGraphic((src) => hEdit((h) => { const b = h.blocks[i]; if (!b) return; const cap = b.graphic && b.graphic.caption; b.graphic = { src }; if (cap) b.graphic.caption = cap; delete b.slide; })); },
+    'h:pick': (el) => { const i = +el.dataset.i; pickGraphic((src, credit) => hEdit((h) => { const b = h.blocks[i]; if (!b) return; const cap = credit || (b.graphic && b.graphic.caption); b.graphic = { src }; if (cap) b.graphic.caption = cap; delete b.slide; })); },
     'h:addImg': (el) => hEdit((h) => { if (h.blocks.length < HANDOUT_MAX_BLOCKS) h.blocks.push({ kind: 'image', graphic: { src: `media:${el.dataset.id}` } }); }),
     'h:pdf': async () => { await flush(); const { showHandoutExport } = await import('./pdf.js'); showHandoutExport({ lessonId: L.id, title: L.title }); },
     'h:ai': () => actions.aiRevise({ wish: MERK_WISH }),
   };
   let hPick = -1; // neuer Bild-Block: gleich den Bilddialog öffnen
 
-  function setGraphic(src) {
-    structural((o) => { const old = o.graphic || {}; o.graphic = { src, pos: old.pos || 'right', size: old.size || 'm' }; if (old.caption) o.graphic.caption = old.caption; });
+  // credit: Urheber und Lizenz eines Bildes aus der Bildsuche – wird zur Bildunterschrift (ersetzt die Angabe eines früheren Bildes)
+  // Bild der Titelfolie auch für die Karte in der Übersicht? Immer mit Rückfrage – auch wenn die Karte schon ein Bild hat.
+  async function cardFromTitle(mediaId) {
+    const m = L.media && L.media[mediaId];
+    if (!m) return;
+    const has = !!(L.card && (L.card.image || L.card.graphic));
+    if (!(await ask('Bild auch für die Karte verwenden?', `Das Bild der Titelfolie kann auch auf der Karte dieser Lektion in der Übersicht erscheinen.${has ? ' Das bisherige Bild der Karte wird dabei ersetzt.' : ''}`, { ok: 'Ja, übernehmen', cancel: 'Nein' }))) return;
+    try {
+      const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = `data:${m.mime};base64,${m.data}`; });
+      for (const [max, q] of [[320, 0.85], [240, 0.8], [180, 0.75]]) {
+        const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        const data = c.toDataURL('image/webp', q).split(',')[1];
+        if (data.length <= CARD_IMAGE_MAX) {
+          L.card = { ...(L.card && L.card.color ? { color: L.card.color } : {}), image: { mime: 'image/webp', data, w: c.width, h: c.height } };
+          changed(true); toast('Das Bild erscheint jetzt auch auf der Karte.');
+          return;
+        }
+      }
+      toast('Das Bild ist für die Karte zu groß.', 'err');
+    } catch { toast('Das Bild konnte nicht für die Karte übernommen werden.', 'err'); }
+  }
+  function setGraphic(src, credit = '') {
+    const s0 = cur(), toCard = s0 && s0.type === 'title' && src.startsWith('media:');
+    structural((o) => { const old = o.graphic || {}; o.graphic = { src, pos: old.pos || 'right', size: old.size || 'm' }; if (credit) o.graphic.caption = credit; else if (old.caption) o.graphic.caption = old.caption; });
+    if (toCard) cardFromTitle(src.slice(6));
   }
   // eigenes Bild: verkleinern (max. 1920 px) und als WebP in die Lektion einbetten
   async function addImage(file) {
@@ -622,6 +649,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     const libPane = () => html`<div class="gpgrid">${groups.map((gr) => html`<h4>${gr}</h4>${LIBRARY.filter((g) => g.group === gr).map((g) => html`<button type="button" class="gopt${curSrc === 'lib:' + g.name ? ' on' : ''}" data-gsel="lib:${g.name}" title="${g.label}">${raw(libSvg(g.name))}<small>${g.label}</small></button>`)}`)}</div>`;
     const iconPane = () => html`<div class="gpgrid icons">${ICON_NAMES.map((n) => html`<button type="button" class="gopt${curSrc === 'icon:' + n ? ' on' : ''}" data-gsel="icon:${n}" title="${n}">${raw(iconGfx(n))}</button>`)}</div>`;
     const ownPane = () => html`<div class="gown"><button type="button" class="matdrop" data-gpick="1">${ic('upload')}<span><b>Bild auswählen</b><small>Klicken, hierher ziehen oder mit Strg+V einfügen (PNG, JPG, GIF, WebP). Es wird verkleinert in die Lektion eingebettet.</small></span></button>
+      <button type="button" class="matdrop web" data-gweb="1">${ic('globe')}<span><b>Im Internet suchen</b><small>Freie Bilder aus Wikimedia Commons und Openverse – Urheber und Lizenz werden mit übernommen.</small></span></button>
       ${L.media && Object.keys(L.media).length ? html`<h4>Schon in dieser Lektion</h4><div class="gpgrid photos">${Object.entries(L.media).map(([id, m]) => html`<button type="button" class="gopt${curSrc === 'media:' + id ? ' on' : ''}" data-gsel="media:${id}" title="${m.name}"><img src="${mediaUrl(id)}" alt=""></button>`)}</div>` : ''}
       <p class="muted small">Bitte nur Bilder verwenden, die du zeigen darfst (eigene Fotos, freie Lizenzen) – und die Quelle unter „Bildunterschrift“ angeben.</p></div>`;
     const box = overlay(html`<h2>Grafik wählen</h2><div class="segctl gtabs"><button type="button" class="on" data-gtab="lib">${ic('spark')}Illustrationen</button><button type="button" data-gtab="icon">${ic('star')}Symbole</button><button type="button" data-gtab="own">${ic('upload')}Eigenes Bild</button></div>
@@ -629,11 +657,13 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`, { wide: true });
     const pane = box.querySelector('#gpane'), file = box.querySelector('#gFile');
     const show = (k) => { box.querySelectorAll('[data-gtab]').forEach((b) => b.classList.toggle('on', b.dataset.gtab === k)); pane.innerHTML = String(k === 'icon' ? iconPane() : k === 'own' ? ownPane() : libPane()); };
-    const useFile = async (f) => { if (!f) return; const id = await addImage(f).catch(() => null); if (id) { closeOv(); apply('media:' + id); toast('Bild eingefügt'); } };
+    const useFile = async (f, credit = '') => { if (!f) return; const id = await addImage(f).catch(() => null); if (id) { closeOv(); apply('media:' + id, credit); toast(credit ? 'Bild eingefügt – Urheber und Lizenz stehen in der Bildunterschrift' : 'Bild eingefügt'); } };
+    const webSearch = async () => { const { openImageSearch } = await import('./imagesearch.js'); openImageSearch({ api, onPick: ({ file: f, credit }) => useFile(f, credit) }); };
     box.addEventListener('click', (e) => {
       const tab = e.target.closest('[data-gtab]'); if (tab) { show(tab.dataset.gtab); return; }
       if (e.target.closest('[data-gpick]')) { file.click(); return; }
-      const o = e.target.closest('[data-gsel]'); if (o) { closeOv(); apply(o.dataset.gsel); }
+      if (e.target.closest('[data-gweb]')) { webSearch(); return; }
+      const o = e.target.closest('[data-gsel]'); if (o) { closeOv(); apply(o.dataset.gsel, ''); }
     });
     file.addEventListener('change', () => useFile(file.files && file.files[0]));
     box.addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); if (!pane.querySelector('.gown')) show('own'); } });
@@ -669,6 +699,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     'g:pick': () => pickGraphic(),
     ...hActions,
     'g:remove': () => structural((o) => { delete o.graphic; }),
+    'g:center': () => structural((o) => { if (o.graphic) delete o.graphic.focus; }),
     'g:pos': (el) => structural((o) => { if (o.graphic) o.graphic.pos = el.dataset.v; }),
     'g:size': (el) => structural((o) => { if (o.graphic) o.graphic.size = el.dataset.v; }),
     selLesson: () => select('lesson'),
@@ -735,7 +766,20 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       renderList();
     },
   };
-  const undel = [delegate(document.body, 'click', actions)];
+  // Ausschnitt des Titelfotos: Bild im Rahmen ziehen; verschoben wird nur in der Richtung, in der es übersteht
+  const onCrop = (e) => {
+    const img = e.target.closest && e.target.closest('.gcrop-box img'), s = cur();
+    if (!img || !img.naturalWidth || !s || !s.graphic) return;
+    e.preventDefault();
+    const r = img.getBoundingClientRect(), sc = Math.max(r.width / img.naturalWidth, r.height / img.naturalHeight), overX = img.naturalWidth * sc - r.width, overY = img.naturalHeight * sc - r.height;
+    const x0 = e.clientX, y0 = e.clientY, p0 = s.graphic.focus ? { ...s.graphic.focus } : { x: 50, y: 50 }, clamp = (v) => Math.max(0, Math.min(100, Math.round(v)));
+    let p = p0;
+    const mv = (ev) => { p = { x: overX > 1 ? clamp(p0.x - ((ev.clientX - x0) / overX) * 100) : p0.x, y: overY > 1 ? clamp(p0.y - ((ev.clientY - y0) / overY) * 100) : p0.y }; img.style.objectPosition = `${p.x}% ${p.y}%`; };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (p.x !== p0.x || p.y !== p0.y) structural((o) => { if (o.graphic) { if (p.x === 50 && p.y === 50) delete o.graphic.focus; else o.graphic.focus = p; } }); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  };
+  document.addEventListener('pointerdown', onCrop);
+  const undel = [delegate(document.body, 'click', actions), () => document.removeEventListener('pointerdown', onCrop)];
 
   const onKey = (e) => {
     if (document.querySelector('#ov .ovbox')) return;

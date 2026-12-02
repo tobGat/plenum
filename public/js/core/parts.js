@@ -39,7 +39,7 @@ export function gfxHtml(g, mediaUrl, cls = '') {
   let inner, photo = false;
   if (g.src.startsWith('lib:')) inner = raw(libSvg(g.src.slice(4), { bg: g.pos !== 'background', label: g.caption }));
   else if (g.src.startsWith('icon:')) inner = raw(iconGfx(g.src.slice(5)));
-  else { photo = true; inner = html`<img src="${g.src.startsWith('media:') ? (mediaUrl ? mediaUrl(g.src.slice(6)) : '') : g.src}" alt="${g.caption || ''}" draggable="false">`; }
+  else { photo = true; inner = html`<img src="${g.src.startsWith('media:') ? (mediaUrl ? mediaUrl(g.src.slice(6)) : '') : g.src}" alt="${g.caption || ''}" draggable="false"${g.focus ? raw(` style="object-position:${+g.focus.x || 0}% ${+g.focus.y || 0}%"`) : ''}>`; }
   return html`<figure class="sfig${photo ? ' photo' : ''}${cls ? ' ' + cls : ''}">${inner}${g.caption ? html`<figcaption>${g.caption}</figcaption>` : ''}</figure>`;
 }
 export const isPhoto = (g) => !!g && !g.src.startsWith('lib:') && !g.src.startsWith('icon:');

@@ -181,6 +181,26 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       toast('Das Bild ist zu groß.', 'err'); return null;
     } catch (e) { toast(e.message, 'err'); return null; }
   }
+  // Bild aus einer freien Bildbibliothek (Karte, Deckblatt): Hier gibt es keine Bildunterschrift – Urheber und Lizenz werden angesagt
+  async function webImage(use) {
+    const { openImageSearch } = await import('./imagesearch.js');
+    openImageSearch({ api, onPick: async ({ file, credit }) => { await use(file, credit); if (credit) toast(`${credit} – in der Übersicht ohne Quellenangabe; bitte nur für dich verwenden.`); } });
+  }
+  // Neues Bild der Karte auch auf die Titelfolie? Immer mit Rückfrage – auch wenn die Titelfolie schon eine Grafik hat.
+  async function titleFromCard(id, file, credit) {
+    try {
+      const full = await api(`/lessons/${id}`), s = full.slides.find((x) => x.type === 'title');
+      if (!s) return;
+      if (!(await ask('Bild auch auf der Titelfolie verwenden?', `Das neue Bild der Karte kann auch auf der Titelfolie der Lektion erscheinen.${s.graphic ? ' Die bisherige Grafik der Titelfolie wird dabei ersetzt.' : ''}`, { ok: 'Ja, übernehmen', cancel: 'Nein' }))) return;
+      const { fileToMedia } = await import('./imgutil.js'), m = await fileToMedia(file);
+      if (!m) { toast('Das Bild konnte nicht für die Titelfolie übernommen werden.', 'err'); return; }
+      const old = s.graphic || {};
+      full.media = { ...(full.media || {}), [m.id]: m.media };
+      s.graphic = { src: `media:${m.id}`, pos: old.pos || 'right', size: old.size || 'm', ...(credit ? { caption: credit } : {}) };
+      await api(`/lessons/${id}`, { method: 'PUT', body: full });
+      toast('Das Bild steht jetzt auch auf der Titelfolie.'); load();
+    } catch (err) { toast(err.message, 'err'); }
+  }
   // ---------- Bild und Farbe einer Themenserie ----------
   function showSeriesLook(S) {
     if (!S) return;
@@ -193,6 +213,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const none = () => html`<button type="button" class="gopt gnone${st.graphic || hasImg() ? '' : ' on'}" data-gsel="" title="Ohne Bild – die Karte zeigt die Vorschau der Matrix">${ic('x')}<small>Ohne Bild</small></button>`;
     const pane = () => (tab === 'own'
       ? html`<div class="gown"><button type="button" class="matdrop" data-gpick="1">${ic('upload')}<span><b>${hasImg() ? 'Anderes Bild auswählen' : 'Bild auswählen'}</b><small>Klicken, hierher ziehen oder mit Strg+V einfügen (PNG, JPG, GIF, WebP). Es wird verkleinert in der Serie gespeichert.</small></span></button>
+          <button type="button" class="matdrop web" data-gweb="1">${ic('globe')}<span><b>Im Internet suchen</b><small>Freie Bilder aus Wikimedia Commons und Openverse – Urheber und Lizenz werden mit übernommen.</small></span></button>
           ${hasImg() ? html`<p class="covertip">${ic('grip')}<span><b>Ausschnitt wählen:</b> Ziehe das Bild oben in der Vorschau, bis der passende Teil zu sehen ist. <button type="button" class="btn" data-center="1">Mittig</button></span></p><button type="button" class="btn" data-gsel="">${ic('trash')}Bild entfernen</button>` : ''}
           <p class="muted small">Bitte nur Bilder verwenden, die du verwenden darfst (eigene Fotos, freie Lizenzen).</p></div>`
       : tab === 'icon' ? html`<div class="gpgrid icons">${none()}${ICON_NAMES.map((n) => html`<button type="button" class="gopt${!hasImg() && st.graphic === 'icon:' + n ? ' on' : ''}" data-gsel="icon:${n}" title="${n}" aria-label="Symbol ${n}">${raw(iconGfx(n))}</button>`)}</div>`
@@ -208,6 +229,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const box = overlay(body(), { wide: true });
     const redraw = () => { const p = box.querySelector('.lookpane'), top = p ? p.scrollTop : 0; box.innerHTML = String(body()); const q = box.querySelector('.lookpane'); if (q) q.scrollTop = top; };
     const useFile = async (f) => { const im = await coverImage(f); if (im) { st.image = im; st.graphic = ''; st.pos = { x: 50, y: 50 }; tab = 'own'; redraw(); } };
+    box.addEventListener('click', (e) => { if (e.target.closest('[data-gweb]')) webImage(useFile); });
     // Ausschnitt: das Bild in der Vorschau ziehen. Verschoben wird nur in der Richtung, in der das Bild übersteht.
     box.addEventListener('pointerdown', (e) => {
       const img = e.target.closest('.lookcard .scover.photo img');
@@ -321,6 +343,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const none = () => html`<button type="button" class="gopt gnone${sel.graphic || hasImg() ? '' : ' on'}" data-gsel="" title="Ohne Grafik">${ic('x')}<small>Ohne Grafik</small></button>`;
     const pane = () => (tab === 'own'
       ? html`<div class="gown"><button type="button" class="matdrop" data-gpick="1">${ic('upload')}<span><b>${hasImg() ? 'Anderes Bild auswählen' : 'Bild auswählen'}</b><small>Klicken, hierher ziehen oder mit Strg+V einfügen (PNG, JPG, GIF, WebP). Es erscheint klein rechts oben auf der Karte.</small></span></button>
+          <button type="button" class="matdrop web" data-gweb="1">${ic('globe')}<span><b>Im Internet suchen</b><small>Freie Bilder aus Wikimedia Commons und Openverse – Urheber und Lizenz werden mit übernommen.</small></span></button>
           ${hasImg() ? html`<p class="covertip">${ic('grip')}<span><b>Ausschnitt wählen:</b> Ziehe das Bild oben in der Vorschau, bis der passende Teil zu sehen ist. <button type="button" class="btn" data-center="1">Mittig</button></span></p><button type="button" class="btn" data-gsel="">${ic('trash')}Bild entfernen</button>` : ''}
           <p class="muted small">Bitte nur Bilder verwenden, die du verwenden darfst (eigene Fotos, freie Lizenzen).</p></div>`
       : tab === 'icon'
@@ -336,17 +359,20 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const box = overlay(body(), { wide: true });
     const redraw = () => { const p = box.querySelector('.lookpane'), top = p ? p.scrollTop : 0; box.innerHTML = String(body()); const q = box.querySelector('.lookpane'); if (q) q.scrollTop = top; };
     // klein genug für die Karte: höchstens 320 px
-    const useFile = async (f) => { const im = await coverImage(f, [[320, 0.85], [240, 0.8], [180, 0.75]], CARD_IMAGE_MAX); if (im) { sel.image = im; sel.graphic = ''; sel.pos = { x: 50, y: 50 }; tab = 'own'; redraw(); } };
+    // file/credit: das neu gewählte Bild in voller Größe (und seine Quellenangabe) – für die Rückfrage „auch auf die Titelfolie?“
+    const useFile = async (f, credit = '') => { const im = await coverImage(f, [[320, 0.85], [240, 0.8], [180, 0.75]], CARD_IMAGE_MAX); if (im) { sel.image = im; sel.graphic = ''; sel.pos = { x: 50, y: 50 }; sel.file = f; sel.credit = credit; tab = 'own'; redraw(); } };
     cropDrag(box, '.lookcard .lc-gfx.photo img', sel);
+    box.addEventListener('click', (e) => { if (e.target.closest('[data-gweb]')) webImage(useFile); });
     box.addEventListener('click', async (e) => {
       const col = e.target.closest('[data-col]'), g = e.target.closest('[data-gsel]'), t = e.target.closest('[data-gtab]');
       if (col) { sel.color = col.dataset.col; redraw(); }
       else if (e.target.closest('[data-center]')) { sel.pos = { x: 50, y: 50 }; redraw(); }
       else if (e.target.closest('[data-gpick]')) box.querySelector('#lcFile').click();
-      else if (g) { sel.graphic = g.dataset.gsel; sel.image = null; redraw(); } else if (t) { tab = t.dataset.gtab; redraw(); } else if (e.target.closest('[data-look="save"]')) {
+      else if (g) { sel.graphic = g.dataset.gsel; sel.image = null; sel.file = null; redraw(); } else if (t) { tab = t.dataset.gtab; redraw(); } else if (e.target.closest('[data-look="save"]')) {
         const body2 = { color: sel.color, graphic: sel.graphic, pos: sel.pos };
         if (sel.image !== undefined) body2.image = sel.image;
-        try { const r = await api(`/lessons/${L.id}/card`, { method: 'PUT', body: body2 }); L.card = r.card; closeOv(); render(); } catch (err) { toast(err.message, 'err'); }
+        try { const r = await api(`/lessons/${L.id}/card`, { method: 'PUT', body: body2 }); L.card = r.card; closeOv(); render(); } catch (err) { toast(err.message, 'err'); return; }
+        if (sel.file && sel.image) titleFromCard(L.id, sel.file, sel.credit);
       }
     });
     box.addEventListener('change', (e) => { if (e.target.id === 'lcFile') useFile(e.target.files && e.target.files[0]); });

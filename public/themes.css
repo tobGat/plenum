@@ -262,3 +262,13 @@ svg.gfx{display:block;width:100%;height:auto;overflow:visible}
 .thmini i{position:absolute;left:0;right:0;top:0;height:12px}
 .thmini u{position:absolute;left:10px;top:20px;width:56%;height:12px;border-radius:4px}
 .thmini s{position:absolute;left:10px;right:10px;top:38px;height:18px;border-radius:5px}
+/* Titelfolie mit Foto: Das Bild füllt die Fläche neben dem Titel, bestimmt aber nicht deren Höhe –
+   ein hochformatiges Bild würde sonst die ganze Folie in die Länge ziehen (und alles andere winzig machen). */
+.hero.lay-split .hero-vis.photo{min-height:clamp(300px,46vh,400px)}
+.hero.lay-split .hero-vis.photo .sfig{position:absolute;inset:0;height:auto}
+.hero.lay-split .hero-vis.photo .sfig img{position:absolute;inset:0}
+/* Bildunterschrift (Urheber, Lizenz) klein unter dem Foto statt im Bild */
+.hero.lay-split .hero-vis.photo{background:none;box-shadow:none;overflow:visible;border-radius:0}
+.hero.lay-split .hero-vis.photo .sfig{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:6px}
+.hero.lay-split .hero-vis.photo .sfig img{position:static;flex:1 1 0;height:0;min-height:0;width:100%;border-radius:24px;box-shadow:var(--sh-lg)}
+.hero.lay-split .hero-vis.photo figcaption{position:static;flex:none;color:var(--muted);text-shadow:none;font-size:11.5px;line-height:1.3;text-align:right;max-width:100%}

@@ -76,11 +76,11 @@ export async function shot(win, file) {
 }
 
 // Server mit bekanntem Token, leeren Ordnern und Beispiellektion; Cookie für das Lehrkraft-Profil
-export async function startTestServer(port = 3180) {
+export async function startTestServer(port = 3180, opts = {}) {
   fs.mkdirSync(OUT, { recursive: true });
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'plenum-ui-'));
   const srv = await startServer({ port, host: '127.0.0.1', tries: 10, token: 'uitest', lessonsDir: path.join(tmp, 'lessons'), dataDir: path.join(tmp, 'data'),
-    samplesDir: path.join(ROOT, 'samples'), appVersion: '1.0.0', log: { error: (...a) => report('Server: ' + a.map(String).join(' ')), info() {} } });
+    samplesDir: path.join(ROOT, 'samples'), appVersion: '1.0.0', log: { error: (...a) => report('Server: ' + a.map(String).join(' ')), info() {} }, ...opts });
   const base = `http://127.0.0.1:${srv.port}`;
   await session.fromPartition('host').cookies.set({ url: base, name: 'plenum_host', value: 'uitest', httpOnly: true, sameSite: 'strict' });
   return { srv, base, tmp };

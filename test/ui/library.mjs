@@ -119,6 +119,17 @@ async function main() {
   check((await js(w, `document.querySelector('.lookcard .lc-gfx.photo img').style.objectPosition`)) === '100% 50%', `Ausschnitt nach dem Ziehen: ${await js(w, `document.querySelector('.lookcard .lc-gfx.photo img').style.objectPosition`)}`);
   await sleep(400); await shot(w, 'b06-eigenes-bild');
   await mustClick(w, '[data-look="save"]', 'Übernehmen');
+  // Rückfrage: das neue Bild der Karte auch auf die Titelfolie? – Ja
+  await waitFor(w, `document.querySelector('#ov [data-r="1"]') && /Titelfolie/.test(document.getElementById('ov').innerText)`, 5000, 'Rückfrage: Bild auch auf der Titelfolie?');
+  await mustClick(w, '#ov [data-r="1"]', 'Ja, übernehmen');
+  await waitFor(w, `!document.getElementById('ov').innerHTML`, 4000, 'Rückfrage geschlossen');
+  await sleep(800);
+  {
+    const withImg = (await js(w, `fetch('/api/host/lessons').then(r=>r.json())`)).find((x) => x.card && x.card.imgv);
+    const full = withImg ? await js(w, `fetch('/api/host/lessons/${withImg.id}').then(r=>r.json())`) : null, ts = full && full.slides.find((s) => s.type === 'title');
+    const tm = ts && ts.graphic && full.media && full.media[ts.graphic.src.slice(6)];
+    check(tm && tm.mime === 'image/webp' && tm.w === 900 && full.card && full.card.image && full.card.image.w === 320, `Titelfolie hat das Bild der Karte nicht (in voller Größe) übernommen: ${JSON.stringify(ts && ts.graphic)} ${tm ? tm.w : ''}`);
+  }
   await waitFor(w, `document.querySelector('.lgrid .lc-gfx.photo img') && document.querySelector('.lgrid .lc-gfx.photo img').naturalWidth === 320`, 5000, 'Karte mit eigenem Bild');
   check((await js(w, `document.querySelector('.lgrid .lc-gfx.photo img').style.objectPosition`)) === '100% 50%', 'Ausschnitt wird nicht gespeichert');
   check(!(await js(w, `fetch('/api/host/lessons').then(r=>r.text())`)).includes('base64') && (await js(w, `fetch('/api/host/lessons').then(r=>r.text()).then(t=>t.length)`)) < 400000, 'Lektionsliste enthält Bilddaten');

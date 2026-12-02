@@ -786,3 +786,72 @@ test('Fernbedienung: Kopplung, Rechte, Trennen', async () => {
   assert.ok(!S.remote.check(p3.secret));
   await emit(host, 'host:stop');
 });
+
+test('Bildsuche: Treffer beider Bibliotheken, nur erlaubte Adressen, nur für die Lehrkraft', async () => {
+  const { createImageSearch, fromCommons, fromOpenverse } = await import('../server/imagesearch.js');
+  const commons = { continue: { gsroffset: 24 }, query: { pages: {
+    2: { pageid: 2, title: 'File:Kreislauf.svg', index: 2, imageinfo: [{ width: 800, height: 379, mime: 'image/svg+xml', thumburl: 'https://thumb.wikimedia.org/x/330px-Kreislauf.svg.png', url: 'https://upload.wikimedia.org/x/Kreislauf.svg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Kreislauf.svg', extmetadata: { Artist: { value: '<a href="//x">Eva &amp; Adam</a>' }, LicenseShortName: { value: 'CC BY-SA 4.0' }, LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0' } } }] },
+    1: { pageid: 1, title: 'File:Regen klein.jpg', index: 1, imageinfo: [{ width: 640, height: 480, mime: 'image/jpeg', thumburl: 'https://thumb.wikimedia.org/x/330px-Regen.jpg', url: 'https://upload.wikimedia.org/x/Regen.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:Regen.jpg', extmetadata: { LicenseShortName: { value: 'Public domain' } } }] },
+    3: { pageid: 3, title: 'File:Film.tiff', index: 3, imageinfo: [{ width: 9, height: 9, mime: 'image/tiff', thumburl: 'https://thumb.wikimedia.org/x/330px-Film.jpg', url: 'https://upload.wikimedia.org/x/Film.tiff' }] },
+    4: { pageid: 4, title: 'File:Unsicher.png', index: 4, imageinfo: [{ width: 9, height: 9, mime: 'image/png', thumburl: 'http://thumb.wikimedia.org/x/330px-U.png', url: 'http://upload.wikimedia.org/x/U.png' }] } } } };
+  const c = fromCommons(commons);
+  assert.equal(c.more, true);
+  assert.deepEqual(c.items.map((x) => [x.id, x.title, x.author, x.license, x.full, x.credit]), [
+    ['c1', 'Regen klein', '', 'gemeinfrei', 'https://upload.wikimedia.org/x/Regen.jpg', 'gemeinfrei, Wikimedia Commons'],
+    ['c2', 'Kreislauf', 'Eva & Adam', 'CC BY-SA 4.0', 'https://thumb.wikimedia.org/x/1280px-Kreislauf.svg.png', 'Bild: Eva & Adam, CC BY-SA 4.0, Wikimedia Commons']], 'in Trefferreihenfolge; TIFF und unverschlüsselte Adressen fallen weg; SVG als gerendertes Bild');
+  const o = fromOpenverse({ page: 1, page_count: 3, results: [
+    { id: 'abc', title: 'Water cycle', url: 'https://live.staticflickr.com/1/a_b.jpg', thumbnail: 'https://api.openverse.org/v1/images/abc/thumb/', creator: 'menteblu61', license: 'by-nc-nd', license_version: '2.0', license_url: 'https://creativecommons.org/licenses/by-nc-nd/2.0/', source: 'flickr', foreign_landing_url: 'https://www.flickr.com/photos/x/1', width: 1024, height: 681 },
+    { id: 'def', title: 'Old map', url: 'https://example.org/map.jpg', thumbnail: 'https://api.openverse.org/v1/images/def/thumb/', creator: '', license: 'cc0', license_version: '1.0', source: 'rijksmuseum' },
+    { id: 'bad', title: 'x', url: 'https://example.org/x.jpg', thumbnail: 'https://api.openverse.org/v1/images/bad/thumb/', mature: true }] });
+  assert.deepEqual(o.items.map((x) => x.credit), ['Bild: menteblu61, CC BY-NC-ND 2.0, flickr (über Openverse)', 'CC0, rijksmuseum (über Openverse)']);
+  assert.equal(o.more, true);
+
+  // Abruf nach außen: Suchbegriff, neutraler Absender – und nur Adressen aus der Suche werden durchgereicht
+  const calls = [];
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+  const res = (body, type, status = 200) => new Response(body, { status, headers: { 'content-type': type } });
+  const fetchImpl = async (url, opt) => {
+    calls.push({ url: String(url), ua: opt.headers['User-Agent'] });
+    if (String(url).startsWith('https://commons.wikimedia.org/w/api.php')) return res(JSON.stringify(commons), 'application/json');
+    if (String(url).startsWith('https://api.openverse.org/v1/images/?')) return res('zu viele', 'text/plain', 429);
+    if (String(url) === 'https://upload.wikimedia.org/x/Regen.jpg') return res(png, 'image/png');
+    if (String(url) === 'https://thumb.wikimedia.org/x/330px-Regen.jpg') return res('<html>', 'text/html');
+    return res('nein', 'text/plain', 404);
+  };
+  const I = createImageSearch({ version: '9.9', fetchImpl });
+  assert.deepEqual(await I.search('commons', 'x'), { items: [], more: false }, 'zu kurzer Begriff: keine Anfrage');
+  assert.equal(calls.length, 0);
+  await assert.rejects(I.file('https://upload.wikimedia.org/x/Regen.jpg'), /nicht aus der letzten Suche/, 'vor einer Suche wird nichts durchgereicht');
+  const r = await I.search('commons', '  Wasser   Kreislauf ', 2);
+  assert.equal(r.items.length, 2);
+  const u = new URL(calls[0].url);
+  assert.equal(u.searchParams.get('gsrsearch'), 'Wasser Kreislauf filetype:bitmap|drawing'); assert.equal(u.searchParams.get('gsroffset'), '24');
+  assert.equal(calls[0].ua, 'Plenum/9.9 (Unterrichtssoftware)');
+  assert.ok(!/tobias|gatterbauer|@/i.test(JSON.stringify(calls)), 'keine Angaben zur Person');
+  const f = await I.file('https://upload.wikimedia.org/x/Regen.jpg');
+  assert.deepEqual([f.mime, f.data.length], ['image/png', png.length]);
+  await assert.rejects(I.file('https://thumb.wikimedia.org/x/330px-Regen.jpg'), /kein Bild/, 'nur Bilder');
+  await assert.rejects(I.file('https://upload.wikimedia.org/x/Film.tiff'), /nicht aus der letzten Suche/, 'aussortierte Treffer bleiben gesperrt');
+  await assert.rejects(I.file('http://127.0.0.1:3180/api/host/lessons'), /nicht aus der letzten Suche/);
+  await assert.rejects(I.search('openverse', 'water'), /keine weiteren Anfragen/);
+
+  // Im Dienst: nur mit Token; abschaltbar
+  assert.equal((await fetch(`${base}/api/host/images/search?src=commons&q=wasser`)).status, 403);
+  assert.equal((await fetch(`${base}/api/host/images/file?u=x`)).status, 403);
+  assert.equal((await api('/images/file?u=' + encodeURIComponent('https://upload.wikimedia.org/x/Regen.jpg'))).status, 403, 'ohne vorherige Suche nichts');
+  assert.deepEqual(await (await api('/images/search?src=commons&q=a')).json(), { items: [], more: false });
+  assert.equal((await (await api('/settings', { method: 'PUT', body: JSON.stringify({ imageSearch: false }) })).json()).imageSearch, false);
+  const off = await api('/images/search?src=commons&q=wasser');
+  assert.equal(off.status, 403); assert.match((await off.json()).error, /abgeschaltet/);
+  await api('/settings', { method: 'PUT', body: JSON.stringify({ imageSearch: true }) });
+});
+
+test('Ausschnitt eines Fotos (focus) bleibt erhalten, begrenzt und nur bei eigenen Bildern', async () => {
+  const { normalizeLesson } = await import('../shared/schema.js');
+  const media = { a: { mime: 'image/png', data: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', w: 1, h: 1, name: 'a.png' } };
+  const g = (graphic) => normalizeLesson({ title: 'T', media, slides: [{ type: 'title', title: 'T', graphic }] }, {}).lesson.slides[0].graphic;
+  assert.deepEqual(g({ src: 'media:a', focus: { x: 20, y: 133 } }).focus, { x: 20, y: 100 });
+  assert.equal(g({ src: 'media:a', focus: { x: 50, y: 50 } }).focus, undefined, 'Mitte ist der Normalfall');
+  assert.equal(g({ src: 'media:a', focus: 'oben' }).focus, undefined);
+  assert.equal(g({ src: 'lib:buch', focus: { x: 1, y: 1 } }).focus, undefined);
+});

@@ -11,6 +11,7 @@ import QRCode from 'qrcode';
 import { createStore } from './store.js';
 import { createRooms, stateAggs } from './rooms.js';
 import { createRemote } from './remote.js';
+import { createImageSearch } from './imagesearch.js';
 import { parseImport, parseSeriesPlan } from './aiimport.js';
 import { normalizeLesson, withNewIds } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
@@ -35,7 +36,8 @@ export function lanAddresses(port) {
 }
 
 export async function startServer(opts) {
-  const { port: firstPort = 3080, host = '0.0.0.0', tries = 10, token, lessonsDir, dataDir, samplesDir = path.join(ROOT, 'samples'), appVersion = '', isStore = false, log = console } = opts;
+  const { port: firstPort = 3080, host = '0.0.0.0', tries = 10, token, lessonsDir, dataDir, samplesDir = path.join(ROOT, 'samples'), appVersion = '', isStore = false, log = console, fetchImpl } = opts;
+  const images = createImageSearch({ version: appVersion, ...(fetchImpl ? { fetchImpl } : {}) });
   const store = createStore({ lessonsDir, dataDir, samplesDir, appVersion });
   store.ensureSamples();
   const app = express();
@@ -249,6 +251,16 @@ export async function startServer(opts) {
   api.get('/classes', (req, res) => res.json(store.listClasses()));
   api.put('/classes', (req, res) => { try { res.json(store.saveClass(req.body)); } catch (e) { fail(res, 400, e.message); } });
   api.delete('/classes/:id', (req, res) => (store.removeClass(req.params.id) ? res.json({ ok: true }) : fail(res, 404, 'Klassenliste nicht gefunden')));
+  // Bildsuche in freien Bildbibliotheken: nur hier geht eine Anfrage ins Internet (Suchbegriff, danach das gewählte Bild)
+  const imagesOn = (res) => (store.settings.imageSearch === false ? (fail(res, 403, 'Die Bildsuche im Internet ist in den Einstellungen abgeschaltet.'), false) : true);
+  api.get('/images/search', async (req, res) => {
+    if (!imagesOn(res)) return;
+    try { res.json(await images.search(String(req.query.src || ''), String(req.query.q || ''), req.query.page)); } catch (e) { fail(res, e.status || 502, e.message); }
+  });
+  api.get('/images/file', async (req, res) => {
+    if (!imagesOn(res)) return;
+    try { const f = await images.file(String(req.query.u || '')); res.set({ 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=3600' }); res.end(f.data); } catch (e) { fail(res, e.status || 502, e.message); }
+  });
   api.get('/settings', (req, res) => res.json(store.settings));
   // Ende des lokalen Fehlerprotokolls (für „Fehlerbericht kopieren“ in der Hilfe)
   api.get('/log', (req, res) => {
@@ -262,6 +274,7 @@ export async function startServer(opts) {
     if (Array.isArray(b.extraWords)) patch.extraWords = b.extraWords.map((w) => String(w).trim().slice(0, 30)).filter(Boolean).slice(0, 200);
     if ([-1, 0, 1, 2, 3, 5].includes(b.maxChanges)) patch.maxChanges = b.maxChanges; // Änderungen der Antwort je Aufgabe (−1 = unbegrenzt)
     if (typeof b.seenWelcome === 'boolean') patch.seenWelcome = b.seenWelcome;
+    if (typeof b.imageSearch === 'boolean') patch.imageSearch = b.imageSearch;
     res.json(store.setSettings(patch));
   });
   app.use('/api/host', api);

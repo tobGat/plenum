@@ -66,6 +66,9 @@ export function normGraphic(g, media, r, p) {
   const out = { src: `${kind}:${name}`, pos: GRAPHIC_POS.some((x) => x.value === pos) ? pos : 'right', size: GRAPHIC_SIZES.some((x) => x.value === size) ? size : 'm' };
   const cap = str(g.caption).replace(/\s+/g, ' ').trim().slice(0, 140);
   if (cap) out.caption = cap;
+  // Ausschnitt eines Fotos, wo es eine Fläche füllt (Titelfolie): Mittelpunkt in Prozent
+  const f = g.focus, pc = (v) => (Number.isFinite(+v) ? Math.max(0, Math.min(100, Math.round(+v))) : 50);
+  if (kind === 'media' && isObj(f) && (pc(f.x) !== 50 || pc(f.y) !== 50)) out.focus = { x: pc(f.x), y: pc(f.y) };
   return out;
 }
 // Aussehen der Karte in der Bibliothek: Farbe und entweder eine Grafik (Illustration oder Symbol) oder ein eigenes kleines Bild
