@@ -35,6 +35,8 @@ const SHORT = {
   puzzle: 'Kreuzworträtsel oder Wortsuche aus den Fachbegriffen der Stunde – Plenum baut das Gitter selbst.',
   gap: 'Lückentext mit [[Lösung]] oder [[Lösung|Alternative]]; die Lücken werden vorne aufgedeckt.',
   task: 'Auftrag fürs Heft oder Buch; die Klasse meldet „Ich bin fertig“.',
+  web: 'Die Klasse arbeitet auf einer Website (z. B. Scratch): Die Geräte zeigen den Auftrag und öffnen die Seite – in einem neuen Tab oder direkt in der Folie.',
+  video: 'Verlinktes Video am Beamer mit Beobachtungsaufträgen auf den Geräten der Klasse.',
   poll: 'Abstimmung als Live-Diagramm – mit Vergleichswerten oder als Split-Experiment (zwei Fassungen der Frage).',
   scale: 'Aussagen auf einer Skala bewerten; vorne Mittelwert und Verteilung.',
   wordcloud: 'Begriffe der Klasse als animierte Wortwolke.',
@@ -379,6 +381,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       <div id="fissues">${issuesHtml(s.id)}</div>
       <label class="fl"><span class="fl-l">Abschnitt</span><select class="field" data-change="section">${L.sections.map((x) => html`<option value="${x.id}" ${x.id === s.section ? 'selected' : ''}>${x.name}</option>`)}</select></label>
       ${def.fields.map((f) => fieldHtml(f, s[f.key], f.key))}
+      ${['title', 'summary', 'sources', 'leaderboard'].includes(s.type) ? '' : html`<p class="muted small flinks">${ic('link')}<span><b>Links:</b> Schreib eine Adresse einfach in den Text (https://…) oder gib ihr einen Namen: <code>[Scratch öffnen](https://scratch.mit.edu)</code>. In Fragen, Hinweisen, Aufträgen, Karten- und Lückentexten ist sie dann am Beamer und auf den Geräten der Klasse anklickbar.</span></p>`}
       ${graphicSection(s)}`;
   }
   let serCtx = null; // Platz der Lektion in ihrer Themenserie (seriesContext)

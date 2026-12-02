@@ -125,7 +125,7 @@ const gap = {
       return html`<button type="button" class="bgap blank${st.pick !== null ? ' target' : ''}${st.bad === i ? ' shake' : ''}" data-action="t:put" data-bdrop="${i}" data-i="${i}" aria-label="Lücke ${i + 1}"></button>`;
     });
     const okN = Object.keys(st.ok).length, all = n > 0 && okN === n, rest = st.bank.filter((x) => !used.has(x.id));
-    return withChart(s.chart, c.key, html`<div class="bview bgapv">${s.tip ? html`<div class="tip anim">${ic('bulb')}<span>${s.tip}</span></div>` : ''}
+    return withChart(s.chart, c.key, html`<div class="bview bgapv">${s.tip ? html`<div class="tip anim">${ic('bulb')}<span>${md(s.tip)}</span></div>` : ''}
       <div class="btext anim">${parts}</div>
       ${all ? fb(true, `Alle Lücken gefüllt! ${st.firstOk || 0} von ${n} beim ersten Versuch richtig.`)
       : html`<div class="bpool"><div class="bpool-h">${st.pick !== null ? html`<b>„${byId.get(st.pick).text}“</b> – jetzt die passende Lücke antippen` : st.bad !== null ? html`<span class="no">${ic('x')}Das Wort passt dort nicht – versucht es noch einmal.</span>` : 'Wort antippen (oder ziehen), dann die Lücke antippen'}<small>${okN} von ${n} Lücken gefüllt</small></div>

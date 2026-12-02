@@ -1,6 +1,6 @@
 # Datenschutzrichtlinie – Plenum
 
-**Stand: 29. November 2026**
+**Stand: 2. Dezember 2026**
 
 Plenum ist eine Unterrichts-App für Lehrkräfte: Folien, Aufgaben, Umfragen, Wortwolken,
 offene Antworten und Quizfragen, bei denen die Klasse mit ihren eigenen Geräten im
@@ -13,6 +13,8 @@ werden – und welche **nicht**.
   mit dem sich die Geräte der Schüler:innen im selben Netzwerk (WLAN/LAN) verbinden.
 - Es gibt **kein Benutzerkonto**, **keinen Cloud-Dienst**, **keine Telemetrie**, **kein
   Tracking** und **keine Werbung**.
+- Ins Internet geht nur, was die Lehrkraft ausdrücklich nutzt: ein verlinktes Video, die
+  Bildsuche oder eine Website-Folie (siehe „Verbindungen ins Internet“).
 - Der Anbieter erhält **keine** Daten von Lehrkräften oder Schüler:innen.
 
 ## Verantwortlicher
@@ -60,7 +62,8 @@ verantwortlich.
 5. **Anwesenheit** – die Schülerseite meldet, ob sie gerade im Vordergrund ist oder ob auf
    einen anderen Tab oder ein anderes Programm gewechselt wurde. Die Lehrkraft sieht daraus
    **nur eine Anzahl** („3 nicht in Plenum“), nicht, welches Gerät es ist. Plenum sieht
-   nicht, was auf dem Gerät sonst geöffnet ist, und speichert diese Angabe nicht.
+   nicht, was auf dem Gerät sonst geöffnet ist, und speichert diese Angabe nicht. Das gilt
+   auch, wenn die Klasse über eine Website-Folie auf einer anderen Seite arbeitet.
 6. **Klassenlisten im Tafelmodus** – präsentiert die Lehrkraft ohne Geräte der Klasse („An der
    Tafel“), kann sie eine Liste mit Vornamen eingeben, damit ein Glücksrad auswählt, wer an die
    Tafel kommt. Diese Listen liegen **nur auf dem Computer der Lehrkraft** im Datenordner der
@@ -82,7 +85,8 @@ gespeichert**.
 ## Übertragung im lokalen Netzwerk
 
 - Die Geräte der Klasse verbinden sich über **unverschlüsseltes HTTP** direkt mit dem
-  Computer der Lehrkraft; eine Internetverbindung ist dafür nicht nötig. Im selben
+  Computer der Lehrkraft; eine Internetverbindung ist dafür nicht nötig (außer für
+  Website-Folien, siehe unten). Im selben
   Netzwerk könnten Dritte den Datenverkehr grundsätzlich mitlesen. Empfehlung: ein
   geschütztes Schul-WLAN oder einen Hotspot mit Passwort verwenden und in offenen
   Antworten keine sensiblen persönlichen Daten erfragen.
@@ -95,7 +99,9 @@ gespeichert**.
 
 ## Verbindungen ins Internet
 
-Plenum stellt von sich aus **keine Verbindung ins Internet** her. Ausnahmen:
+Plenum stellt von sich aus **keine Verbindung ins Internet** her. Die Geräte der
+Schüler:innen laden nichts aus dem Internet – außer die Lehrkraft setzt eine Website-Folie
+ein oder schreibt einen Link in einen Text. Ausnahmen:
 
 - **Video-Folien:** Hat die Lehrkraft auf einer Folie ein Video verlinkt (z. B. von
   YouTube), lädt Plenum es **erst nach ihrem Klick auf „Video abspielen“** – und nur auf dem
@@ -103,10 +109,32 @@ Plenum stellt von sich aus **keine Verbindung ins Internet** her. Ausnahmen:
   YouTube über die datensparsame Adresse *youtube-nocookie.com*; es gelten die
   Datenschutzbestimmungen von Google). Die Geräte der Schüler:innen zeigen nur die Aufträge
   zum Video und verbinden sich **nicht** mit dem Anbieter.
+- **Bildsuche:** Sucht die Lehrkraft in einem Bild-Dialog „Im Internet“, sendet ihr Computer
+  den **Suchbegriff** an *Wikimedia Commons* (Wikimedia Foundation) bzw. *Openverse*
+  (WordPress Foundation) und lädt Vorschaubilder und das gewählte Bild von dort bzw. von der
+  Quelle, die Openverse nennt (z. B. Flickr). Dabei werden – wie bei jedem Abruf im Internet –
+  die IP-Adresse des Computers und eine neutrale Programmkennung („Plenum“) übertragen, sonst
+  nichts: keine Lektion, keine Namen, keine Antworten. Das Bild wird verkleinert in die
+  Lektion eingebettet; die Geräte der Klasse bekommen es vom Computer der Lehrkraft. Vor der
+  ersten Suche weist Plenum darauf hin; in den Einstellungen lässt sich die Bildsuche
+  abschalten. Suchbegriffe werden nicht gespeichert.
+- **Website-Folien:** Mit dem Folientyp „Website“ lässt die Lehrkraft die Klasse auf einer
+  Seite im Internet arbeiten (z. B. Scratch). Nur bei diesem Folientyp bekommen die Geräte der
+  Schüler:innen eine Internetadresse: Sie zeigen einen Knopf, der die Seite in einem neuen Tab
+  öffnet – oder, wenn die Lehrkraft das einschaltet, die Seite direkt in der Folie. Dann
+  verbindet sich **das Gerät des Kindes direkt mit dieser Website**; es gelten deren
+  Datenschutzbestimmungen (IP-Adresse, Cookies, gegebenenfalls Anmeldung). Plenum gibt dabei
+  nichts weiter – weder Spitznamen noch Antworten, auch nicht die Adresse, von der das Kind
+  kommt – und sieht nicht, was auf der Website geschieht. Welche Website geöffnet wird,
+  entscheidet allein die Lehrkraft; sie bzw. die Schule prüft, ob die Seite im Unterricht
+  verwendet werden darf. Am Beamer zeigt Plenum Adresse und QR-Code; die Seite selbst lädt der
+  Computer der Lehrkraft erst nach ihrem Klick.
 - **Installation und Updates** erfolgen über den Microsoft Store; dabei gelten die
   Datenschutzbestimmungen von Microsoft.
-- **Links** (z. B. auf einer Quellen-Folie) öffnen sich nur nach einem Klick im
-  Standardbrowser.
+- **Links** (auf einer Quellen-Folie oder von der Lehrkraft in einen Text geschrieben, z. B. in
+  eine Aufgabe) öffnen sich nur nach einem Klick in einem neuen Tab bzw. im Standardbrowser –
+  auch auf den Geräten der Schüler:innen. Dann verbindet sich das Gerät direkt mit dieser
+  Website; Plenum gibt dabei nichts weiter, auch nicht die Adresse, von der das Kind kommt.
 - **KI-Funktion:** Plenum erzeugt nur einen Text (Prompt), den die Lehrkraft selbst in
   einen KI-Chat ihrer Wahl kopiert, und liest die eingefügte Antwort wieder ein. Plenum
   sendet dabei nichts; für den KI-Dienst gelten dessen eigene Bedingungen. Bitte keine

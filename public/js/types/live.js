@@ -11,7 +11,7 @@ import { cloudSvg, snapCloud, flipCloud } from '../wordcloud.js';
 const cmpColor = (hex) => { const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || '')); if (!m) return '#f97316'; const r = parseInt(m[1], 16), b = parseInt(m[3], 16); return r > 150 && r > b ? '#2563eb' : '#f97316'; };
 
 const setAction = { set(el, c) { const k = el.dataset.k, v = el.dataset.v; c.prefs[k] = v === 'toggle' ? !c.prefs[k] : v; c.render(); } };
-const discussion = (s, i = 4) => (s.discussion ? html`<div class="hint anim" style="--i:${i}">${ic('chat')}<span>${s.discussion}</span></div>` : '');
+const discussion = (s, i = 4) => (s.discussion ? html`<div class="hint anim" style="--i:${i}">${ic('chat')}<span>${md(s.discussion)}</span></div>` : '');
 
 export const poll = {
   host(s, c) {
@@ -20,7 +20,7 @@ export const poll = {
     // Druck (PDF) ohne Ergebnisse: Frage und Antwortmöglichkeiten als Liste statt eines leeren Diagramms
     if (c.print && !c.results) {
       const qs = s.splitA ? html`<div class="grid2">${[[s.splitLabelA || 'Frage A', s.splitA], [s.splitLabelB || 'Frage B', s.splitB]].map(([lab, q], j) => html`<div class="card qcmp" style="--qc:${j ? c.sec.c : cmpColor(c.sec.c)}"><div class="qlab">${lab}</div><p>„${q}“</p></div>`)}</div>` : html`<div class="qbox anim">${md(s.question || s.title)}</div>`;
-      return html`${qs}${s.hint ? html`<div class="tip anim">${ic('vote')}<span>${s.hint}</span></div>` : ''}
+      return html`${qs}${s.hint ? html`<div class="tip anim">${ic('vote')}<span>${md(s.hint)}</span></div>` : ''}
         <div class="opts printopts">${s.options.map((o, i) => html`<div class="opt static"><span class="bd pbox${s.multi ? '' : ' round'}"></span><span class="ot">${o}</span></div>`)}</div>
         ${s.multi && !s.hint ? html`<div class="note">${ic('vote')}<span>Mehrfachnennung möglich.</span></div>` : ''}${discussion(s)}`;
     }
@@ -44,11 +44,11 @@ export const poll = {
     const tg = (on, dis, k, l, cls) => html`<button class="tgl${on ? ' on' : ''}${cls ? ' ' + cls : ''}" ${dis ? 'disabled' : ''} data-action="t:set" data-k="${k}" data-v="toggle"><i></i>${l}</button>`;
     const left = html`<div class="toolbar">${c.joinUrl ? html`<button class="joinhint" data-action="join">${ic('wifi')}${c.joinUrl}</button>` : ''}<div class="segctl">${sb('bar', 'Säulen', 'bars')}${sb('hbar', 'Balken', 'hbars')}${sb('pie', 'Kreis', 'pie', s.multi || rev)}</div>
       ${tg(usePct, !canPct || rev, 'pct', 'in Prozent')}${s.compareValues ? tg(v.cmp, !canPct, 'cmp', s.compareName ? `Vergleich: ${s.compareName}` : 'Vergleich') : ''}${type === 'bar' ? tg(v.cut && canCut, !canCut, 'cut', 'y-Achse kürzen', 'red') : ''}${s.splitA ? tg(rev, !canPct, 'reveal', 'Gruppen vergleichen') : ''}</div>
-      <div class="chartbox anim"><h4>${s.question || s.title}<span class="unit">${usePct ? (rev ? 'Angaben in % der jeweiligen Gruppe' : 'Angaben in %') : 'Anzahl der Stimmen'}</span>${ymin !== undefined ? html`<span class="unit cut">y-Achse beginnt bei ${fmt(ymin)}!</span>` : ''}</h4>${raw(chart)}
+      <div class="chartbox anim"><h4>${md(s.question || s.title)}<span class="unit">${usePct ? (rev ? 'Angaben in % der jeweiligen Gruppe' : 'Angaben in %') : 'Anzahl der Stimmen'}</span>${ymin !== undefined ? html`<span class="unit cut">y-Achse beginnt bei ${fmt(ymin)}!</span>` : ''}</h4>${raw(chart)}
       <div class="src">Quelle: Abstimmung in unserer Klasse, ${(c.date ? new Date(c.date) : new Date()).toLocaleDateString('de-AT')}${s.multi ? ', Mehrfachnennung möglich' : ''}, ${base} Befragte.${rev ? ' Zwei Gruppen mit unterschiedlicher Fragestellung.' : ''}${s.compareValues && v.cmp && s.compareSource ? ` Vergleich: ${s.compareSource}` : ''}</div></div>`;
     let right = html`<div class="card part anim" style="--i:1">${ring(c.online ? base / c.online : base ? 1 : 0, `vt:${s.id}`, 78)}<div><div class="part-n">${base}${c.board ? '' : html`<small> von ${c.online}</small>`}</div><div class="part-l">${c.board ? (base === 1 ? 'Stimme gezählt' : 'Stimmen gezählt') : 'haben abgestimmt'}</div></div></div>`;
     if (rev) right = html`${right}${[['A', s.splitA, A, cmpColor(c.sec.c), s.splitLabelA || 'Frage A'], ['B', s.splitB, B, c.sec.c, s.splitLabelB || 'Frage B']].map(([g, q, X, col, lab], j) => html`<div class="card qcmp anim" style="--i:${2 + j};--qc:${col}"><div class="qlab">${lab} · ${X.n} Befragte</div><p>„${q}“</p></div>`)}`;
-    else if (s.hint) right = html`${right}<div class="note anim" style="--i:2">${ic('vote')}<span>${s.hint}</span></div>`;
+    else if (s.hint) right = html`${right}<div class="note anim" style="--i:2">${ic('vote')}<span>${md(s.hint)}</span></div>`;
     if (s.multi) right = html`${right}<div class="note anim" style="--i:3">${ic('pie')}<span>Bei Mehrfachnennungen ergeben die Anteile zusammen mehr als 100 %. Deshalb ist hier kein Kreisdiagramm möglich.</span></div>`;
     if (!s.splitA || rev) right = html`${right}${discussion(s)}`;
     return html`<div class="grid2" style="grid-template-columns:1.55fr 1fr"><div>${left}</div><div>${right}<div class="bar"><button class="btn" data-action="reset">${ic('refresh')}Abstimmung zurücksetzen</button></div></div></div>`;
@@ -56,7 +56,7 @@ export const poll = {
   hostActions: setAction,
   student(d, c) {
     const sel = c.local.sel || (c.local.sel = d.mine ? d.mine.slice() : []), sent = c.local.sent ?? !!d.mine;
-    return html`${d.question ? html`<div class="qbox anim">${md(d.question)}</div>` : ''}${d.hint ? html`<div class="tip anim">${ic('vote')}<span>${d.hint}</span></div>` : ''}
+    return html`${d.question ? html`<div class="qbox anim">${md(d.question)}</div>` : ''}${d.hint ? html`<div class="tip anim">${ic('vote')}<span>${md(d.hint)}</span></div>` : ''}
       <div class="vopts">${d.options.map((o, i) => { const on = sel.includes(i); return html`<button class="vopt anim${on ? ' sel' : ''}${d.multi ? ' multi' : ''}" style="--i:${i + 1}" data-action="t:vote" data-i="${i}"><span class="vk">${on ? ic('check') : ''}</span><span>${o}</span></button>`; })}</div>
       ${d.multi ? html`<button class="btn primary big" ${sel.length ? '' : 'disabled'} data-action="t:send">${ic('send')}${sent ? 'Auswahl ändern und neu abschicken' : 'Abschicken'}</button>` : ''}
       ${sent ? fb(true, `Deine Stimme ist gezählt. Das Ergebnis siehst du vorne.${c.canChange ? ' Du kannst deine Auswahl noch ändern.' : ''}`) : ''}`;

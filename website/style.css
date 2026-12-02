@@ -193,6 +193,7 @@ html:not(.js) .story-step{min-height:0;padding:18px 0}
 .phases article:nth-child(2){border-top-color:var(--teal)}.phases article:nth-child(3){border-top-color:var(--rose)}.phases article:nth-child(4){border-top-color:#d97706}.phases article:nth-child(5){border-top-color:#7c3aed}
 .phases b{font-family:Lexend,sans-serif;color:var(--ink);font-size:18px}
 .phases ul{margin:10px 0 0;padding-left:18px;font-size:15px;line-height:1.5;color:var(--text)}
+.why.more article{padding:20px 20px}.why.more h3{font-size:18px}
 @media(max-width:900px){.why{grid-template-columns:1fr 1fr}.phases{grid-template-columns:1fr 1fr}.hero-phone{position:static;display:none}}
 @media(max-width:520px){.why,.phases{grid-template-columns:1fr}}
 

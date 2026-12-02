@@ -141,3 +141,5 @@ body.f-merk{margin:0;background:#fff}
 .mk-box.let{width:1.7em;height:1.7em;border-radius:1mm;font-size:.95em}
 .mk-let{flex:none;display:grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--mc);color:#fff;font-weight:700;font-size:.82em}
 .mk-mt{flex:1;min-width:0;line-height:1.35}
+
+a.tlink{color:inherit;text-decoration:underline;overflow-wrap:anywhere}

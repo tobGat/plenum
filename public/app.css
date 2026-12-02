@@ -273,6 +273,14 @@ button.vposter{cursor:pointer;transition:filter .2s}button.vposter:hover{filter:
 .vtasks li::marker{font-weight:700;color:var(--c-d)}
 .student .vintro,.student .vtasks{margin-top:14px}
 body.print .vbar{display:none!important}
+/* Website-Folie: Adresse mit QR-Code am Beamer, Knopf bzw. eingebettete Seite auf den Geräten */
+.wposter{gap:8px}.wqr{width:auto;height:38%;aspect-ratio:1;padding:8px;border-radius:14px;background:#fff}
+.vurl{word-break:break-all}
+.wframe{display:block;width:100%;aspect-ratio:16/9;border:1px solid var(--line,#cbd5e1);border-radius:var(--r);background:#fff}
+.vsolo.wide{max-width:min(100%,calc(74vh*16/9))}
+.wcard{display:flex;gap:16px;align-items:flex-start;margin-top:14px}.wcard>.ic{font-size:34px;color:var(--c);flex:none}.wcard h3{margin:0 0 4px}.wcard p{margin:0}
+a.wopen{text-decoration:none}
+.wembed{margin-top:14px}.student .wembed .wframe{aspect-ratio:auto;height:max(420px,calc(100vh - 230px))}
 
 /* Bibliothek: Stichwortsuche */
 .libsearch{flex:1 1 260px;min-width:220px}

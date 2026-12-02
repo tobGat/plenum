@@ -15,6 +15,7 @@ import { createImageSearch } from './imagesearch.js';
 import { parseImport, parseSeriesPlan } from './aiimport.js';
 import { normalizeLesson, withNewIds } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
+import { webInfo } from '../shared/types/content.js';
 import { normalizeSeries, nextLessons, seriesContext } from '../shared/series.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -74,6 +75,18 @@ export async function startServer(opts) {
   app.get('/print', (req, res, next) => (authed(req.headers, req.socket.remoteAddress) ? next() : res.status(403).end()), page('print.html'));
   app.get('/', page('index.html'));
   app.get('/remote', page('remote.html')); // Fernbedienung der Lehrkraft: die Seite ist offen, steuern darf nur ein gekoppeltes Gerät
+  // Rahmen-Seite für eine Website-Folie mit „direkt in der Folie anzeigen“: Nur sie darf eine fremde Seite einbetten – und nur die
+  // Adresse, die die Lehrkraft in der gerade präsentierten Lektion eingetragen hat. Die Seiten von Plenum selbst bleiben streng.
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  app.get('/web/:slideId', (req, res) => {
+    const s = rooms.room ? rooms.room.lesson.slides.find((x) => x.id === req.params.slideId) : null;
+    // Die Lehrkraft am eigenen Computer darf jede Adresse ansehen (Vorschau im Editor: klappt das Einbetten?); für alle anderen zählt nur die Folie
+    const w = s && s.type === 'web' && s.embed ? webInfo(s.url) : authed(req.headers, req.socket.remoteAddress) ? webInfo(String(req.query.u || '').slice(0, 500)) : null;
+    const head = '<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Website</title><style>html,body{margin:0;height:100%;font:16px system-ui,sans-serif;color:#334155;background:#fff}iframe{display:block;width:100%;height:100%;border:0}p{margin:0;padding:24px;text-align:center}</style>';
+    res.set({ 'Cache-Control': 'no-store', 'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; frame-src ${w ? 'https: http:' : "'none'"}; frame-ancestors 'self'; base-uri 'none'; form-action 'none'` });
+    if (!w) return res.status(404).type('html').send(`${head}<p>Die Website wird nur während der Präsentation angezeigt.</p>`);
+    res.type('html').send(`${head}<iframe src="${esc(w.url)}" title="${esc((s && s.title) || 'Website')}" referrerpolicy="no-referrer" allow="fullscreen" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-modals"></iframe>`);
+  });
   // Eingebettete Bilder einer Lektion: für die Lehrkraft immer, für die Klasse nur, solange diese Lektion präsentiert wird
   app.get('/media/:lessonId/:mediaId', (req, res) => {
     const { lessonId, mediaId } = req.params;
@@ -241,6 +254,12 @@ export async function startServer(opts) {
     const u = String(req.query.u || '');
     if (!/^https?:\/\/[\w.:-]{3,60}(\/?|\/remote#k=[\w-]{10,60})$/.test(u)) return fail(res, 400, 'Ungültige Adresse');
     res.type('image/svg+xml').send(await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1220', light: '#ffffff' } }));
+  });
+  // QR-Code zur Adresse einer Website-Folie (für den Beamer); erzeugt wird er hier am Computer
+  api.get('/qr/web', async (req, res) => {
+    const w = webInfo(String(req.query.u || '').slice(0, 500));
+    if (!w) return fail(res, 400, 'Ungültige Adresse');
+    res.type('image/svg+xml').set('Cache-Control', 'private, max-age=3600').send(await QRCode.toString(w.url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1220', light: '#ffffff' } }));
   });
   api.post('/lessonsDir', (req, res) => {
     const dir = String(req.body?.dir || '');

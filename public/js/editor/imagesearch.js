@@ -28,7 +28,7 @@ export function openImageSearch({ api, onPick }) {
         <div class="imgs-res">${results()}</div>
         <p class="muted small imgs-note">${ic('info')}<span>Freie Lizenzen verlangen meist, Urheber und Lizenz zu nennen. Plenum trägt beides als Bildunterschrift ein – bitte prüfe sie, bevor du das Bild zeigst oder weitergibst.</span></p>`
       : html`<div class="imgs-ask"><p><b>Diese Suche nutzt das Internet.</b> Dein Suchbegriff geht an <b>Wikimedia Commons</b> (Wikimedia-Stiftung) bzw. <b>Openverse</b> (WordPress-Stiftung); das gewählte Bild wird von dort geladen. Sonst wird nichts übertragen – keine Lektion, keine Namen.</p>
-          <p>Das Bild wird verkleinert in die Lektion eingebettet. Die Geräte der Klasse laden weiterhin nichts aus dem Internet.</p><p class="muted small">Abschalten kannst du die Bildsuche in den Einstellungen.</p>
+          <p>Das Bild wird verkleinert in die Lektion eingebettet. Die Geräte der Klasse bekommen es von diesem Computer, nicht aus dem Internet.</p><p class="muted small">Abschalten kannst du die Bildsuche in den Einstellungen.</p>
           <div class="ov-actions"><button type="button" class="btn" data-close="1">Abbrechen</button><button type="button" class="btn primary" data-ok="1">${ic('check')}Einverstanden</button></div></div>`}</div>`);
     if (keepFocus !== false) { const f = layer.querySelector('input[name="q"]'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
   }

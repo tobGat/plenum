@@ -147,6 +147,39 @@ export const video = {
   toStudent: (s) => ({ title: s.title, intro: s.intro, tasks: s.tasks || [], discussion: s.discussion }),
 };
 
+// ---------- Website ----------
+// Adresse einer Website verstehen: { url, host, show (kurz, ohne https://) } oder null
+export function webInfo(url) {
+  let u;
+  try { u = new URL(String(url || '').trim()); } catch { return null; }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname.includes('.')) return null;
+  const host = u.hostname.replace(/^www\./, ''), rest = `${u.pathname.replace(/\/$/, '')}${u.search}`;
+  return { url: u.href, host, show: `${host}${rest.length > 44 ? `${rest.slice(0, 42)}…` : rest}` };
+}
+
+export const web = {
+  type: 'web', label: 'Website', icon: 'link', group: 'Aufgaben',
+  desc: 'Die Klasse arbeitet auf einer Website (z. B. Scratch, GeoGebra, ein Online-Wörterbuch): Die Geräte zeigen den Arbeitsauftrag und einen Knopf, der die Seite in einem neuen Tab öffnet. „url“ ist die Adresse – genau so übernehmen, wie sie vorgegeben wurde, niemals eine Adresse erfinden. Ist keine Adresse vorgegeben, bleibt „url“ weg (Platzhalter – die Lehrkraft trägt sie später ein). „intro“ ist der Arbeitsauftrag, „tasks“ sind die Schritte.',
+  fields: [F.title,
+    { key: 'url', kind: 'text', label: 'Adresse der Website (z. B. https://scratch.mit.edu/projects/editor)', max: 400, optional: true },
+    { key: 'label', kind: 'text', label: 'Beschriftung des Knopfs (leer: „… öffnen“)', max: 40, optional: true },
+    { key: 'intro', kind: 'textarea', label: 'Arbeitsauftrag', max: 400, optional: true },
+    { key: 'tasks', kind: 'strlist', label: 'Schritte (optional)', max: 8, itemMax: 200, optional: true },
+    { key: 'embed', kind: 'bool', label: 'Website direkt in der Folie anzeigen (klappt nur, wenn die Website das Einbetten erlaubt – der Knopf bleibt als Ausweg)', default: false },
+    F.discussion, F.notes],
+  sample: { type: 'web', title: 'Programmieren mit Scratch', url: 'https://scratch.mit.edu/projects/editor', label: 'Scratch öffnen', intro: 'Öffne Scratch und baue dein erstes Programm.', tasks: ['Lass die Katze 10 Schritte gehen.', 'Füge einen Klang hinzu.'] },
+  fresh: { title: 'Website', url: '', label: '', intro: 'Öffne die Website und bearbeite den Auftrag.', tasks: [] }, // neue Folie im Editor: ohne Beispiel-Adresse
+  todo: (s) => (!String(s.url || '').trim() ? 'Adresse der Website fehlt' : ''),
+  repair(s, r, p) {
+    if (s.url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(s.url)) s.url = 'https://' + s.url.replace(/^\/+/, '');
+    if (!s.url) { r.note(`${p}: Platzhalter für eine Website – bitte im Editor die Adresse eintragen`); return; }
+    const w = webInfo(s.url);
+    if (!w) r.error(`${p}: Die Adresse der Website ist ungültig (sie muss mit https:// beginnen)`); else s.url = w.url;
+  },
+  // Die Geräte der Klasse bekommen die Adresse – nur bei diesem Folientyp öffnen sie etwas aus dem Internet
+  toStudent(s) { const w = webInfo(s.url); return { title: s.title, url: w ? w.url : '', host: w ? w.host : '', label: s.label, intro: s.intro, tasks: s.tasks || [], embed: !!s.embed && !!w, discussion: s.discussion }; },
+};
+
 // Lücken eines Textes: je Lücke die Liste der gültigen Lösungen ([[Fahrrad|Rad]] → ['Fahrrad', 'Rad'])
 export const gapAlts = (text) => [...String(text || '').matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => m[1].split('|').map((x) => x.trim()).filter(Boolean)).filter((x) => x.length);
 

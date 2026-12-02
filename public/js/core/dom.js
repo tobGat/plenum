@@ -29,8 +29,21 @@ export function delegate(root, type, handlers, attr = 'action') {
   return () => root.removeEventListener(type, fnc);
 }
 
-// Minimal-Markup in Inhalten: **fett** und Zeilenumbrüche (alles andere wird escaped)
-export const md = (s) => raw(esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
+// Minimal-Markup in Inhalten: **fett** und Links (alles andere wird escaped).
+// Links: eine Adresse im Text (https://… oder www.…) oder mit eigenem Text als [Text](https://…). Nur http und https;
+// sie öffnen sich in einem neuen Tab, ohne die Herkunft mitzuschicken.
+const linkTag = (href, text) => `<a class="tlink" href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+const shortUrl = (u) => { const s = u.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/$/, ''); return s.length > 46 ? `${s.slice(0, 44)}…` : s; };
+export const md = (s) => raw(esc(s)
+  // ein Durchgang für beide Schreibweisen – so wird die Adresse eines [Text](…)-Links nicht noch einmal umgewandelt
+  .replace(/\[([^\[\]]{1,120})\]\((https?:\/\/[^\s()<>]+)\)|(^|[\s(„“‚‘]|&quot;|&#39;)((?:https?:\/\/|www\.)(?:(?!&quot;|&#39;|&lt;|&gt;)[^\s<>„“”‚‘’«»])+)/gi, (m, text, href, pre, url) => {
+    if (href) return linkTag(href, text);
+    const cut = url.match(/[.,;:!?)\]*]+$/), tail = cut ? cut[0] : '';
+    const u = tail ? url.slice(0, -tail.length) : url;
+    if (!/^(?:https?:\/\/|www\.)[^./]+\.[^.]/i.test(u)) return m;
+    return `${pre}${linkTag(/^www\./i.test(u) ? `https://${u}` : u, shortUrl(u))}${tail}`;
+  })
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>'));
 
 // Zeilen als Liste: „a) …“ und „1. …“ werden Schritte, sonst Aufzählungspunkte (loose: auch „1 …“)
 export function richLines(text, loose) {

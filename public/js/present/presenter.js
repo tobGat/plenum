@@ -158,6 +158,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     const s = cur(), R = RENDER[s.type], sec = secOf(s);
     if (fresh) { chartReset(s.id); resetSegs(`${s.id}|`); resetRings(`:${s.id}`); }
     CH.ctx = s.id; CH.seq = 0;
+    if (!fresh && R.keepHost && R.keepHost(content, s, local[s.id])) return; // eingebettete Website nicht neu laden
     const snap = !fresh && R.snap ? R.snap(content) : null;
     const changed = (S.changed || []).includes(s.id);
     let body;

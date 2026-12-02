@@ -153,6 +153,7 @@ function render(fresh) {
   if (locked) body = html`${body}<div class="locknote anim" role="status">${ic('lock')}<span>${p.lock.max > 0 ? html`<b>Deine Antwort ist jetzt fixiert.</b> Du hast sie schon ${{ 1: 'einmal', 2: 'zweimal', 3: 'dreimal', 5: 'fünfmal' }[p.lock.max] || `${p.lock.max}-mal`} geändert. Bei der nächsten Aufgabe kannst du wieder mitmachen.` : html`<b>Deine Antwort ist gespeichert.</b> Sie lässt sich bei dieser Aufgabe nicht mehr ändern.`}</span></div>`;
   content.classList.toggle('locked', locked);
   content.classList.toggle('enter', !!fresh);
+  if (!fresh && !p.hidden && R.keep && R.keep(content, p.data)) return; // eingebettete Website nicht neu laden
   content.innerHTML = String(withGraphic(p.type === 'title' || p.hidden ? '' : shead(p.data.title, sec), body, p.type === 'title' ? null : p.graphic));
   if (fresh) { lastId = p.id; content.scrollTop = 0; }
   fit(content);

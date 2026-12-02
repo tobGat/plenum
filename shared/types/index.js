@@ -1,10 +1,10 @@
 // Registry aller Folientypen (Datenteil; Darstellung in public/js/types/)
-import { title, info, video, gap, lab, summary, sources } from './content.js';
+import { title, info, video, web, gap, lab, summary, sources } from './content.js';
 import { mc, truefalse, sort, order, match, short, puzzle, task } from './exercises.js';
 import { poll, scale, wordcloud, open } from './live.js';
 import { quiz, leaderboard } from './quiz.js';
 
-export const TYPE_LIST = [title, info, video, mc, truefalse, sort, order, match, short, gap, puzzle, task, poll, scale, wordcloud, open, quiz, leaderboard, lab, summary, sources];
+export const TYPE_LIST = [title, info, video, mc, truefalse, sort, order, match, short, gap, puzzle, task, web, poll, scale, wordcloud, open, quiz, leaderboard, lab, summary, sources];
 export const TYPES = Object.fromEntries(TYPE_LIST.map((t) => [t.type, t]));
 export const GROUPS = ['Inhalt', 'Aufgaben', 'Live'];
 // Aufgaben mit richtig/falsch: SELF_TYPES haben vorne eine Auswertung zum Umschalten; CHECK_TYPES zählen für die Ergebnisse je Kind
@@ -15,6 +15,7 @@ export const CHECK_TYPES = [...TYPE_LIST.filter((t) => t.selfCheck).map((t) => t
 export const SYNONYMS = {
   titel: 'title', titelfolie: 'title', intro: 'title', start: 'title', cover: 'title',
   information: 'info', infofolie: 'info', text: 'info', erklaerung: 'info', content: 'info', cards: 'info',
+  website: 'web', webseite: 'web', internetseite: 'web', link: 'web', url: 'web', browser: 'web', scratch: 'web',
   film: 'video', clip: 'video', youtube: 'video', videoclip: 'video', movie: 'video',
   multiple_choice: 'mc', multiplechoice: 'mc', single_choice: 'mc', choice: 'mc', auswahl: 'mc', frage: 'mc',
   true_false: 'truefalse', richtig_falsch: 'truefalse', richtigfalsch: 'truefalse', wahr_falsch: 'truefalse', tf: 'truefalse',

@@ -855,3 +855,66 @@ test('Ausschnitt eines Fotos (focus) bleibt erhalten, begrenzt und nur bei eigen
   assert.equal(g({ src: 'media:a', focus: 'oben' }).focus, undefined);
   assert.equal(g({ src: 'lib:buch', focus: { x: 1, y: 1 } }).focus, undefined);
 });
+
+test('Website-Folie: Adresse nur bei diesem Typ an die Geräte, Rahmen-Seite nur für eingetragene Adressen', async () => {
+  const { webInfo } = await import('../shared/types/content.js');
+  assert.deepEqual(webInfo('https://www.scratch.mit.edu/projects/editor/'), { url: 'https://www.scratch.mit.edu/projects/editor/', host: 'scratch.mit.edu', show: 'scratch.mit.edu/projects/editor' });
+  for (const bad of ['', 'javascript:alert(1)', 'file:///c:/x', 'https://localhost', 'kein link']) assert.equal(webInfo(bad), null, bad);
+
+  const P = await (await api('/import/parse', { method: 'POST', body: JSON.stringify({ text: JSON.stringify({ title: 'Scratch', slides: [
+    { type: 'Webseite', title: 'Mit Knopf', url: 'scratch.mit.edu/projects/editor', label: 'Scratch öffnen', intro: 'Baue ein Programm.', tasks: ['Katze bewegen'] },
+    { type: 'web', title: 'In der Folie', url: 'https://example.org/app?x=1&y="2"', embed: true },
+    { type: 'link', title: 'Platzhalter' },
+    { type: 'web', title: 'Kaputt', url: 'javascript:alert(1)' }] }) }) })).json();
+  assert.deepEqual(P.lesson.slides.map((s) => [s.type, s.url || '']), [['web', 'https://scratch.mit.edu/projects/editor'], ['web', 'https://example.org/app?x=1&y=%222%22'], ['web', '']], 'Synonyme, https ergänzt, ungültige Adresse fällt weg');
+  assert.ok(P.errors.some((e) => /Adresse der Website ist ungültig/.test(e)));
+  assert.ok(P.repairs.some((e) => /Platzhalter für eine Website/.test(e)));
+  const saved = await (await api('/import/commit', { method: 'POST', body: JSON.stringify({ lesson: P.lesson, mode: 'new' }) })).json();
+  assert.equal((await (await api('/lessons')).json()).find((x) => x.id === saved.id).todo, 1, 'Folie ohne Adresse gilt als unvollständig');
+
+  // QR-Code für den Beamer: nur für die Lehrkraft, nur gültige Adressen
+  assert.equal((await fetch(`${base}/api/host/qr/web?u=${encodeURIComponent('https://scratch.mit.edu')}`)).status, 403);
+  const qr = await api(`/qr/web?u=${encodeURIComponent('https://scratch.mit.edu')}`);
+  assert.equal(qr.status, 200); assert.match(await qr.text(), /^<svg/);
+  assert.equal((await api(`/qr/web?u=${encodeURIComponent('javascript:alert(1)')}`)).status, 400);
+
+  await emit(host, 'host:stop');
+  const st = await emit(host, 'host:present', { lessonId: saved.id });
+  const [knopf, rahmen, leer] = st.lesson.slides;
+  // Ohne laufende Folie mit „embed“ gibt es keine Rahmen-Seite
+  const none = await fetch(`${base}/web/${knopf.id}`);
+  assert.equal(none.status, 404); assert.match(none.headers.get('content-security-policy'), /frame-src 'none'/);
+  assert.equal((await fetch(`${base}/web/gibtsnicht`)).status, 404);
+  // Vorschau im Editor: nur die Lehrkraft darf eine Adresse mitgeben, alle anderen bekommen nur die Adresse der Folie
+  assert.equal((await fetch(`${base}/web/${knopf.id}?u=${encodeURIComponent('https://boese.example/x')}`)).status, 404);
+  const pv = await fetch(`${base}/web/vorschau?u=${encodeURIComponent('https://turbowarp.org/editor')}`, { headers: { cookie: `plenum_host=${TOKEN}` } });
+  assert.equal(pv.status, 200); assert.ok((await pv.text()).includes('<iframe src="https://turbowarp.org/editor"'));
+  const fr = await fetch(`${base}/web/${rahmen.id}`), body = await fr.text();
+  assert.equal(fr.status, 200);
+  assert.match(fr.headers.get('content-security-policy'), /default-src 'none'.*frame-src https: http:.*frame-ancestors 'self'/);
+  assert.ok(body.includes('<iframe src="https://example.org/app?x=1&amp;y=%222%22"') && /sandbox="[^"]*allow-scripts/.test(body) && !/allow-top-navigation/.test(body), body);
+  // Die Seiten von Plenum selbst dürfen weiterhin nichts von außen einbetten
+  assert.match((await fetch(`${base}/`)).headers.get('content-security-policy'), /frame-src 'self';/);
+
+  const a = await student('webAAAAAA');
+  assert.deepEqual(a.r.slide.data, { title: 'Mit Knopf', url: 'https://scratch.mit.edu/projects/editor', host: 'scratch.mit.edu', label: 'Scratch öffnen', intro: 'Baue ein Programm.', tasks: ['Katze bewegen'], embed: false });
+  host.emit('host:slide', rahmen.id); await wait(80);
+  const b = (await emit(a.s, 'join', { cid: 'webAAAAAA', proto: 1 })).slide;
+  assert.deepEqual([b.type, b.data.embed, b.data.url, b.hidden], ['web', true, 'https://example.org/app?x=1&y=%222%22', false]);
+  host.emit('host:slide', leer.id); await wait(80);
+  assert.deepEqual((({ url, embed }) => [url, embed])((await emit(a.s, 'join', { cid: 'webAAAAAA', proto: 1 })).slide.data), ['', false]);
+  await emit(host, 'host:stop');
+  assert.equal((await fetch(`${base}/web/${rahmen.id}`)).status, 404, 'nach der Präsentation gibt es die Rahmen-Seite nicht mehr');
+});
+
+test('Links in Texten: Adresse oder [Text](Adresse), nur http/https, nichts Eingeschleustes', async () => {
+  const { md } = await import('../public/js/core/dom.js');
+  const A = (href, text) => `<a class="tlink" href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  assert.equal(String(md('Öffne https://scratch.mit.edu/projects/editor. Dann **los**!')), `Öffne ${A('https://scratch.mit.edu/projects/editor', 'scratch.mit.edu/projects/editor')}. Dann <b>los</b>!`);
+  assert.equal(String(md('Siehe [Scratch](https://scratch.mit.edu/x?a=1&b=2) und www.geogebra.org/classic, ok?')), `Siehe ${A('https://scratch.mit.edu/x?a=1&amp;b=2', 'Scratch')} und ${A('https://www.geogebra.org/classic', 'geogebra.org/classic')}, ok?`);
+  assert.equal(String(md('(https://de.wikipedia.org/wiki/Wasser) „https://orf.at“')), `(${A('https://de.wikipedia.org/wiki/Wasser', 'de.wikipedia.org/wiki/Wasser')}) „${A('https://orf.at', 'orf.at')}“`);
+  for (const bad of ['[x](javascript:alert(1))', 'javascript:alert(1)', 'ftp://x.y/z', 'http://a', 'www.x', 'a@b.at']) assert.ok(!/<a /.test(String(md(bad))), bad);
+  assert.equal(String(md('<a href="https://x.at">x</a>')), `&lt;a href=&quot;${A('https://x.at', 'x.at')}&quot;&gt;x&lt;/a&gt;`, 'eingefügtes HTML bleibt Text');
+  const evil = String(md('[B](https://b.at/"onclick="x) [<img src=x>](https://c.at)'));
+  assert.ok(!/"onclick|<img/.test(evil) && (evil.match(/<a /g) || []).length === 2, evil);
+});

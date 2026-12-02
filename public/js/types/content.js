@@ -4,7 +4,7 @@ import { ic } from '../core/icons.js';
 import { chartBox, withChart, srcLine, colorOf, themeCols, gfxHtml, isPhoto } from '../core/parts.js';
 import { svgBar } from '../charts.js';
 import { CHART_COLORS } from '/shared/palette.js';
-import { gapAlts, videoInfo, fmtTime, cardIcon, cardColor } from '/shared/types/content.js';
+import { gapAlts, videoInfo, webInfo, fmtTime, cardIcon, cardColor } from '/shared/types/content.js';
 import { shuffled } from '/shared/types/common.js';
 import { takeDrop } from '../core/drag.js';
 
@@ -66,8 +66,8 @@ export const info = { host: (s, c) => infoBody(s, c), student: (d, c) => infoBod
 // Video: am Beamer zuerst nur ein Startbild – erst der Klick lädt das Video (bei YouTube also erst dann eine Verbindung dorthin).
 // Die Geräte der Klasse zeigen nur die Beobachtungsaufträge.
 const videoSide = (s, i0 = 1) => html`${s.intro ? html`<div class="card vintro anim" style="--i:${i0}">${richLines(s.intro)}</div>` : ''}
-  ${(s.tasks || []).length ? html`<div class="card vtasks anim" style="--i:${i0 + 1}"><div class="vt-h">${ic('eye')}Achte beim Video auf</div><ol>${s.tasks.map((t) => html`<li>${t}</li>`)}</ol></div>` : ''}
-  ${s.discussion ? html`<div class="hint anim" style="--i:${i0 + 2}">${ic('chat')}<span>${s.discussion}</span></div>` : ''}`;
+  ${(s.tasks || []).length ? html`<div class="card vtasks anim" style="--i:${i0 + 1}"><div class="vt-h">${ic('eye')}Achte beim Video auf</div><ol>${s.tasks.map((t) => html`<li>${md(t)}</li>`)}</ol></div>` : ''}
+  ${s.discussion ? html`<div class="hint anim" style="--i:${i0 + 2}">${ic('chat')}<span>${md(s.discussion)}</span></div>` : ''}`;
 export const video = {
   host(s, c) {
     const v = videoInfo(s.url, s.start, s.end), playing = !!c.local.play && !c.print && (v.kind === 'youtube' || v.kind === 'file');
@@ -93,6 +93,37 @@ export const video = {
   student: (d) => html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Das Video läuft vorne</h3><p>Schau zum Beamer${(d.tasks || []).length ? ' und achte auf die Fragen unten' : ''}.</p></div></div>${videoSide(d, 1)}`,
 };
 
+// Website: Die Klasse arbeitet auf einer Seite im Internet. Die Geräte zeigen Auftrag und Knopf (neuer Tab); mit „embed“ zusätzlich
+// die Seite selbst – über die Rahmen-Seite /web/<Folie>, damit die Seiten von Plenum weiterhin nichts von außen einbetten dürfen.
+const webSide = (s, i0 = 1) => html`${s.intro ? html`<div class="card vintro anim" style="--i:${i0}">${richLines(s.intro)}</div>` : ''}
+  ${(s.tasks || []).length ? html`<div class="card vtasks anim" style="--i:${i0 + 1}"><div class="vt-h">${ic('list')}So gehst du vor</div><ol>${s.tasks.map((t) => html`<li>${md(t)}</li>`)}</ol></div>` : ''}
+  ${s.discussion ? html`<div class="hint anim" style="--i:${i0 + 2}">${ic('chat')}<span>${md(s.discussion)}</span></div>` : ''}`;
+const webFrame = (id, url, title) => html`<iframe class="wframe" data-u="${url}" src="/web/${id}?u=${encodeURIComponent(url)}" title="${title}" allow="fullscreen"></iframe>`;
+export const web = {
+  host(s, c) {
+    const w = webInfo(s.url), showing = !!w && !!s.embed && !!c.local.show && !c.print;
+    const open = w ? html`<a class="vopen" href="${w.url}" target="_blank" rel="noopener">${ic('link')}Im Browser öffnen</a>` : '';
+    let stage;
+    if (!w) stage = html`<div class="vposter hold"><div class="vp-ic">${ic('globe')}</div><div class="vp-k">Website</div><div class="vp-t">${s.title}</div><div class="vp-s">${s.url ? 'Die Adresse ist ungültig' : 'Noch keine Adresse eingetragen'}${c.print ? '' : ' – im Editor bei dieser Folie einfügen'}.</div></div>`;
+    else if (showing) stage = webFrame(s.id, w.url, s.title);
+    else stage = html`<div class="vposter wposter"><img class="wqr" src="/api/host/qr/web?u=${encodeURIComponent(w.url)}" alt="QR-Code zur Website"><div class="vp-t">${s.label || w.host}</div><div class="vp-s vurl">${w.show}</div>
+      ${c.print ? '' : html`<div class="vp-s">Auf den Geräten der Klasse öffnet ein Knopf die Seite${s.embed ? ' – oder sie erscheint direkt in der Folie' : ' in einem neuen Tab'}.</div>${s.embed ? html`<button class="btn primary big" data-action="t:show">${ic('monitor')}Hier anzeigen</button>` : html`<a class="btn primary big" href="${w.url}" target="_blank" rel="noopener">${ic('link')}Im Browser öffnen</a>`}`}</div>`;
+    const bar = c.print || !w ? '' : html`<div class="vbar">${showing ? html`<button class="btn" data-action="t:hide">${ic('stop')}Website schließen</button>` : ''}${showing || s.embed ? open : ''}</div>`;
+    const has = !showing && !!(s.intro || (s.tasks || []).length || s.discussion);
+    return html`<div class="${has ? 'grid2 vgrid' : `vsolo${showing ? ' wide' : ''}`}"><div class="vstage anim">${stage}${bar}</div>${has ? html`<div>${webSide(s)}</div>` : ''}</div>`;
+  },
+  hostActions: { show(el, c) { c.local.show = true; c.render(); }, hide(el, c) { c.local.show = false; c.render(); } },
+  // Die eingebettete Seite bleibt stehen, solange sich nichts ändert – ein neues Zeichnen würde sie neu laden (und die Arbeit darin verwerfen)
+  keepHost: (el, s, local) => !!(local && local.show) && !!el.querySelector('iframe.wframe'),
+  keep: (el, d) => { const f = el.querySelector('iframe.wframe'); return !!f && !!d.embed && f.dataset.u === d.url; },
+  student(d, c) {
+    if (!d.url) return html`<div class="card anim lookfront">${ic('globe')}<div><h3>Die Website fehlt noch</h3><p>Deine Lehrkraft hat noch keine Adresse eingetragen.</p></div></div>${webSide(d, 1)}`;
+    const text = d.label || `${d.host} öffnen`, top = webSide({ ...d, discussion: '' }, 0), talk = d.discussion ? html`<div class="hint anim" style="--i:3">${ic('chat')}<span>${md(d.discussion)}</span></div>` : '';
+    if (d.embed) return html`${top}<div class="wembed anim" style="--i:2">${webFrame(c.p.id, d.url, d.title)}<div class="vbar"><span class="muted">Wird die Seite nicht angezeigt?</span><a class="vopen" href="${d.url}" target="_blank" rel="noopener noreferrer">${ic('link')}In eigenem Tab öffnen</a></div></div>${talk}`;
+    return html`${top}<div class="card anim wcard" style="--i:2">${ic('globe')}<div><h3>${d.host}</h3><p>Die Seite öffnet sich in einem neuen Tab. Lass diesen Tab offen – hier geht es danach weiter.</p><a class="btn primary big wopen" href="${d.url}" target="_blank" rel="noopener noreferrer">${ic('link')}${text}</a></div></div>${talk}`;
+  },
+};
+
 const GAP_RE = /(\[\[[^\]]+\]\])/g, isGap = (part) => /^\[\[[^\]]+\]\]$/.test(part);
 // Beamer: Lücken bleiben verdeckt, die Lehrkraft deckt zum Besprechen auf; darunter der Fortschritt der Klasse
 function gapHost(s, c) {
@@ -107,7 +138,7 @@ function gapHost(s, c) {
   });
   // Druck ohne Lösungen: Wortkasten wie auf den Geräten (Lösungswörter und zusätzliche Wörter, gemischt)
   const bank = c.print && !st.all ? html`<div class="wordbank static anim">${shuffled([...alts.map((a) => a[0]), ...(s.extra || [])], `druck${s.id}`).map((w) => html`<span class="wchip">${w}</span>`)}</div>` : '';
-  return withChart(s.chart, c.key, html`${s.tip ? html`<div class="tip anim">${ic('bulb')}<span>${s.tip}</span></div>` : ''}<div class="filltext anim" style="--i:1">${parts}</div>${bank}
+  return withChart(s.chart, c.key, html`${s.tip ? html`<div class="tip anim">${ic('bulb')}<span>${md(s.tip)}</span></div>` : ''}<div class="filltext anim" style="--i:1">${parts}</div>${bank}
     <div class="bar"><button class="btn" data-action="t:revealAll">${ic('eye')}Alle Lösungen zeigen</button><span class="gapprog muted">Die Klasse zieht die Wörter aus dem Wortkasten in die Lücken.</span></div>`, s.source);
 }
 const gapHostActions = { reveal(el, c) { (c.local.gap || (c.local.gap = {}))[el.dataset.i] = true; c.render(); }, revealAll(el, c) { (c.local.gap || (c.local.gap = {})).all = true; c.render(); } };
@@ -145,7 +176,7 @@ function gapStudent(d, c) {
   const foot = all
     ? html`<div class="fb ok anim">${ic('check')}<span><b>Alles richtig!</b> ${g.tries > 1 ? `Geschafft in ${g.tries} Versuchen.` : 'Gleich beim ersten Versuch.'}</span></div>`
     : html`<div class="bar"><button class="btn primary" data-action="t:check" ${open ? '' : 'disabled'}>${ic('check')}Prüfen</button><span class="muted">${g.tries && Object.keys(bad).length ? 'Falsche Wörter sind zurück im Wortkasten – versuch es noch einmal.' : okN ? `${okN} von ${n} richtig` : open ? 'Fertig eingesetzt? Dann prüfen.' : 'Ziehe die Wörter in die Lücken.'}</span></div>`;
-  return withChart(d.chart, c.key, html`${d.tip ? html`<div class="tip anim">${ic('bulb')}<span>${d.tip}</span></div>` : ''}${bank}<div class="filltext anim" style="--i:1">${parts}</div>${foot}`, d.source);
+  return withChart(d.chart, c.key, html`${d.tip ? html`<div class="tip anim">${ic('bulb')}<span>${md(d.tip)}</span></div>` : ''}${bank}<div class="filltext anim" style="--i:1">${parts}</div>${foot}`, d.source);
 }
 const gapFree = (g, id) => { for (const k of Object.keys(g.place)) if (String(g.place[k]) === String(id) && !g.ok[k]) delete g.place[k]; };
 const gapStudentActions = {
@@ -189,14 +220,14 @@ export const lab = {
         <label for="lab_from">Erster Wert <b>${labels[0]}</b></label><input id="lab_from" type="range" min="0" max="${Math.max(0, ch.labels.length - 2)}" step="1" value="${L.from}" data-change="t:labSet" data-k="from">
         <div class="bar"><button class="tgl${L.red ? ' on red' : ''}" data-action="t:labRed"><i></i>Alarmfarbe Rot</button><button class="btn" data-action="t:labReset">${ic('refresh')}Ehrliche Darstellung</button></div></div>
       ${vals.length >= 2 ? html`<div class="duo anim" style="--i:2"><div class="kpi"><small>Tatsächliche Veränderung ${labels[labels.length - 2]} → ${labels[labels.length - 1]}</small><b>${real > 0 ? '+' : ''}${fmt(real)} %</b></div><div class="kpi${manip ? ' alarm' : ''}"><small>So wirkt es im Diagramm</small><b>${manip ? `${fmt(vis)}-mal so hoch` : 'echtes Verhältnis'}</b></div></div>` : ''}
-      ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${s.task}</span></div>` : ''}</div></div>`;
+      ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}</div></div>`;
   },
   hostActions: {
     labSet(el, c) { (c.local.lab || (c.local.lab = {}))[el.dataset.k] = +el.value; c.render(); const f = document.getElementById(el.id); if (f) f.focus(); },
     labRed(el, c) { const L = c.local.lab || (c.local.lab = {}); L.red = !L.red; c.render(); },
     labReset(el, c) { c.local.lab = {}; c.render(); },
   },
-  student: (d) => html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Schaut nach vorne</h3>${d.task ? html`<p>${d.task}</p>` : ''}</div></div>`,
+  student: (d) => html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Schaut nach vorne</h3>${d.task ? html`<p>${md(d.task)}</p>` : ''}</div></div>`,
 };
 
 export const summary = {

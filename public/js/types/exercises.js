@@ -185,7 +185,7 @@ export const match = {
 // ---------- Kurzantwort ----------
 export const short = {
   host(s, c) {
-    const q = html`<div class="qbox anim">${md(s.question)}</div>`, hint = s.hint ? html`<div class="tip anim">${ic('bulb')}<span>${s.hint}</span></div>` : '';
+    const q = html`<div class="qbox anim">${md(s.question)}</div>`, hint = s.hint ? html`<div class="tip anim">${ic('bulb')}<span>${md(s.hint)}</span></div>` : '';
     if (c.prefs.eval) {
       const a = c.agg || { n: 0, ok: 0, wrong: [] };
       const rows = [eRow(s.answers[0], '✓ richtig', seg(`${s.id}|ok`, a.ok || 0, a.n, OKC, ''), `${a.ok || 0} von ${a.n || 0}`), ...(a.wrong || []).map((w, i) => eRow(w.text, '', seg(`${s.id}|w${i}`, w.n, a.n, NOCS[0], ''), `${w.n} von ${a.n}`))];
@@ -195,7 +195,7 @@ export const short = {
   },
   student(d, c) {
     const st = c.local.short ?? d.mine, done = st != null, ok = done && shortOk(d, st);
-    const q = html`<div class="qbox anim">${md(d.question)}</div>${d.hint ? html`<div class="tip anim">${ic('bulb')}<span>${d.hint}</span></div>` : ''}`;
+    const q = html`<div class="qbox anim">${md(d.question)}</div>${d.hint ? html`<div class="tip anim">${ic('bulb')}<span>${md(d.hint)}</span></div>` : ''}`;
     if (!done) return withChart(d.chart, c.key, html`${q}<form class="card wordform anim" data-action="t:send"><input class="field big" name="t" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Deine Antwort …" aria-label="Deine Antwort">
       <div class="formrow"><small class="muted">Du hast einen Versuch.</small><button class="btn primary">${ic('check')}Prüfen</button></div></form>`, d.source);
     return withChart(d.chart, c.key, html`${q}<div class="item anim ${ok ? 'ok' : 'no'}"><span class="inr">${ic(ok ? 'check' : 'x')}</span><div class="tx">Deine Antwort: <b>${st}</b></div></div>
@@ -225,7 +225,7 @@ function taskBody(s, c) {
   const n = s.tasks.length, nx = c.next;
   return html`<div class="bookhead anim"><span class="bk-ic">${ic('notebook')}</span><div><div class="bk-k">Arbeitsauftrag</div>${s.pages ? html`<div class="bk-p">${s.pages}</div>` : ''}</div></div>
     <div class="grid">${s.tasks.map((t, i) => html`<div class="card task anim" style="--i:${i + 1}"><div class="t-head">${t.label ? html`<span class="ue">${t.label}</span>` : ''}${t.page ? html`<span class="t-p">${t.page}</span>` : ''}<span class="chips">${formChips(t.form)}</span></div>${richLines(t.text, true)}</div>`)}</div>
-    ${s.note ? html`<div class="hint anim" style="--i:${n + 1}">${ic('bulb')}<span>${s.note}</span></div>` : ''}
+    ${s.note ? html`<div class="hint anim" style="--i:${n + 1}">${ic('bulb')}<span>${md(s.note)}</span></div>` : ''}
     ${nx ? html`<div class="next anim" style="--i:${n + 2}">${ic('arrow')}<span>${nx.type === 'gap' ? 'Danach vergleicht ihr eure Lösungen auf der nächsten Folie' : 'Danach geht es hier weiter'}: <b>${nx.title}</b></span></div>` : ''}`;
 }
 export const task = {

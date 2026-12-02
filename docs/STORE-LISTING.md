@@ -27,13 +27,13 @@ Jede Antwort zählt, auch die der Stillen. Eine Abstimmung zeigt, wie die Klasse
 
 EINE STUNDE MIT PLENUM
 • Einstieg: Wortwolke oder Umfrage holt das Vorwissen ab
-• Erarbeitung: Info-Folien, Arbeitsaufträge mit „Ich bin fertig“ und Aufgaben zur Selbstkontrolle
+• Erarbeitung: Info-Folien, Arbeitsaufträge mit „Ich bin fertig“, Aufgaben zur Selbstkontrolle – oder die Klasse arbeitet auf einer Website wie Scratch, die du auf einer Folie verlinkst
 • Sicherung: Multiple Choice, Richtig/Falsch, Zuordnen und Lückentext mit Ziehen und Ablegen
 • Austausch: Skalen und offene Antworten, die erst nach deiner Freigabe erscheinen
 • Abschluss: Quiz mit Countdown und Rangliste, Zusammenfassung
 
 BEITRETEN IN SEKUNDEN
-Die Schüler:innen öffnen einen kurzen Link oder scannen den QR-Code – ohne App, ohne Konto, ohne Anmeldung; bei Aufgaben und Quiz wählen sie einen Spitznamen. Plenum läuft im Browser der Laptops und Tablets, die in der Klasse ohnehin vorhanden sind. Alle Geräte im selben WLAN können mitmachen; die Klasse braucht dafür kein Internet.
+Die Schüler:innen öffnen einen kurzen Link oder scannen den QR-Code – ohne App, ohne Konto, ohne Anmeldung; bei Aufgaben und Quiz wählen sie einen Spitznamen. Plenum läuft im Browser der Laptops und Tablets, die in der Klasse ohnehin vorhanden sind. Alle Geräte im selben WLAN können mitmachen; die Klasse braucht dafür kein Internet (außer du lässt sie auf einer Website arbeiten).
 
 DU BEHÄLTST DIE FÜHRUNG
 • Alle Geräte zeigen die Folie, die gerade dran ist – oder die Klasse arbeitet im eigenen Tempo
@@ -46,16 +46,16 @@ LIVE-ERGEBNISSE
 Umfragen erscheinen als animierte Säulen-, Balken- oder Kreisdiagramme, auf Wunsch mit Vergleichswerten (zum Beispiel „Österreich“) oder als Experiment mit zwei Fassungen derselben Frage. Wortwolken bauen sich live auf, Skalen zeigen Mittelwert und Verteilung. Ein Diagramm-Labor macht sichtbar, wie Darstellungen täuschen können.
 
 IN WENIGEN MINUTEN VORBEREITET
-Im Editor baust du Lektionen aus 17 Folientypen – mit Live-Vorschau, Abschnitten, Diagrammdaten als Tabelle und Rückgängig. Oder du lässt einen KI-Chat deiner Wahl die Stunde vorbereiten, auf Wunsch passend zu eigenen Arbeitsblättern oder Unterlagen, die du im Chat anhängst: Plenum schreibt den Auftrag (Prompt), prüft und repariert die Antwort und zeigt dir vor dem Übernehmen, was neu ist. Plenum selbst sendet dabei nichts ins Internet.
+Im Editor baust du Lektionen aus 22 Folientypen – mit Live-Vorschau, Abschnitten, Diagrammdaten als Tabelle und Rückgängig. Oder du lässt einen KI-Chat deiner Wahl die Stunde vorbereiten, auf Wunsch passend zu eigenen Arbeitsblättern oder Unterlagen, die du im Chat anhängst: Plenum schreibt den Auftrag (Prompt), prüft und repariert die Antwort und zeigt dir vor dem Übernehmen, was neu ist. Plenum selbst sendet dabei nichts ins Internet.
 
 DESIGNS UND GRAFIKEN
-Neun Präsentationsdesigns – Standard, Klar, Nacht, Aurora, Tafel, Papier, Bunt, Blaupause und Kontrast – gelten am Beamer und auf den Geräten der Klasse. Die Titelfolie bekommt Motiv und Aufbau nach Wahl. Jede Folie kann eine Grafik tragen: eine der rund 40 mitgelieferten Illustrationen, ein Symbol oder ein eigenes Bild.
+Neun Präsentationsdesigns – Standard, Klar, Nacht, Aurora, Tafel, Papier, Bunt, Blaupause und Kontrast – gelten am Beamer und auf den Geräten der Klasse. Die Titelfolie bekommt Motiv und Aufbau nach Wahl. Jede Folie kann eine Grafik tragen: eine der rund 40 mitgelieferten Illustrationen, ein Symbol, ein eigenes Bild – oder ein freies Bild aus Wikimedia Commons oder Openverse, das du direkt in Plenum suchst; Urheber und Lizenz stehen automatisch darunter.
 
 ORDNUNG IN DER BIBLIOTHEK
 Lektionen nach Fach und Schulstufe filtern und sortieren, duplizieren, als .plenum-Datei weitergeben und per Doppelklick öffnen. Eine Beispiellektion mit echten Daten aus Österreich ist dabei.
 
 DATENSCHUTZ
-Kein Konto, keine Cloud, keine Werbung, kein Tracking. Alle Daten bleiben auf deinem Computer und im lokalen Netz. Nur wenn du auf einer Video-Folie ein verlinktes Video startest (z. B. von YouTube), lädt dein Computer es von dessen Anbieter – die Geräte der Klasse nie. Die Klasse braucht keine Namen – Spitznamen für das Quiz vergibt Plenum automatisch.
+Kein Konto, keine Cloud, keine Werbung, kein Tracking. Alle Daten bleiben auf deinem Computer und im lokalen Netz. Ins Internet geht nur, was du ausdrücklich nutzt: Ein verlinktes Video (z. B. von YouTube) lädt dein Computer nach deinem Klick von dessen Anbieter. Die Bildsuche sendet deinen Suchbegriff an Wikimedia Commons bzw. Openverse. Und nur über eine Website-Folie oder einen Link, den du selbst in einen Text schreibst, öffnen die Geräte der Klasse eine Seite im Internet – sonst laden sie nichts von dort. Die Klasse braucht keine Namen – Spitznamen für das Quiz vergibt Plenum automatisch.
 
 Plenum ist kostenlos und freie Software (GPL 3.0 oder später). Der Quellcode ist öffentlich: https://github.com/tobGat/plenum
 
@@ -79,13 +79,13 @@ Erste Veröffentlichung.
 8. Lückentext mit Ziehen und Ablegen aus einem Wortkasten
 9. Arbeitsaufträge mit „Ich bin fertig“ – du siehst, wie weit die Klasse ist
 10. Alle folgen der Folie vorne – oder arbeiten im eigenen Tempo
-11. Editor mit 17 Folientypen und Live-Vorschau
+11. Editor mit 22 Folientypen und Live-Vorschau
 12. Lektionen mit einem KI-Chat deiner Wahl erstellen und überarbeiten – auch passend zu eigenen Arbeitsblättern
-13. Neun Präsentationsdesigns und rund 40 Illustrationen, dazu eigene Bilder
+13. Neun Designs, rund 40 Illustrationen, eigene Bilder und Bildsuche in Wikimedia Commons und Openverse – mit Quellenangabe
 14. Stände speichern und in der nächsten Stunde weitermachen
 15. Bibliothek nach Fach und Schulstufe filtern und sortieren
 16. Folien als PDF: nur die Fragen, mit Lösungen oder mit den Ergebnissen der Klasse
-17. Videos (z. B. von YouTube) am Beamer – mit Beobachtungsaufträgen auf den Geräten der Klasse
+17. Videos am Beamer und Websites wie Scratch auf den Geräten der Klasse – jeweils mit Arbeitsaufträgen
 18. Tafelmodus für Klassen ohne Geräte: Aufgaben am Smartboard lösen, Glücksrad, Handzeichen zählen, Quiz in Teams
 19. Keine Cloud, kein Konto, keine Werbung, kein Tracking
 
@@ -120,7 +120,7 @@ Empfohlene Reihenfolge mit Bildunterschriften (je ≤ 200 Zeichen):
 5. Lückentext mit Wortkasten – „Wörter in die Lücken ziehen und selbst prüfen.“
 6. Quiz mit Auflösung und Rangliste – „Wiederholen mit Spannung.“
 7. Beitreten: Link und QR-Code – „In Sekunden dabei.“
-8. Editor mit Vorschau – „Lektionen aus 17 Folientypen bauen.“
+8. Editor mit Vorschau – „Lektionen aus 22 Folientypen bauen.“
 9. „Mit KI erstellen“ – „Die Stunde mit einem KI-Chat deiner Wahl vorbereiten.“
 10. Designs – „Neun Präsentationsdesigns für Beamer und Geräte.“
 
@@ -152,13 +152,15 @@ Diese Software wird unter der GNU General Public License, Version 3 oder (nach W
   schicken im lokalen Netz kurze Texte (Wortwolke, offene Antworten, Spitznamen); die Lehrkraft
   moderiert und gibt frei. Kein Austausch über das Internet, kein Kontakt zu Fremden.
 - Weitergabe des Standorts: **nein** · Käufe: **nein** · Werbung: **nein**
-- Uneingeschränkter Internetzugang oder Browser: **nein**
+- Uneingeschränkter Internetzugang oder Browser: **nein** – Plenum ist kein Browser. Eine Website-Folie öffnet genau die
+  Adresse, die die Lehrkraft eingetragen hat (im Browser des Geräts oder eingebettet in die Folie); es gibt keine
+  Adresszeile und keine freie Navigation. Fragt der Fragebogen nach Links zu Websites: **ja**, von der Lehrkraft festgelegt.
 
 ---
 
 ## Hinweise für die Zertifizierung (Feld „Notes for certification“, Englisch)
 
-Plenum is a classroom presentation tool. The teacher's PC runs a small local web server (TCP ports 3080–3089) so that students' laptops and tablets in the same network can take part in polls, exercises and quizzes through their browser. No account, no internet connection and no second device are required for testing:
+Plenum is a classroom presentation tool. The teacher's PC runs a small local web server (TCP ports 3080–3089) so that students' laptops and tablets in the same network can take part in polls, exercises and quizzes through their browser. No account, no internet connection and no second device are required for testing (internet is only used when the teacher plays a linked video, searches for free images or adds a "Website" slide):
 
 1. Start Plenum – a sample lesson ("Diagramme lesen & Umfragen durchschauen") is included.
 2. Click "Präsentieren".
