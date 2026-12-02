@@ -606,3 +606,183 @@ test('Port belegt → nächster Port im Bereich', async () => {
   assert.equal(S2.port, 3191);
   S2.close(); blocker.close();
 });
+
+test('Reihenfolge, Paare verbinden, Kurzantwort: Import, Antworten, Auswertung', async () => {
+  const { TYPES, resolveType, SELF_TYPES, CHECK_TYPES } = await import('../shared/types/index.js');
+  const { shortOk, mixed } = await import('../shared/types/exercises.js');
+  const { normalizeLesson } = await import('../shared/schema.js');
+  assert.deepEqual(['Reihenfolge', 'paare verbinden', 'Kurzantwort', 'matching'].map(resolveType), ['order', 'match', 'short', 'match']);
+  assert.ok(['order', 'match', 'short'].every((t) => SELF_TYPES.includes(t) && CHECK_TYPES.includes(t)));
+  assert.ok(CHECK_TYPES.includes('gap') && CHECK_TYPES.includes('quiz') && !SELF_TYPES.includes('gap'));
+  const { lesson: L, errors } = normalizeLesson({ title: 'T', slides: [
+    { type: 'order', title: 'O', question: 'Ordne.', items: ['a', 'b', 'c'] },
+    { type: 'match', title: 'M', question: 'Verbinde.', pairs: [{ left: 'l1', right: 'r1' }, { left: 'l2', right: 'r2' }, { left: 'l3', right: 'r3' }] },
+    { type: 'short', title: 'S', question: 'Wie viel?', answers: ['3,5 kg', 'dreieinhalb'] },
+    { type: 'order', title: 'zu kurz', question: 'Ordne.', items: ['a'] }] }, {});
+  assert.equal(L.slides.length, 3, 'Reihenfolge mit einem Eintrag fällt weg');
+  assert.ok(errors.length >= 1);
+  const [o, m, s] = L.slides;
+  // gemischt, aber nie in der richtigen Reihenfolge
+  for (const cid of ['a', 'b', 'c', 'd', 'e', 'f']) { const d = TYPES.order.toStudent(o, { cid }); assert.notDeepEqual(d.items.map((x) => x.i), [0, 1, 2]); assert.deepEqual(d.items.map((x) => x.i).sort(), [0, 1, 2]); }
+  assert.deepEqual(mixed([1], 'x'), [1]);
+  assert.equal(TYPES.order.accept(o, { order: [0, 1, 1] }), null, 'keine Anordnung');
+  assert.equal(TYPES.order.accept(o, { order: [0, 1] }), null);
+  assert.deepEqual(TYPES.order.accept(o, { order: [1, 0, 2] }), [1, 0, 2]);
+  const ao = TYPES.order.aggregate(o, { x: [0, 1, 2], y: [1, 0, 2], kaputt: 'nein' });
+  assert.deepEqual([ao.students, ao.done, ao.ok, ao.total, ao.items.map((i) => i.right)], [2, 2, 4, 6, [1, 1, 2]]);
+  assert.equal(TYPES.match.accept(m, { answers: [0, 0, 1] }), null);
+  assert.deepEqual(TYPES.match.aggregate(m, { x: [0, 2, 1] }).items.map((i) => i.right), [1, 0, 0]);
+  assert.deepEqual(TYPES.match.toStudent(m, { cid: 'q' }).left, ['l1', 'l2', 'l3']);
+  // Kurzantwort: Schreibweisen
+  for (const t of ['3,5 kg', '3.5 KG', ' 3,5  kg. ', 'Dreieinhalb']) assert.ok(shortOk(s, t), t);
+  for (const t of ['35 kg', '', '3,5']) assert.ok(!shortOk(s, t), t);
+  assert.equal(TYPES.short.accept(s, { text: '   ' }), null);
+  assert.equal(TYPES.short.accept(s, { text: ' 3,5   kg ' }), '3,5 kg');
+  const as = TYPES.short.aggregate(s, { a: '3.5 kg', b: '4', c: '4 ', d: '7' });
+  assert.deepEqual([as.n, as.ok, as.total, as.wrong.map((w) => [w.text, w.n])], [4, 1, 4, [['4', 2], ['7', 1]]]);
+});
+
+test('Rätsel: Kreuzworträtsel und Wortsuche – Gitter, Import, Antworten', async () => {
+  const { crossword, wordsearch, puzzleWord, puzzleOf, wsCells } = await import('../shared/puzzle.js');
+  const { TYPES, resolveType } = await import('../shared/types/index.js');
+  const { puzzleActive } = await import('../shared/types/exercises.js');
+  const { normalizeLesson } = await import('../shared/schema.js');
+  const { worksheetOf } = await import('../shared/handout.js');
+  assert.equal(puzzleWord(' Groß-Stadt 2 '), 'GROSSSTADT');
+  assert.equal(puzzleWord('Öl'), 'ÖL');
+  const sets = [['Verdunstung', 'Kondensation', 'Niederschlag', 'Wolke', 'Regen', 'Sonne', 'Grundwasser', 'Quelle', 'Fluss', 'Meer'], ['Geige', 'Bratsche', 'Cello', 'Kontrabass', 'Flöte', 'Oboe', 'Klarinette', 'Fagott', 'Trompete', 'Horn', 'Posaune', 'Pauke'], ['Nomen', 'Verb', 'Adjektiv', 'Artikel']];
+  for (const set of sets) {
+    const list = set.map((w) => ({ word: puzzleWord(w), clue: `Hinweis ${w}` }));
+    const c = crossword(list);
+    assert.deepEqual(c.skipped, [], `alle Wörter im Kreuzworträtsel: ${set[0]}`);
+    assert.ok(c.w <= 15 && c.h <= 15);
+    // jedes Wort liegt an seiner Stelle; kein Feld gehört zu keinem Wort
+    const used = new Set();
+    for (const e of c.entries) for (let k = 0; k < e.word.length; k++) { const x = e.x + (e.dir === 'a' ? k : 0), y = e.y + (e.dir === 'd' ? k : 0); assert.equal(c.rows[y][x], e.word[k]); used.add(`${x},${y}`); }
+    assert.equal(c.rows.flat().filter(Boolean).length, used.size);
+    // keine zufälligen Nachbarn: jede waagrechte/senkrechte Buchstabenfolge ab zwei Feldern ist ein Eintrag
+    const runs = (rows) => rows.flatMap((r) => r.map((ch) => ch || ' ').join('').split(' ').filter((t) => t.length > 1));
+    const cols = Array.from({ length: c.w }, (_, x) => c.rows.map((r) => r[x]));
+    assert.deepEqual([...runs(c.rows), ...runs(cols)].sort(), c.entries.map((e) => e.word).sort());
+    // Nummern: von links oben gezählt, ein Feld – eine Nummer
+    assert.deepEqual([...new Set(c.entries.map((e) => e.nr))], Array.from({ length: new Set(c.entries.map((e) => `${e.x},${e.y}`)).size }, (_, i) => i + 1));
+    assert.deepEqual(crossword(list), c, 'gleiche Wörter – gleiches Gitter');
+    const w = wordsearch(list);
+    assert.deepEqual(w.skipped, []);
+    assert.ok(w.size <= 14 && w.rows.length === w.size && w.rows.every((r) => r.length === w.size && r.every((ch) => /^[A-ZÄÖÜ]$/.test(ch))));
+    for (const p of w.placed) assert.equal(wsCells(p).map(([x, y]) => w.rows[y][x]).join(''), p.word);
+    assert.ok(w.placed.every((p) => p.dx >= 0 && (p.dx || p.dy > 0)), 'nur vorwärts lesbar');
+    assert.deepEqual(wordsearch(list), w);
+  }
+  // Import: Synonyme bestimmen die Art; unpassende Wörter fallen weg
+  assert.deepEqual(['Kreuzworträtsel', 'wortsuche', 'Rätsel'].map(resolveType), ['puzzle', 'puzzle', 'puzzle']);
+  const W = [{ word: 'Wolke', clue: 'am Himmel' }, { word: 'Regen', clue: 'fällt' }, { word: 'Sonne', clue: 'wärmt' }, { word: 'Meer', clue: 'salzig' }];
+  const r = normalizeLesson({ title: 'T', slides: [
+    { type: 'Wortsuche', title: 'A', words: [...W, { word: 'Zu langes Wort mit Leerzeichen', clue: 'x' }, { word: 'wolke', clue: 'doppelt' }] },
+    { type: 'puzzle', art: 'Kreuzworträtsel', title: 'B', words: [...W, { word: 'Xyz', clue: 'passt nirgends' }] },
+    { type: 'kreuzwort', title: 'C', words: W.map((x) => ({ word: x.word })) }] }, {});
+  const [a, b] = r.lesson.slides;
+  assert.equal(r.lesson.slides.length, 2, 'Kreuzworträtsel ohne Hinweise fällt weg');
+  assert.deepEqual([a.variant, a.words.length, b.variant, b.words.map((x) => x.word)], ['wordsearch', 4, 'crossword', ['Wolke', 'Regen', 'Sonne', 'Meer']]);
+  assert.ok(r.repairs.some((n) => /Xyz.*nicht ins Kreuzworträtsel/.test(n)) && r.repairs.some((n) => /doppelt/.test(n)));
+  assert.deepEqual(puzzleActive(b), [0, 1, 2, 3]);
+  // Antworten und Auswertung
+  const P = TYPES.puzzle;
+  assert.equal(P.accept(b, { answers: ['x'] }), null);
+  assert.deepEqual(P.accept(b, { answers: ['wolke', null, ' Sonne ', 5] }), ['WOLKE', null, 'SONNE', null]);
+  const ag = P.aggregate(b, { x: ['WOLKE', 'REGEN', 'SONNE', 'MEER'], y: ['WOLKE', null, 'FALSCH', null], z: [null, null, null, null] });
+  assert.deepEqual([ag.students, ag.done, ag.ok, ag.total, ag.items.map((i) => i.right)], [2, 1, 5, 8, [2, 1, 1, 1]]);
+  assert.equal(P.toStudent(b, {}).pz, puzzleOf(b));
+  // Arbeitsblatt
+  const ws = worksheetOf(r.lesson).blocks;
+  assert.deepEqual(ws.map((x) => [x.kind, x.nr, !!x.pz.ws, !!x.pz.cw]), [['wpuzzle', 1, true, false], ['wpuzzle', 2, false, true]]);
+});
+
+test('Fernbedienung: Kopplung, Rechte, Trennen', async () => {
+  const { createRemote, REMOTE_TTL, REMOTE_TRIES } = await import('../server/remote.js');
+  // Kopplung für sich: einmalig, läuft ab, sperrt nach Fehlversuchen
+  let t = 0; const R = createRemote({ now: () => t });
+  assert.equal(R.pair('x').error, 'expired', 'ohne offene Kopplung');
+  let o = R.open();
+  assert.match(o.code, /^\d{6}$/); assert.ok(o.key.length >= 20);
+  assert.deepEqual(R.pair('000000x'), { ok: false, error: 'wrong', left: REMOTE_TRIES - 1 });
+  const p = R.pair(` ${o.code.slice(0, 3)} ${o.code.slice(3)} `);
+  assert.ok(p.ok && p.secret.length >= 40 && R.check(p.secret) && !R.check(p.secret + 'x') && !R.check('') && !R.check(undefined));
+  assert.equal(R.pair(o.key).error, 'expired', 'Schlüssel gilt nur einmal');
+  o = R.open(); t = REMOTE_TTL + 1; assert.equal(R.pair(o.key).error, 'expired', 'abgelaufen');
+  o = R.open(); for (let i = 1; i < REMOTE_TRIES; i++) assert.equal(R.pair('nein').error, 'wrong');
+  assert.equal(R.pair('nein').error, 'locked'); assert.equal(R.pair(o.key).error, 'expired', 'nach der Sperre hilft auch der richtige Schlüssel nicht');
+  assert.ok(R.check(p.secret), 'eine misslungene neue Kopplung trennt das gekoppelte Gerät nicht');
+  R.close(); assert.ok(!R.check(p.secret));
+
+  // Im Dienst
+  const lesson = { title: 'Fern', slides: [{ type: 'title', title: 'Eins', notes: 'Begrüßung nicht vergessen' }, { type: 'wordcloud', title: 'Wolke', question: 'Ein Wort?', maxWords: 2, approval: true }, { type: 'quiz', title: 'Quiz', question: 'Q?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }], time: 20, points: 1000 }] };
+  const L = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson }) })).json();
+  const host = await conn(true); sockets.push(host);
+  await emit(host, 'host:stop');
+  assert.equal((await fetch(`${base}/remote`)).status, 200, 'die Seite selbst ist offen');
+  const phone = await conn(false); sockets.push(phone);
+  assert.deepEqual(await emit(phone, 'remote:pair', '123456'), { ok: false, error: 'none' }, 'ohne Präsentation keine Kopplung');
+  assert.equal((await emit(host, 'host:remoteOpen')).ok, false);
+  await emit(host, 'host:present', { lessonId: L.id });
+  assert.deepEqual(await emit(phone, 'remote:state'), { ok: false, error: 'closed' }, 'ungekoppelt keine Rechte');
+  assert.deepEqual(await emit(phone, 'remote:slide', 'next'), { ok: false, error: 'closed' });
+  assert.equal(await Promise.race([emit(phone, 'host:remoteOpen'), wait(300).then(() => 'TIMEOUT')]), 'TIMEOUT', 'ein Gerät kann die Kopplung nicht selbst öffnen');
+  const offer = await emit(host, 'host:remoteOpen');
+  const gotPaired = once(host, 'remote');
+  const pr = await emit(phone, 'remote:pair', offer.key);
+  assert.ok(pr.ok && pr.secret);
+  assert.deepEqual(await gotPaired, { paired: true });
+  let st = await emit(phone, 'remote:state');
+  assert.deepEqual([st.presenting, st.title, st.index, st.cur.title, st.cur.notes, st.slides.length], [true, 'Fern', 0, 'Eins', 'Begrüßung nicht vergessen', 3]);
+  // blättern: Beamer und Fernbedienung erfahren es
+  const moved = once(host, 'slideChanged'), changed = once(phone, 'remote:changed');
+  await emit(phone, 'remote:slide', 'next');
+  assert.equal((await moved).slideId, L.slides[1].id); assert.notEqual(await changed, 'TIMEOUT');
+  // Freigabe: Antworten ohne Spitznamen und Kennungen
+  const kid = await student('kind-fern-1');
+  await emit(kid.s, 'nick', 'Geheimname');
+  await emit(kid.s, 'submit', { slideId: L.slides[1].id, data: { words: ['Regen'] } });
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.mod.map((x) => [x.text, x.visible]), [['Regen', false]]);
+  assert.ok(!/Geheimname|kind-fern-1/.test(JSON.stringify(st)), 'weder Spitzname noch Gerätekennung');
+  await emit(phone, 'remote:moderate', { slideId: L.slides[1].id, action: 'show', key: st.cur.mod[0].key });
+  assert.equal((await emit(phone, 'remote:state')).cur.mod[0].visible, true);
+  assert.equal((await emit(phone, 'remote:moderate', { slideId: L.slides[1].id, action: 'löschen' })).ok, false);
+  // Quiz und „Alle folgen“; Auswertung wird ans Präsentationsfenster gereicht
+  await emit(phone, 'remote:slide', L.slides[2].id);
+  await emit(phone, 'remote:quiz', { slideId: L.slides[2].id, action: 'start' });
+  assert.equal((await emit(phone, 'remote:state')).cur.quiz.phase, 'ready');
+  assert.equal((await emit(phone, 'remote:quiz', { slideId: L.slides[2].id, action: 'reset' })).ok, false, 'Zurücksetzen bleibt dem Computer vorbehalten');
+  await emit(phone, 'remote:sync', false); assert.equal((await emit(host, 'host:state')).sync, false);
+  const ev = once(host, 'remoteEval'); await emit(phone, 'remote:eval'); assert.equal((await ev).slideId, L.slides[2].id);
+  // keine Rechte der Lehrkraft
+  assert.equal(await Promise.race([emit(phone, 'host:state'), wait(300).then(() => 'TIMEOUT')]), 'TIMEOUT');
+  assert.equal((await fetch(`${base}/api/host/lessons`, { headers: { cookie: `plenum_host=${pr.secret}` } })).status, 403);
+  // neu verbinden mit dem Geheimnis; ein fremdes Gerät mit falschem Geheimnis bleibt draußen
+  const withAuth = (remote) => new Promise((r) => { const s = ioc(base, { transports: ['websocket'], forceNew: true, auth: { remote } }); sockets.push(s); s.on('connect', () => r(s)); });
+  const again = await withAuth(pr.secret);
+  assert.equal((await emit(again, 'remote:state')).presenting, true);
+  const bad = await withAuth('falsch');
+  assert.equal((await emit(bad, 'remote:state')).error, 'closed');
+  // zweites Gerät mit demselben QR-Code: abgewiesen
+  assert.equal((await emit(bad, 'remote:pair', offer.key)).error, 'expired');
+  // neu koppeln ersetzt das alte Gerät
+  const offer2 = await emit(host, 'host:remoteOpen');
+  const kicked = once(phone, 'remote:closed');
+  const p2 = await emit(bad, 'remote:pair', offer2.code);
+  assert.ok(p2.ok); assert.notEqual(await kicked, 'TIMEOUT');
+  assert.equal((await emit(phone, 'remote:state')).error, 'closed'); assert.equal((await emit(bad, 'remote:state')).presenting, true);
+  // trennen am Computer, und: Ende der Präsentation beendet den Zugang
+  const closed = once(bad, 'remote:closed');
+  await emit(host, 'host:remoteClose');
+  assert.notEqual(await closed, 'TIMEOUT'); assert.equal((await emit(bad, 'remote:state')).error, 'closed');
+  const offer3 = await emit(host, 'host:remoteOpen'); const p3 = await emit(bad, 'remote:pair', offer3.key);
+  assert.equal((await emit(bad, 'remote:state')).presenting, true);
+  await emit(host, 'host:stop');
+  assert.equal((await emit(bad, 'remote:state')).error, 'closed');
+  await emit(host, 'host:present', { lessonId: L.id });
+  assert.equal((await emit(bad, 'remote:state')).error, 'closed', 'das Geheimnis gilt in der nächsten Präsentation nicht mehr');
+  assert.ok(!S.remote.check(p3.secret));
+  await emit(host, 'host:stop');
+});

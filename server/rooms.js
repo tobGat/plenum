@@ -1,6 +1,8 @@
 // Präsentationszustand: eine laufende Präsentation pro App (die Lehrkraft am eigenen PC).
 // Schülergeräte bekommen nur die aktuelle Folie (toStudent), Antworten laufen über die Typ-Registry.
-import { TYPES } from '../shared/types/index.js';
+import { TYPES, CHECK_TYPES } from '../shared/types/index.js';
+import { shortOk, puzzleActive } from '../shared/types/exercises.js';
+import { puzzleWord } from '../shared/puzzle.js';
 import { outline, fingerprint, sectionOf } from '../shared/schema.js';
 import { QUIZ_READY_MS } from '../shared/types/quiz.js';
 import { newId, hash, isObj, slug } from '../shared/util.js';
@@ -10,7 +12,7 @@ import { stateIsBoard } from './store.js';
 
 // Folientypen mit richtig/falsch: Für sie wählen die Kinder einen Spitznamen, und die Lehrkraft kann eine Auswertung je Spitzname speichern.
 // Umfrage, Skala, Wortwolke und offene Antworten bleiben ohne Zuordnung.
-export const NAMED_TYPES = ['mc', 'truefalse', 'sort', 'gap', 'quiz', 'leaderboard'];
+export const NAMED_TYPES = [...CHECK_TYPES, 'leaderboard'];
 
 export const PROTO = 1; // Protokollversion: passt sie nicht, laden Schülerseiten neu
 const MAX_CLIENTS = 150;
@@ -28,6 +30,9 @@ function shapeOk(s, v) {
     case 'wordcloud': return Array.isArray(v) && v.every((w) => typeof w === 'string');
     case 'open': return Array.isArray(v) && v.every((a) => isObj(a) && typeof a.text === 'string' && typeof a.id === 'string');
     case 'quiz': return isObj(v) && Number.isInteger(v.c) && v.c >= 0 && v.c < s.options.length;
+    case 'order': case 'match': { const k = (s.items || s.pairs).length; return Array.isArray(v) && v.length === k && v.every((x) => Number.isInteger(x) && x >= 0 && x < k); }
+    case 'short': return typeof v === 'string' && v.length > 0;
+    case 'puzzle': return Array.isArray(v) && v.length === s.words.length && v.every((x) => x === null || typeof x === 'string');
     case 'task': return v === true;
     case 'gap': return Array.isArray(v) && v.length === gapAlts(s.text).length && v.every((x) => x === null || typeof x === 'string');
     default: return false;
@@ -60,13 +65,13 @@ export function stateAggs(lesson, d, { extraWords = [] } = {}) {
   return { aggs, online: cids.size, changed, name: String((d && d.name) || 'Stand').slice(0, 60), savedAt: String((d && d.savedAt) || '') };
 }
 
-export function createRooms({ io, store, extraWords = () => [], maxChanges = () => 2 }) {
+export function createRooms({ io, store, extraWords = () => [], maxChanges = () => 2, onHost = null }) {
   let room = null;
   const sockS = () => io.sockets.adapter.rooms.get('s') || new Set();
   const online = () => (room && room.board ? 0 : sockS().size);
   const slideOf = (id) => room && room.lesson.slides.find((s) => s.id === id);
   const groupOf = (cid, sid) => (((room.order[cid] ?? 0) + parseInt(hash(sid), 36)) % 2 ? 'b' : 'a');
-  const toHost = (ev, d) => io.to('h').emit(ev, d);
+  const toHost = (ev, d) => { io.to('h').emit(ev, d); if (onHost) onHost(ev, d); }; // onHost: die Fernbedienung erfährt, dass sich etwas geändert hat
 
   // ---------- Tafelmodus (ohne Geräte) ----------
   // room.board = { teams: [Name …], turn, seq }. Eingaben kommen von der Lehrkraft-Seite und werden als anonyme, virtuelle
@@ -265,6 +270,23 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       else if (action === 'reset') { delete room.subs[sid]; delete room.meta[sid]; }
       change();
     },
+    // ---------- Fernbedienung ----------
+    // Verkleinerter Stand für das Smartphone der Lehrkraft: Folientitel, Notizen und Zahlen der aktuellen Folie; für die Freigabe
+    // die Antworten von Wortwolke und offenen Fragen. Keine Spitznamen, keine Kennungen von Geräten, keine Inhalte anderer Folien.
+    remoteState() {
+      if (!room) return { presenting: false };
+      const s = slideOf(room.slideId) || room.lesson.slides[0], def = TYPES[s.type], a = aggOf(s);
+      const cur = { id: s.id, type: s.type, label: def.label, title: s.title, notes: s.notes || '', self: !!(def.selfCheck && def.live), done: a && def.accept && s.type !== 'quiz' ? (a.done ?? a.n ?? a.students ?? 0) : null };
+      if (s.type === 'quiz') cur.quiz = { phase: (a && a.phase) || 'idle', n: (a && a.n) || 0 };
+      if (s.type === 'wordcloud' && a) cur.mod = (a.words || []).map((w) => ({ key: w.key, text: w.text, n: w.n, visible: !!w.visible, flagged: !!w.flagged }));
+      if (s.type === 'open' && a) cur.mod = (a.items || []).map((x) => ({ key: x.id, text: x.text, n: 1, visible: !!x.visible, flagged: !!x.flagged }));
+      return { presenting: true, title: room.lesson.title, board: !!room.board, sync: room.sync, online: online(), index: room.lesson.slides.indexOf(s), slides: room.lesson.slides.map((x) => ({ id: x.id, title: x.title })), cur };
+    },
+    remoteSlide(v) {
+      if (!room) return;
+      const L = room.lesson.slides, i = L.findIndex((x) => x.id === room.slideId), t = v === 'next' ? L[i + 1] : v === 'prev' ? L[i - 1] : slideOf(v);
+      if (t) api.setSlide(t.id);
+    },
     moderate(sid, action, key) {
       const s = slideOf(sid);
       if (!s || !['wordcloud', 'open'].includes(s.type)) return;
@@ -410,7 +432,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       const rows = [], guests = {}, name = (cid) => room.nicks[cid] || (guests[cid] || (guests[cid] = `Gast ${Object.keys(guests).length + 1}`));
       room.lesson.slides.forEach((s, idx) => {
         const subs = room.subs[s.id];
-        if (!subs || !['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(s.type)) return;
+        if (!subs || !CHECK_TYPES.includes(s.type)) return;
         const base = { no: idx + 1, slide: s.title, kind: TYPES[s.type].label };
         for (const [cid, v] of Object.entries(subs)) {
           const child = name(cid), add = (task, answer, right) => rows.push({ ...base, child, task, answer, right: !!right });
@@ -418,6 +440,10 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
           else if (s.type === 'quiz') add(s.question, s.options[v.c].text, s.options[v.c].correct);
           else if (s.type === 'truefalse') { const lab = s.labels || ['Richtig', 'Falsch']; v.forEach((a, i) => { if (a !== null) add(s.items[i].text, lab[a ? 0 : 1], a === s.items[i].correct); }); }
           else if (s.type === 'sort') { let k = 0; s.categories.forEach((cat, ci) => cat.items.forEach((text) => { const a = v[k++]; if (a !== null && a !== undefined && s.categories[a]) add(text, s.categories[a].name, a === ci); })); }
+          else if (s.type === 'order') v.forEach((x, i) => add(`Platz ${i + 1}`, s.items[x], x === i));
+          else if (s.type === 'match') v.forEach((x, i) => add(s.pairs[i].left, s.pairs[x].right, x === i));
+          else if (s.type === 'short') add(s.question, v, shortOk(s, v));
+          else if (s.type === 'puzzle') { const act = puzzleActive(s), ok = act.filter((i) => v[i] === puzzleWord(s.words[i].word)).length; add(s.variant === 'wordsearch' ? 'Wortsuche' : 'Kreuzworträtsel', `${ok} von ${act.length} Wörtern gefunden`, ok === act.length); }
           else if (s.type === 'gap') { const alts = gapAlts(s.text), ok = alts.filter((al, i) => typeof v[i] === 'string' && al.includes(v[i])).length; add('Lückentext', `${ok} von ${alts.length} Lücken richtig gefüllt`, ok === alts.length); }
         }
       });

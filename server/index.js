@@ -10,6 +10,7 @@ import compression from 'compression';
 import QRCode from 'qrcode';
 import { createStore } from './store.js';
 import { createRooms, stateAggs } from './rooms.js';
+import { createRemote } from './remote.js';
 import { parseImport, parseSeriesPlan } from './aiimport.js';
 import { normalizeLesson, withNewIds } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
@@ -40,7 +41,16 @@ export async function startServer(opts) {
   const app = express();
   const server = http.createServer(app);
   const io = new Server(server, { maxHttpBufferSize: 1e5 });
-  const rooms = createRooms({ io, store, extraWords: () => store.settings.extraWords || [], maxChanges: () => store.settings.maxChanges ?? 2 });
+  // Fernbedienung: gilt für eine Präsentation. Endet sie (oder beginnt eine andere Lektion), ist das Smartphone getrennt.
+  const remote = createRemote();
+  let remoteLesson = '', remoteTimer = null;
+  const closeRemote = () => { const was = remote.paired; remote.close(); remoteLesson = ''; io.to('r').emit('remote:closed'); io.socketsLeave('r'); if (was) io.to('h').emit('remote', { paired: false }); };
+  const onHost = (ev) => {
+    if (ev === 'room' && (!rooms.room || (remoteLesson && rooms.room.lesson.id !== remoteLesson))) { closeRemote(); return; }
+    if (!remote.paired || remoteTimer || ['saved', 'away', 'locked', 'players', 'board'].includes(ev)) return;
+    remoteTimer = setTimeout(() => { remoteTimer = null; io.to('r').emit('remote:changed'); }, 200); // gebündelt: viele Antworten, ein Hinweis
+  };
+  const rooms = createRooms({ io, store, extraWords: () => store.settings.extraWords || [], maxChanges: () => store.settings.maxChanges ?? 2, onHost });
   let port = firstPort;
 
   // ---------- Schutz des Lehrkraft-Bereichs ----------
@@ -61,6 +71,7 @@ export async function startServer(opts) {
   app.get('/preview', (req, res, next) => (authed(req.headers, req.socket.remoteAddress) ? next() : res.status(403).end()), hostPage('preview.html'));
   app.get('/print', (req, res, next) => (authed(req.headers, req.socket.remoteAddress) ? next() : res.status(403).end()), page('print.html'));
   app.get('/', page('index.html'));
+  app.get('/remote', page('remote.html')); // Fernbedienung der Lehrkraft: die Seite ist offen, steuern darf nur ein gekoppeltes Gerät
   // Eingebettete Bilder einer Lektion: für die Lehrkraft immer, für die Klasse nur, solange diese Lektion präsentiert wird
   app.get('/media/:lessonId/:mediaId', (req, res) => {
     const { lessonId, mediaId } = req.params;
@@ -226,7 +237,7 @@ export async function startServer(opts) {
   });
   api.get('/qr', async (req, res) => {
     const u = String(req.query.u || '');
-    if (!/^https?:\/\/[\w.:-]{3,60}\/?$/.test(u)) return fail(res, 400, 'Ungültige Adresse');
+    if (!/^https?:\/\/[\w.:-]{3,60}(\/?|\/remote#k=[\w-]{10,60})$/.test(u)) return fail(res, 400, 'Ungültige Adresse');
     res.type('image/svg+xml').send(await QRCode.toString(u, { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#0b1220', light: '#ffffff' } }));
   });
   api.post('/lessonsDir', (req, res) => {
@@ -289,6 +300,34 @@ export async function startServer(opts) {
       on('host:clearRoom', () => rooms.clearRoom());
       on('host:applyLesson', (id) => { const L = store.get(id); return L ? rooms.applyLesson(L) : { ok: false }; });
     }
+    // ---------- Fernbedienung (Smartphone der Lehrkraft) ----------
+    socket.data.remote = typeof hs.auth?.remote === 'string' ? hs.auth.remote : '';
+    const isRemote = () => !!rooms.room && remote.check(socket.data.remote);
+    if (isRemote()) socket.join('r');
+    if (isHost) {
+      // Kopplung öffnen: Schlüssel für den QR-Code und Code zum Eintippen – nur während einer Präsentation
+      on('host:remoteOpen', () => (rooms.room ? { ok: true, ...remote.open() } : { ok: false }));
+      on('host:remoteClose', () => { closeRemote(); });
+      on('host:remoteInfo', () => ({ ok: true, paired: remote.paired }));
+    }
+    on('remote:pair', (v) => {
+      if (!rooms.room) return { ok: false, error: 'none' };
+      const r = remote.pair(v);
+      if (!r.ok) return r;
+      io.to('r').emit('remote:closed'); io.socketsLeave('r'); // ein früher gekoppeltes Gerät verliert den Zugang
+      socket.data.remote = r.secret; socket.join('r');
+      remoteLesson = rooms.room.lesson.id;
+      io.to('h').emit('remote', { paired: true });
+      return r;
+    });
+    // Befehle der Fernbedienung: feste Liste, nur mit gültigem Geheimnis und laufender Präsentation
+    const rOn = (ev, fn) => on(ev, (...a) => (isRemote() ? fn(...a) : { ok: false, error: 'closed' }));
+    rOn('remote:state', () => rooms.remoteState());
+    rOn('remote:slide', (v) => rooms.remoteSlide(v));
+    rOn('remote:sync', (v) => rooms.setSync(v === true));
+    rOn('remote:quiz', (d) => (['start', 'stop', 'reveal'].includes(d?.action) ? rooms.quiz(d?.slideId, d.action) : { ok: false }));
+    rOn('remote:moderate', (d) => (['show', 'hide', 'showAll', 'hideAll'].includes(d?.action) ? rooms.moderate(d?.slideId, d.action, d?.key) : { ok: false }));
+    rOn('remote:eval', () => { io.to('h').emit('remoteEval', { slideId: rooms.room.slideId }); }); // „Auswertung zeigen“ schaltet das Präsentationsfenster um
     on('join', (d) => rooms.join(socket, d));
     on('goto', (sid) => rooms.goto(socket, sid));
     on('submit', (d) => rooms.submit(socket, d?.slideId, d?.data));
@@ -310,7 +349,7 @@ export async function startServer(opts) {
     attempt(firstPort, tries);
   });
 
-  return { server, io, store, rooms, get port() { return port; }, flush: () => rooms.flush(), close: () => { rooms.flush(); io.close(); server.close(); } };
+  return { server, io, store, rooms, remote, get port() { return port; }, flush: () => rooms.flush(), close: () => { rooms.flush(); io.close(); server.close(); } };
 }
 
 // Direktstart zum Entwickeln/Testen: node server/index.js

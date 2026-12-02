@@ -376,3 +376,6 @@ body.print .scrow{border:1px solid var(--line2)}
 .linkbtn{border:none;background:none;padding:0;font:inherit;font-weight:600;color:var(--c);text-decoration:underline;cursor:pointer}
 .pdfmerk{display:flex;align-items:center;gap:8px;margin:14px 0 0}.pdfmerk .ic{width:16px;height:16px}
 .pdfform.one{grid-template-columns:1fr}
+
+/* Fernbedienung koppeln */
+.rccode{font-family:var(--head);font-weight:700;font-size:38px;letter-spacing:.12em;color:var(--ink);background:var(--bg);border:var(--edge);border-radius:14px;padding:10px 18px;width:max-content;margin:4px 0 12px}

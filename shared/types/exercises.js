@@ -1,5 +1,6 @@
-// Aufgaben mit Selbstkontrolle (mc, truefalse, sort) und Arbeitsauftrag (task)
+// Aufgaben mit Selbstkontrolle (mc, truefalse, sort, order, match, short) und Arbeitsauftrag (task)
 import { F, shuffled, fp, okInt, changedAny, changedSlot } from './common.js';
+import { puzzleOf, puzzleWord, PUZZLE_MIN, PUZZLE_MAX } from '../puzzle.js';
 
 export const mc = {
   type: 'mc', label: 'Multiple Choice', icon: 'vote', group: 'Aufgaben', selfCheck: true, live: true,
@@ -82,6 +83,132 @@ export const sort = {
   },
   changes: changedSlot,
   fingerprint: (s) => fp(s.categories),
+};
+
+// ---------- Reihenfolge, Paare verbinden, Kurzantwort ----------
+// Mischen, ohne dass zufällig die richtige Reihenfolge herauskommt
+export function mixed(arr, seed) {
+  const a = shuffled(arr, seed);
+  return arr.length > 1 && a.every((x, i) => x === arr[i]) ? [...a.slice(1), a[0]] : a;
+}
+const isPerm = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => okInt(x, 0, n - 1)) && new Set(v).size === n;
+// Antwort = Anordnung [Index …]; richtig ist jede Stelle i mit v[i] === i
+function permAgg(n, subs) {
+  const items = Array.from({ length: n }, () => ({ right: 0, n: 0 }));
+  let students = 0, ok = 0, total = 0;
+  for (const v of Object.values(subs)) {
+    if (!isPerm(v, n)) continue;
+    students++; total += n;
+    v.forEach((x, i) => { items[i].n++; if (x === i) { items[i].right++; ok++; } });
+  }
+  return { items, students, done: students, ok, total };
+}
+
+export const order = {
+  type: 'order', label: 'Reihenfolge', icon: 'list', group: 'Aufgaben', selfCheck: true, live: true,
+  desc: '3–8 Einträge (Schritte, Ereignisse, Sätze) in die richtige Reihenfolge bringen. "items" steht in der RICHTIGEN Reihenfolge; die App mischt sie für die Klasse. Passt zu Abläufen, Zeitleisten, Versuchsschritten, Größenvergleichen.',
+  fields: [F.title, F.question,
+    { key: 'items', kind: 'strlist', label: 'Einträge in der richtigen Reihenfolge', min: 3, max: 8, itemMax: 120 },
+    F.explanation, F.source, F.notes],
+  sample: { type: 'order', title: 'Der Weg des Wassers', question: 'Bringe die Schritte in die richtige Reihenfolge.', items: ['Die Sonne erwärmt das Wasser.', 'Das Wasser verdunstet.', 'Es bilden sich Wolken.', 'Es regnet.'], explanation: 'Wärme lässt Wasser verdunsten; in der Höhe kühlt der Dampf ab und wird zu Tropfen.' },
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, items: mixed(s.items.map((text, i) => ({ i, text })), (ctx.cid || '') + s.id), explanation: s.explanation, source: s.source, mine: ctx.mine ?? null }),
+  accept: (s, d) => (d && isPerm(d.order, s.items.length) ? d.order.slice() : null),
+  aggregate: (s, subs) => permAgg(s.items.length, subs),
+  fingerprint: (s) => fp(s.items),
+};
+
+export const match = {
+  type: 'match', label: 'Paare verbinden', icon: 'link', group: 'Aufgaben', selfCheck: true, live: true,
+  desc: '3–8 Paare, die zusammengehören (Begriff – Erklärung, Vokabel – Übersetzung, Werk – Komponist, Rechnung – Ergebnis). Jedes "right" darf nur zu einem "left" passen; die App mischt die rechte Seite.',
+  fields: [F.title, F.question,
+    { key: 'pairs', kind: 'objlist', label: 'Paare', min: 3, max: 8, fields: [
+      { key: 'left', kind: 'text', label: 'Links', max: 60, required: true },
+      { key: 'right', kind: 'text', label: 'Rechts (gehört dazu)', max: 120, required: true }] },
+    F.source, F.notes],
+  sample: { type: 'match', title: 'Was gehört zusammen?', question: 'Verbinde jeden Begriff mit seiner Erklärung.', pairs: [{ left: 'Verdunstung', right: 'Wasser wird zu Dampf' }, { left: 'Kondensation', right: 'Dampf wird zu Tropfen' }, { left: 'Niederschlag', right: 'Regen, Schnee oder Hagel' }] },
+  repair(s, r, p) { const seen = new Set(); for (const x of s.pairs) { const k = String(x.right).trim().toLowerCase(); if (seen.has(k)) r.note(`${p}: „${x.right}“ steht rechts mehrfach – die Paare sind dann nicht eindeutig`); seen.add(k); } },
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, left: s.pairs.map((x) => x.left), right: mixed(s.pairs.map((x, i) => ({ i, text: x.right })), (ctx.cid || '') + s.id), source: s.source, mine: ctx.mine ?? null }),
+  accept: (s, d) => (d && isPerm(d.answers, s.pairs.length) ? d.answers.slice() : null),
+  aggregate: (s, subs) => permAgg(s.pairs.length, subs),
+  fingerprint: (s) => fp(s.pairs),
+};
+
+// Kurzantwort vergleichen: Groß-/Kleinschreibung, Leerzeichen, Schlusspunkt und Komma/Punkt in Zahlen sind egal
+const shortNorm = (t) => String(t ?? '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/(\d),(\d)/g, '$1.$2').replace(/[.!?]+$/, '').trim();
+export const shortOk = (s, text) => { const t = shortNorm(text); return !!t && (s.answers || []).some((a) => shortNorm(a) === t); };
+export const short = {
+  type: 'short', label: 'Kurzantwort', icon: 'target', group: 'Aufgaben', selfCheck: true, live: true,
+  desc: 'Frage mit einer eindeutigen kurzen Antwort (ein Wort, eine Zahl, ein Rechenergebnis), die die Klasse eintippt. "answers": alle gültigen Schreibweisen, die erste ist die Musterlösung (z. B. ["71 %", "71", "71 Prozent"]). Groß-/Kleinschreibung ist egal. Nicht für Sätze oder Meinungen.',
+  fields: [F.title, F.question,
+    { key: 'answers', kind: 'strlist', label: 'Gültige Antworten (die erste ist die Musterlösung)', min: 1, max: 5, itemMax: 60 },
+    F.hint, F.explanation, F.chart, F.source, F.notes],
+  sample: { type: 'short', title: 'Kurz gefragt', question: 'Bei wie viel Grad Celsius kocht Wasser auf Meereshöhe?', answers: ['100', '100 °C', '100 Grad'], explanation: 'Bei normalem Luftdruck siedet Wasser bei 100 °C.' },
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, hint: s.hint, answers: s.answers, explanation: s.explanation, chart: s.chart, source: s.source, mine: ctx.mine ?? null }),
+  accept(s, d) { const t = d && typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 60) : ''; return t || null; },
+  aggregate(s, subs) {
+    const v = Object.values(subs).filter((x) => typeof x === 'string'), wrong = {};
+    let ok = 0;
+    for (const t of v) { if (shortOk(s, t)) ok++; else { const k = shortNorm(t); (wrong[k] || (wrong[k] = { text: t, n: 0 })).n++; } }
+    return { n: v.length, students: v.length, done: v.length, ok, total: v.length, wrong: Object.values(wrong).sort((a, b) => b.n - a.n).slice(0, 6) };
+  },
+  fingerprint: (s) => fp(s.answers),
+};
+
+// ---------- Rätsel: Kreuzworträtsel oder Wortsuche ----------
+// Wörter, die im Gitter liegen (Index in s.words) – nur sie zählen
+export const puzzleActive = (s) => { const p = puzzleOf(s); return (p.cw ? p.cw.entries : p.ws.placed).map((e) => e.i).sort((a, b) => a - b); };
+export const puzzle = {
+  type: 'puzzle', label: 'Rätsel', icon: 'hash', group: 'Aufgaben', selfCheck: true, live: true,
+  desc: 'Kreuzworträtsel ("variant": "crossword") oder Wortsuche ("variant": "wordsearch") aus 4–12 Fachbegriffen der Stunde – gut zur Wiederholung am Ende. "word": genau EIN Wort mit 2–14 Buchstaben, ohne Leerzeichen und Bindestrich. "clue": kurze Umschreibung, die das Wort nicht nennt (beim Kreuzworträtsel Pflicht). Das Gitter baut Plenum selbst; für ein Kreuzworträtsel Wörter wählen, die Buchstaben gemeinsam haben.',
+  fields: [F.title, F.questionOpt,
+    { key: 'variant', kind: 'select', label: 'Art', options: [{ value: 'crossword', label: 'Kreuzworträtsel' }, { value: 'wordsearch', label: 'Wortsuche' }], default: 'crossword' },
+    { key: 'words', kind: 'objlist', label: 'Wörter', min: 4, max: 12, fields: [
+      { key: 'word', kind: 'text', label: 'Wort (ein Wort, 2–14 Buchstaben)', max: 24, required: true },
+      { key: 'clue', kind: 'text', label: 'Hinweis (Umschreibung)', max: 120, optional: true }] },
+    { key: 'hide', kind: 'bool', label: 'Wortsuche: nur die Hinweise zeigen, nicht die Wörter (schwerer)', default: false },
+    F.source, F.notes],
+  sample: { type: 'puzzle', title: 'Rätsel zum Schluss', variant: 'crossword', words: [{ word: 'Verdunstung', clue: 'Wasser wird zu unsichtbarem Dampf' }, { word: 'Wolke', clue: 'Viele kleine Tropfen am Himmel' }, { word: 'Regen', clue: 'Fällt in Tropfen vom Himmel' }, { word: 'Sonne', clue: 'Sie liefert die Wärme für den Kreislauf' }, { word: 'Quelle', clue: 'Hier tritt Grundwasser aus dem Boden' }] },
+  repair(s, r, p) {
+    const seen = new Set();
+    s.words = s.words.filter((x) => {
+      const w = puzzleWord(x.word);
+      if (w.length < PUZZLE_MIN || w.length > PUZZLE_MAX) { r.note(`${p}: „${x.word}“ passt nicht ins Rätsel (ein Wort mit ${PUZZLE_MIN}–${PUZZLE_MAX} Buchstaben) – entfernt`); return false; }
+      if (seen.has(w)) { r.note(`${p}: „${x.word}“ steht doppelt im Rätsel – einmal entfernt`); return false; }
+      seen.add(w); return true;
+    });
+    if (s.variant === 'crossword') {
+      const none = s.words.filter((x) => !String(x.clue || '').trim());
+      if (none.length) r.error(`${p}: Kreuzworträtsel – Hinweis fehlt bei ${none.map((x) => `„${x.word}“`).join(', ')}`);
+      // Wörter ohne gemeinsamen Buchstaben lassen sich nicht einfügen: entfernen, bis das Gitter aufgeht
+      for (let k = 0; k < 6; k++) {
+        const skip = puzzleOf(s).cw.skipped;
+        if (!skip.length) break;
+        r.note(`${p}: ${skip.map((i) => `„${s.words[i].word}“`).join(', ')} ließ sich nicht ins Kreuzworträtsel einfügen (kein gemeinsamer Buchstabe) – entfernt`);
+        s.words = s.words.filter((_, i) => !skip.includes(i));
+      }
+    } else if (s.hide && s.words.some((x) => !String(x.clue || '').trim())) { s.hide = false; r.note(`${p}: Wortsuche – nicht jedes Wort hat einen Hinweis, deshalb werden die Wörter gezeigt`); }
+    if (s.words.length < 3) r.error(`${p}: Rätsel braucht mindestens drei passende Wörter`);
+  },
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, variant: s.variant, hide: !!s.hide, pz: puzzleOf(s), source: s.source, mine: ctx.mine ?? null }),
+  // Antwort: je Wort das gefundene Wort (in Großbuchstaben) oder null
+  accept(s, d) {
+    if (!d || !Array.isArray(d.answers) || d.answers.length !== s.words.length) return null;
+    return d.answers.map((a) => (typeof a === 'string' ? puzzleWord(a).slice(0, PUZZLE_MAX) || null : null));
+  },
+  aggregate(s, subs) {
+    const act = puzzleActive(s), words = s.words.map((x) => puzzleWord(x.word)), items = s.words.map(() => ({ right: 0, n: 0 }));
+    let students = 0, done = 0, ok = 0, total = 0;
+    for (const v of Object.values(subs)) {
+      if (!Array.isArray(v)) continue;
+      const got = act.filter((i) => v[i] === words[i]);
+      if (!got.length) continue;
+      students++; total += act.length; ok += got.length;
+      act.forEach((i) => { items[i].n++; if (v[i] === words[i]) items[i].right++; });
+      if (got.length === act.length) done++;
+    }
+    return { items, students, done, ok, total };
+  },
+  fingerprint: (s) => fp(s.variant, s.words.map((x) => x.word)),
 };
 
 export const task = {

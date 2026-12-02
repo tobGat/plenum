@@ -425,3 +425,65 @@ nav .nb:disabled{opacity:.35;cursor:default;box-shadow:none}
 .locked .vopt,.locked [data-action="t:send"],.locked .sq-btns:has(.on) .sq-b,.locked .opt,.locked .choice{pointer-events:none}
 .locked .vopt:not(.sel),.locked [data-action="t:send"],.locked .sq-btns:has(.on) .sq-b:not(.on){opacity:.55}
 .lockbadge{background:#e2e8f0;color:#1e293b}
+
+/* Reihenfolge, Paare verbinden, Kurzantwort */
+.item.tap{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;grid-template-columns:auto 1fr}
+.item.tap:hover{border-color:var(--c)}
+.item.tap.on{border-color:var(--c);background:var(--c-s)}.item.tap.on .inr{background:var(--c);color:#fff}
+.inr.blank{background:none;border:2px dashed var(--line2)}
+.item .imk{font-size:20px;display:grid}.item.ok .imk{color:var(--ok)}.item.no .imk{color:var(--no)}
+.taphint{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--muted);font-size:15px}
+.taprow{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:14px}
+.matchgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px}
+.mcol{display:grid;gap:10px;align-content:start}
+.mcard{display:flex;align-items:center;gap:10px;min-height:52px;background:var(--surface);border:1px solid var(--line);border-radius:13px;padding:10px 14px;font-size:17px;line-height:1.35;text-align:left;color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.mcard.tap{font-family:inherit;cursor:pointer;width:100%;transition:border-color .15s,background .15s}
+.mcard.l{font-weight:600}
+.mcard.tap.on{border-color:var(--c);box-shadow:0 0 0 3px var(--c-s)}
+.mcard.tap.target:not(.set){border-style:dashed;border-color:var(--c)}
+.mcard.set{background:var(--c-s);border-color:var(--c-l)}
+.mnr{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font-weight:700;font-size:13px;font-family:var(--head)}
+.shortline{display:flex;align-items:center;gap:10px;border-bottom:3px solid var(--line2);padding:18px 6px 10px;color:var(--muted);font-size:17px;max-width:520px}
+.wordform .field.big{font-size:20px;padding:12px 14px}
+
+/* Rätsel: Kreuzworträtsel und Wortsuche */
+.pzwrap{display:grid;grid-template-columns:auto minmax(220px,1fr);gap:22px;align-items:start}
+.pz{--cs:min(40px,calc((min(100vw,880px) - 44px) / var(--n)));display:grid;grid-template-columns:repeat(var(--n),var(--cs));grid-auto-rows:var(--cs);gap:0;width:max-content;user-select:none}
+.pzwrap.host .pz{--cs:min(44px,calc(600px / max(var(--n),var(--m))))}
+.pzc{position:relative;display:grid;place-items:center;box-sizing:border-box;margin:0 -1px -1px 0;padding:0;border:1px solid var(--line2);background:var(--surface);color:var(--ink);font-family:var(--head);font-weight:700;font-size:calc(var(--cs) * .52);line-height:1;text-transform:uppercase}
+.pz.cw .pzc{border-color:#64748b}
+.pzc.blk{border:none;background:none;margin:0}
+button.pzc{cursor:pointer}
+.pzc i{position:absolute;left:2px;top:1px;font-style:normal;font-size:calc(var(--cs) * .26);font-weight:600;color:var(--muted)}
+.pzc.on{background:var(--c-s);box-shadow:inset 0 0 0 2px var(--c);z-index:1}
+.pzc.open{color:var(--ok-d)}
+.pz.ws .pzc{border-color:transparent;margin:0;border-radius:8px;font-weight:600}
+.pz.ws{padding:8px;background:var(--surface);border-radius:14px;box-shadow:var(--sh);border:var(--edge)}
+.pz.ws .pzc.hit{background:var(--ok-s);color:var(--ok-d);border-radius:0}
+.pz.ws .pzc.on{background:var(--c);color:#fff;box-shadow:none}
+.pzside{display:grid;gap:12px;align-content:start;min-width:0}
+.pzclues{display:grid;gap:12px;align-content:start}
+.pzclues h4,.pzwords h4{margin:0 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.pzclue{display:flex;align-items:flex-start;gap:9px;width:100%;text-align:left;font:inherit;font-size:16px;line-height:1.4;color:var(--text);background:none;border:1px solid transparent;border-radius:10px;padding:5px 8px}
+button.pzclue{cursor:pointer;background:var(--surface);border-color:var(--line);margin-bottom:5px}
+button.pzclue.on{border-color:var(--c);background:var(--c-s)}
+.pzclue b{flex:none;min-width:1.4em;font-family:var(--head);color:var(--c-d)}
+.pzclue span{flex:1}.pzclue small{color:var(--muted)}
+.pzclue em,.pzword em{font-style:normal;font-weight:700;color:var(--ok-d)}
+.pzclue .mk,.pzword .mk{color:var(--ok);font-size:18px;flex:none}
+.pzform{display:grid;gap:8px;padding:14px 16px}
+.pzform label{font-size:16px;line-height:1.4}
+.pzpat{font-family:var(--head);font-weight:700;font-size:20px;letter-spacing:.12em;color:var(--c-d)}
+.pzrow{display:flex;gap:10px}.pzrow .field{flex:1;min-width:0;text-transform:uppercase}
+.pzform .no,.taphint .no{color:var(--no)}
+.pzwords{display:grid;gap:4px;align-content:start}
+.pzword{display:flex;align-items:center;gap:9px;font-size:17px;line-height:1.35}
+.pzword i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c-l);margin:0 5px}
+.pzword.done>span{color:var(--muted)}.pzwords .pzword.done>span:not(:has(em)){text-decoration:line-through}
+@media (max-width:760px){.pzwrap:not(.host){grid-template-columns:1fr}.pzwrap:not(.host) .pz{margin:0 auto}}
+/* Rätsel am Beamer und an der Tafel: aus der Klasse lesbar */
+.pzwrap.host .pzword,.boardtask .pzword{font-size:24px;gap:12px}
+.pzwrap.host .pzclue,.boardtask .pzclue{font-size:21px}
+.pzwrap.host .pzclues h4,.pzwrap.host .pzwords h4,.boardtask .pzclues h4,.boardtask .pzwords h4{font-size:15px}
+.boardtask .pz{--cs:min(50px,calc(620px / max(var(--n),var(--m))))}
+.boardtask .taphint{font-size:19px}

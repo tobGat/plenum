@@ -145,6 +145,8 @@ export function normalizeLesson(input, opts = {}) {
     const type = resolveType(raw.type ?? raw.typ);
     if (!type) { r.error(`${p}: unbekannter Typ „${str(raw.type)}“ – übersprungen`); return; }
     if (type !== raw.type) r.note(`${p}: Typ „${str(raw.type)}“ als „${type}“ gelesen`);
+    // Rätsel: „Wortsuche“ als Typname oder deutsche Angaben bei „variant“/„art“ bestimmen die Art
+    if (type === 'puzzle') { const v = `${str(raw.variant ?? raw.art)} ${raw.variant == null && raw.art == null ? str(raw.type ?? raw.typ) : ''}`.toLowerCase(); raw = { ...raw, variant: /such|search|salat/.test(v) ? 'wordsearch' : 'crossword' }; }
     const def = TYPES[type];
     const sr = reporter();
     const s = { id: okId(raw.id) && !ids.has(raw.id) ? raw.id : newId('s'), type };

@@ -6,13 +6,13 @@ import { overlay, closeOv, ask, ovOpen } from '../core/overlay.js';
 import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, themeCols, withGraphic, awayBadge, lockBadge } from '../core/parts.js';
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
-import { TYPES } from '/shared/types/index.js';
+import { TYPES, SELF_TYPES, CHECK_TYPES } from '/shared/types/index.js';
 import { boardSession, showWheel, logBoard, boardLog, boardReport, boardTopic, endBoardSession } from './board.js';
 import { BOARD } from '../types/board.js';
 
-const SELF = ['mc', 'truefalse', 'sort'];
+const SELF = SELF_TYPES;
 // Tafelmodus: Diese Aufgaben werden direkt an der Tafel gelöst (mit der Darstellung der Schülergeräte)
-const BOARD_TASKS = ['mc', 'truefalse', 'sort', 'gap', 'task'];
+const BOARD_TASKS = ['mc', 'truefalse', 'sort', 'order', 'match', 'short', 'puzzle', 'gap', 'task'];
 
 export function createPresenter({ root, socket, api, info, onExit: leave, onNext, seriesId }) {
   let alive = true;
@@ -51,7 +51,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   const isBoard = () => !!(S && S.board);
   // Gibt es eine Auswertung je Kind bzw. Spitzname, die mit dem Beenden verloren ginge?
   const childResults = () => !!(window.plenumApp && window.plenumApp.exportPdf) && (isBoard() ? boardLog().some((r) => r.child)
-    : (S.players || []).length > 0 && S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type) && S.aggs[x.id] && (S.aggs[x.id].done || S.aggs[x.id].n || S.aggs[x.id].students)));
+    : (S.players || []).length > 0 && S.lesson.slides.some((x) => CHECK_TYPES.includes(x.type) && S.aggs[x.id] && (S.aggs[x.id].done || S.aggs[x.id].n || S.aggs[x.id].students)));
 
   root.innerHTML = String(html`<div id="app" class="present">
     <header id="hd"><div class="brand">${raw(logo())}<span class="chap" id="hchap"></span></div><div class="secpill" id="hsec"></div><div class="hspace"></div><div id="hroom"></div><div id="hnum"></div></header>
@@ -149,7 +149,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     }
     if (!own) return '';
     const a = S.aggs[s.id] || {}, done = a.done || 0, p = prefs[s.id] || {};
-    return html`<div class="stats" id="stats"><div class="stat">${ring(S.online ? done / S.online : 0, `pr:${s.id}`, 42)}<div><b>${done}</b> von ${S.online}<small>${s.type === 'task' ? 'fertig' : s.type === 'gap' ? 'haben alle Lücken richtig' : SELF.includes(s.type) ? 'fertig' : 'haben geantwortet'}</small></div></div>
+    return html`<div class="stats" id="stats"><div class="stat">${ring(S.online ? done / S.online : 0, `pr:${s.id}`, 42)}<div><b>${done}</b> von ${S.online}<small>${s.type === 'task' ? 'fertig' : s.type === 'gap' ? 'haben alle Lücken richtig' : s.type === 'puzzle' ? 'haben alles gefunden' : SELF.includes(s.type) ? 'fertig' : 'haben geantwortet'}</small></div></div>
       ${SELF.includes(s.type) && a.total ? html`<div class="stat plain"><div><span class="big">${fmt((a.ok / a.total) * 100)} %</span><small>im Schnitt richtig</small></div></div>` : ''}
       <div class="stat-actions">${SELF.includes(s.type) ? html`<button class="btn${p.eval ? ' primary' : ''}" data-action="eval">${ic(p.eval ? 'arrowl' : 'bars')}${p.eval ? 'Zurück zur Aufgabe' : 'Auswertung zeigen'}</button>` : ''}<button class="btn" data-action="reset">${ic('refresh')}Zurücksetzen</button></div></div>`;
   }
@@ -184,7 +184,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
         ${onQuiz ? html`<button class="hbtn teambadge" data-action="nextTeam" title="Dieses Team ist dran – antippen, um zum nächsten Team zu wechseln">${ic('users')}<span>Dran: <b>${teams[S.board.turn]}</b></span></button>` : ''}
         ${sess && sess.students.length ? html`<button class="hbtn hprimary" data-action="wheel" title="Glücksrad: Wer kommt an die Tafel? (Taste G)">${ic('refresh')}<span>Wer ist dran?</span></button>${sess.current ? html`<span class="whobadge" title="Zuletzt gezogen">${ic('user')}<b>${sess.current}</b></span>` : ''}` : ''}
         <button class="hbtn${S.slot ? ' saved' : ''}" data-action="states" title="Stand speichern oder laden">${ic('save')}<span>${S.slot ? S.slot.name : 'Speichern'}</span></button>
-        <button class="hbtn" data-action="moderation" title="Moderationsfenster (z. B. am Laptop, während die Tafel die Folie zeigt)">${ic('settings')}<span>Moderation</span></button>
+        <button class="hbtn" data-action="moderation" title="Moderationsfenster (z. B. am Laptop, während die Tafel die Folie zeigt)">${ic('settings')}<span>Moderation</span></button>${remoteBtn()}
         <button class="hbtn" data-action="full" title="${full ? 'Vollbild beenden (F11 oder Esc)' : 'Vollbild (F11)'}" aria-label="${full ? 'Vollbild beenden' : 'Vollbild'}" aria-pressed="${full ? 'true' : 'false'}">${ic(full ? 'shrink' : 'expand')}</button>
         <button class="hbtn" data-action="exit" title="Präsentation beenden">${ic('x')}</button>`);
       return;
@@ -192,7 +192,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     $('hroom').innerHTML = String(html`<span class="livebadge"><span class="pulse"></span><b>${S.online}</b> online</span>${awayBadge(S.away)}${lockBadge(S.locked)}
       <button class="hbtn" data-action="join" title="Link und QR-Code zum Mitmachen">${ic('qr')}<span>Beitreten</span></button>
       <button class="hbtn${S.slot ? ' saved' : ''}" data-action="states" title="${S.slot ? `Stand „${S.slot.name}“ – wird automatisch gespeichert${savedAt ? `, zuletzt um ${new Date(savedAt).toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' })}` : ''}` : 'Stand speichern oder laden'}">${ic('save')}<span>${S.slot ? S.slot.name : 'Speichern'}</span></button>
-      <button class="hbtn" data-action="moderation" title="Moderationsfenster (z. B. am Laptop, während der Beamer die Folie zeigt)">${ic('settings')}<span>Moderation</span></button>
+      <button class="hbtn" data-action="moderation" title="Moderationsfenster (z. B. am Laptop, während der Beamer die Folie zeigt)">${ic('settings')}<span>Moderation</span></button>${remoteBtn()}
       <button class="hbtn tglh${S.sync ? ' on' : ''}" data-action="sync" title="Alle Geräte zeigen dieselbe Folie wie vorne"><span class="sw"></span><span>Alle folgen</span></button>
       <button class="hbtn" data-action="full" title="${full ? 'Vollbild beenden (F11 oder Esc)' : 'Vollbild – am Beamer ist nur Plenum zu sehen (F11)'}" aria-label="${full ? 'Vollbild beenden' : 'Vollbild'}" aria-pressed="${full ? 'true' : 'false'}">${ic(full ? 'shrink' : 'expand')}</button>
       <button class="hbtn" data-action="exit" title="Präsentation beenden">${ic('x')}</button>`);
@@ -215,6 +215,30 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 
+  // ---------- Fernbedienung (Smartphone der Lehrkraft) ----------
+  let remotePaired = false;
+  socket.emit('host:remoteInfo', (r) => { if (r && r.paired) { remotePaired = true; renderRoom(); } });
+  const remoteBtn = () => html`<button class="hbtn${remotePaired ? ' saved' : ''}" data-action="remote" title="${remotePaired ? 'Fernbedienung ist verbunden – anklicken zum Trennen' : 'Präsentation mit dem Smartphone steuern'}">${ic('phone')}<span>${remotePaired ? 'Fernbedienung verbunden' : 'Fernbedienung'}</span></button>`;
+  async function showRemote() {
+    if (remotePaired) {
+      if (await ask('Fernbedienung trennen?', 'Das Smartphone kann die Präsentation dann nicht mehr steuern. Du kannst es jederzeit neu koppeln.', { ok: 'Trennen', danger: true })) socket.emit('host:remoteClose');
+      return;
+    }
+    try { Object.assign(info, await api('/info')); } catch { /* alte Daten verwenden */ }
+    const base = joinUrl();
+    if (!base) { toast('Dieser Computer ist mit keinem Netzwerk verbunden.', 'err'); return; }
+    const r = await new Promise((res) => socket.emit('host:remoteOpen', (x) => res(x || { ok: false })));
+    if (!r.ok) { toast('Die Fernbedienung lässt sich gerade nicht koppeln.', 'err'); return; }
+    const u = `${base}/remote#k=${r.key}`;
+    overlay(html`<div class="ov-ic">${ic('phone')}</div><h2>Fernbedienung koppeln</h2>
+      <div class="joinbox"><div class="jl"><p class="ov-sub">Scanne den QR-Code mit <b>deinem</b> Smartphone. Es steuert dann diese Präsentation: blättern, Notizen lesen, Auswertung und Quiz, Antworten freigeben.</p>
+        <p class="ov-sub">Ohne Kamera: am Smartphone <b>${base.replace('http://', '')}/remote</b> öffnen und diesen Code eintippen:</p>
+        <div class="rccode" aria-label="Code">${r.code.slice(0, 3)} ${r.code.slice(3)}</div>
+        <div class="ov-net">${ic('lock')}Der Code gilt ${Math.round(r.ttl / 60000)} Minuten und nur für das erste Gerät, das sich verbindet. Meldet Plenum „Fernbedienung verbunden“, ohne dass es dein Smartphone ist: oben anklicken und trennen.</div>
+        <div class="ov-net">${ic('wifi')}Das Smartphone muss im selben Netzwerk (WLAN) sein wie dieser Computer.</div></div>
+      <div class="jq"><img class="qrimg" src="/api/host/qr?u=${encodeURIComponent(u)}" alt="QR-Code zum Koppeln der Fernbedienung"></div></div>
+      <div class="ov-actions"><button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
+  }
   // ---------- Steuerung ----------
   // Tafelmodus: Mit jeder neuen Folie ist niemand mehr „dran“ – das Glücksrad wird für jede Aufgabe neu gedreht
   const clearWho = () => { const ss = boardSession(); if (ss) ss.current = ''; };
@@ -242,7 +266,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
       overlay(html`<div class="ov-ic">${ic('save')}</div><h2>Stand speichern</h2><p class="ov-sub">Sichert Folie, Abstimmungen und Ergebnisse – zum Beispiel für jede Klasse einen eigenen Stand. Mit Namen wird danach laufend automatisch gespeichert.</p>
         <form class="saveform" data-action="saveState"><input class="field" name="n" maxlength="40" required placeholder="Name, z. B. Klasse 4a" value="${S.slot ? S.slot.name : ''}" aria-label="Name des Stands"><button class="btn primary">${ic('save')}Speichern</button></form>
         <div class="slots-h">Gespeicherte Stände dieser Lektion</div><div class="slots">${rows.length ? rows : html`<div class="slot-empty">Noch keine gespeicherten Stände.</div>`}</div>
-        <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() ? (boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : '') : S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type)) ? html`<button class="btn" data-action="childPdf" title="Aufgaben und Quizfragen: richtig oder falsch je Spitzname. Umfragen, Skalen, Wortwolken und offene Antworten bleiben anonym.">${ic('users')}Ergebnisse je Spitzname (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
+        <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() ? (boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : '') : S.lesson.slides.some((x) => CHECK_TYPES.includes(x.type)) ? html`<button class="btn" data-action="childPdf" title="Aufgaben und Quizfragen: richtig oder falsch je Spitzname. Umfragen, Skalen, Wortwolken und offene Antworten bleiben anonym.">${ic('users')}Ergebnisse je Spitzname (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
     });
   }
   const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); } };
@@ -269,6 +293,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     pdfResults: async () => { closeOv(); const { showPdfExport } = await import('../editor/pdf.js'); showPdfExport({ api, lessonId: S.lesson.id, title: S.lesson.title, live: true, preset: { variant: 'results', state: '_live' } }); },
     copy: async (el) => { if (await copyText(joinUrl())) el.innerHTML = String(html`${ic('check')}Kopiert`); else toast('Kopieren nicht möglich – den Link bitte abschreiben', 'err'); },
     testStudent: () => { window.open(`http://127.0.0.1:${info.port}/`, '_blank', 'width=420,height=860'); },
+    remote: showRemote,
     moderation: () => { window.open('/host#/moderation', 'plenum-moderation', 'width=1100,height=760'); },
     eval: () => { const s = cur(), p = prefs[s.id] || (prefs[s.id] = {}); p.eval = !p.eval; resetSegs(`${s.id}|`); refresh(); },
     // Tafelmodus
@@ -312,7 +337,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
         return socket.emit('host:stop', () => (nextOptions().length ? askNext(true) : onExit()));
       }
       // Mit Geräten: Spitznamen gibt es nur, solange die Präsentation läuft – die Auswertung je Spitzname vorher anbieten
-      if (!isBoard() && window.plenumApp && window.plenumApp.exportPdf && (S.players || []).length && S.lesson.slides.some((x) => ['mc', 'truefalse', 'sort', 'gap', 'quiz'].includes(x.type) && S.aggs[x.id] && (S.aggs[x.id].done || S.aggs[x.id].n || S.aggs[x.id].students))) {
+      if (!isBoard() && window.plenumApp && window.plenumApp.exportPdf && (S.players || []).length && S.lesson.slides.some((x) => CHECK_TYPES.includes(x.type) && S.aggs[x.id] && (S.aggs[x.id].done || S.aggs[x.id].n || S.aggs[x.id].students))) {
         const go = await new Promise((res) => { const box = overlay(html`<h2>Präsentation beenden?</h2><p class="ov-sub">Die Geräte der Klasse werden getrennt. Der Stand bleibt gespeichert – die Spitznamen aber nicht: Die Auswertung je Spitzname lässt sich nur jetzt noch speichern.</p><div class="ov-actions"><button class="btn" data-x="0">Abbrechen</button><span class="bs-go"><button class="btn" data-x="pdf">${ic('users')}Ergebnisse je Spitzname (PDF)</button><button class="btn primary" data-x="1">Beenden</button></span></div>`, { onclose: () => res('0') }); box.addEventListener('click', (e) => { const b = e.target.closest('[data-x]'); if (b) res(b.dataset.x); }); });
         if (go === 'pdf') return actions.childPdf();
         closeOv();
@@ -396,6 +421,8 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     on('slideChanged', (d) => { if (S && d.slideId !== S.slideId) { clearWho(); S.slideId = d.slideId; S.locked = 0; render(); } }),
     on('syncChanged', (d) => { if (S) { S.sync = d.sync; renderRoom(); } }),
     on('board', (b) => { if (S) { S.board = b; render(); } }),
+    on('remote', (d) => { const was = remotePaired; remotePaired = !!(d && d.paired); if (remotePaired && !was) { if (document.querySelector('#ov .rccode')) closeOv(); toast('Fernbedienung verbunden.'); } else if (was && !remotePaired) toast('Fernbedienung getrennt.'); if (S) renderRoom(); }),
+    on('remoteEval', (d) => { const s = S && cur(); if (s && d && d.slideId === s.id && SELF.includes(s.type) && !isBoard()) actions.eval(); }),
   ];
 
   window.plenumApp?.setPresenting?.(true);

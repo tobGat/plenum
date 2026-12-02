@@ -54,7 +54,7 @@ function materialBlock(material, use = 'buch', mode = 'create') {
     : use === 'orient'
       ? [`${look} Übernimm daraus Thema, Fachbegriffe, Niveau und typische Beispiele.`, 'Erstelle eigene Erklärungen und Aufgaben: Die Stunde soll ohne das Material funktionieren, verweise nicht auf das Material.', own, nums, none]
       : [`${look} Thema, Fachbegriffe, Beispiele, Reihenfolge und Schwierigkeitsgrad der Stunde richten sich danach.`, tasks,
-        'Ergänze passende interaktive Folien zum Material: Verständnisfragen (mc, truefalse), Zuordnungen, Lückentexte, Umfragen zum Thema und ein kurzes Quiz.', own, nums, none];
+        'Ergänze passende interaktive Folien zum Material: Verständnisfragen (mc, truefalse, short), Zuordnungen, Paare (match), Reihenfolgen (order), Lückentexte, ein Rätsel mit den Fachbegriffen (puzzle), Umfragen zum Thema und ein kurzes Quiz.', own, nums, none];
   return ['MATERIAL:', `Ich hänge dir in diesem Chat Material an (Fotos, Scans, Screenshots oder PDF)${desc ? `: ${desc}` : '.'}`, '', 'So nutzt du das Material:', ...rules.map((r, i) => `${i + 1}. ${r}`)].join('\n');
 }
 

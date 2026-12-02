@@ -7,7 +7,7 @@ import { initOverlay } from '../core/overlay.js';
 import { shead, colorOf, animWidths, resetSegs, resetRings, applyTheme, withGraphic, lookUp } from '../core/parts.js';
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
-import { TYPES } from '/shared/types/index.js';
+import { TYPES, SELF_TYPES } from '/shared/types/index.js';
 import { hash } from '/shared/util.js';
 const hnum = (s) => parseInt(hash(s), 36) >>> 0; // hash() liefert Base-36-Text
 
@@ -50,6 +50,9 @@ function demo(s) {
       case 'quiz': d = { choice: pickBiased(s.options.length, s.options.findIndex((o) => o.correct)) }; ctx.now = qMeta.startedAt + R() * s.time * 1000; break;
       case 'truefalse': d = { answers: s.items.map((it) => (R() < 0.72 ? it.correct : !it.correct)) }; break;
       case 'sort': { const cats = s.categories.length; d = { answers: flatSort(s).map((c) => (R() < 0.7 ? c : Math.floor(R() * cats))) }; break; }
+      case 'order': case 'match': { const n = (s.items || s.pairs).length, p = Array.from({ length: n }, (_, i) => i); if (R() > 0.55) { const a = Math.floor(R() * n), b = (a + 1 + Math.floor(R() * (n - 1))) % n; [p[a], p[b]] = [p[b], p[a]]; } d = s.type === 'order' ? { order: p } : { answers: p }; break; }
+      case 'puzzle': d = { answers: s.words.map((w) => (R() < 0.7 ? w.word : null)) }; break;
+      case 'short': d = { text: R() < 0.65 ? s.answers[0] : ['weiß nicht', '42', 'vielleicht'][Math.floor(R() * 3)] }; break;
       case 'task': if (R() < 0.7) d = { done: true }; break;
       case 'poll': {
         const n = s.options.length, w = s.options.map((_, i) => 1 + ((hnum(s.id + i) % 5)));
@@ -132,7 +135,7 @@ function render() {
     } else {
       const D = P ? { agg: P.agg || null, online: P.online || 0 } : M.demo ? demo(s) : { agg: null, online: 0 };
       const pr = prefs[s.id] || (prefs[s.id] = {});
-      if (M.demo && ['mc', 'truefalse', 'sort'].includes(s.type) && pr.eval === undefined) pr.eval = true;
+      if (M.demo && SELF_TYPES.includes(s.type) && pr.eval === undefined) pr.eval = true;
       if (!M.demo && fresh) pr.eval = false;
       // Auswertung einer anderen Folie (Vorher/Nachher der Skala): im Druck mitgeschickt, sonst aus den Beispielantworten
       const aggOf = (id) => { const o = L.slides.find((x) => x.id === id); return P ? (P.before && P.before[id]) || null : M.demo && o ? demo(o).agg : null; };
@@ -141,7 +144,7 @@ function render() {
       if (P) {
         // Druck: mit Ergebnissen die Auswertung, mit Lösungen die markierten Antworten, sonst nur die Fragen
         const has = !!D.agg && ((D.agg.n || 0) > 0 || (D.agg.students || 0) > 0 || (D.agg.ranking || []).length > 0);
-        pr.eval = has && ['mc', 'truefalse', 'sort'].includes(s.type);
+        pr.eval = has && SELF_TYPES.includes(s.type);
         Object.assign(c, { print: true, solution: P.variant !== 'blank', results: has, date: P.date || null });
         if (c.solution) c.local.gap = { all: true };
       }

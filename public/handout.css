@@ -78,3 +78,58 @@ body.f-merk{margin:0;background:#fff}
 .mk-opts{display:grid;gap:1.1mm}.mk-b .mk-opts li{display:flex;align-items:flex-start;gap:2mm;padding-left:0;margin:0}.mk-b .mk-opts li::before{display:none}
 .mk-lines{height:7.2em;background:repeating-linear-gradient(transparent 0 2.25em,#6b7280 2.25em calc(2.25em + .2mm));margin-top:-.4em}
 .mk-task{padding-bottom:.6mm}
+/* Merkblatt mit Übungen: Trennzeile vor der ersten Aufgabe */
+.mk-sep{display:flex;align-items:center;gap:2mm;margin:1.2mm 0 2mm;font-family:Lexend,Inter,sans-serif;font-weight:700;font-size:.82em;letter-spacing:.08em;text-transform:uppercase;color:var(--mc)}
+.mk-sep::before,.mk-sep::after{content:"";flex:1;border-top:.3mm solid var(--mc)}
+/* Reihenfolge, Paare verbinden, Kurzantwort */
+.mk-box.num{font-size:.8em;border-radius:50%;width:1.6em;height:1.6em}
+.mk-ordrow{display:flex;align-items:flex-start;gap:2.2mm;margin:1.1mm 0}
+.mk-match{display:grid;grid-template-columns:1fr 1.25fr;gap:0 12mm}
+.mk-mrow{display:flex;align-items:center;gap:1.8mm;min-height:2.3em;padding:.5mm 0}.mk-mrow.l{justify-content:flex-end;text-align:right}.mk-mrow.l>span:nth-child(2){flex:1;text-align:left;font-weight:600}
+.mk-mnr{flex:none;font-weight:700;color:var(--mc);min-width:1.1em}
+.mk-dot{flex:none;width:1.6mm;height:1.6mm;border-radius:50%;background:#111827}
+.mk-line{border-bottom:.3mm solid #111827;min-height:2em;margin-top:.6mm}.mk-line.on{font-weight:700;color:var(--mc);padding:.4em .3em 0}
+/* Rätsel */
+.mk-a5 .mk-pz{--cs:min(7.4mm,calc(128mm / var(--n)))}.mk-a4 .mk-pz{--cs:min(9mm,calc(178mm / var(--n)))}
+.mk-pz{border-collapse:collapse;margin:1mm 0 2mm}
+.mk-pz td{position:relative;width:var(--cs);height:var(--cs);padding:0;text-align:center;vertical-align:middle;font-family:"Lexend","Inter",sans-serif;font-weight:600;font-size:calc(var(--cs) * .56);line-height:1;text-transform:uppercase}
+.mk-pz.cw td{border:.3mm solid #111827}.mk-pz.cw td.blk{border:none}
+.mk-pz.cw td i{position:absolute;left:.5mm;top:.3mm;font-style:normal;font-weight:600;font-size:calc(var(--cs) * .27);color:#374151}
+.mk-pz.cw td:not(.blk){color:var(--mc)}
+.mk-pz.ws{border:.3mm solid #6b7280}.mk-pz.ws td.hit{background:var(--mcs);color:var(--mc);font-weight:700}
+.mk-clues{display:grid;grid-template-columns:1fr 1fr;gap:1mm 6mm;font-size:.94em}.mk-clues.one{grid-template-columns:1fr}
+.mk-clues p{display:flex;gap:1.4mm;margin:0 0 .5mm!important}.mk-clues>div>b{display:block;margin-bottom:.6mm;color:var(--mc)}
+
+/* ---------- Luftiger und freundlicher: mehr Abstand, weiche Flächen statt enger Linien ---------- */
+.mk-sheet{line-height:1.5}
+.mk-sheet.mk-a5{padding:9mm 10mm 7mm}
+.mk-head{border-bottom:none;background:var(--mcs);border-radius:3.2mm;padding:.85em 1.15em .9em;margin-bottom:1.15em}
+.mk-kick{margin-bottom:.35em}
+.mk-head h1{font-size:1.8em;line-height:1.2;margin:0}
+.mk-intro{margin:.6em 0 0;line-height:1.5}
+.mk-name{margin-top:1em}
+.mk-body{gap:1.2em}
+.mk-b h2{display:flex;align-items:center;gap:.55em;font-size:1.16em;margin:0 0 .45em}
+.mk-b h2::before{content:"";flex:none;width:.5em;height:1.05em;border-radius:.25em;background:var(--mc)}
+.mk-task h2::before{display:none}
+.mk-b p{margin:0 0 .55em}
+.mk-b li{margin-bottom:.36em;padding-left:1.35em}
+.mk-b li:last-child{margin-bottom:0}
+.mk-b li::before{top:.56em;width:.46em;height:.46em;left:.25em}
+.mk-b dl{gap:.36em}
+.mk-b dl>div{grid-template-columns:minmax(26%,max-content) minmax(0,1fr);gap:1em;border-bottom:none;background:#f6f7f9;border-radius:1.8mm;padding:.38em .8em}
+.mk-b dl>div:last-child{padding-bottom:.38em}
+.mk-b dt{color:var(--mc)}
+.mk-mbox{border:none;border-left:1.4mm solid var(--mc);border-radius:2.6mm;padding:.7em 1em .75em}
+.mk-ml{margin-bottom:.35em}
+.mk-mbox p{line-height:1.45}
+.mk-b.has-fig{gap:1.4em}
+.mk-fig img{border-radius:2.4mm}
+.mk-foot{border-top:none;margin-top:.6em}
+.mk-sep{margin:.2em 0 1em}
+.mk-bank{padding:.55em .8em;border-color:#d1d5db;border-radius:2.2mm;margin:0 0 .7em!important;gap:.4em .5em}
+.mk-bank span{padding:.1em .6em;border-radius:1.4mm}
+.mk-ordrow{margin:.5em 0}.mk-opts{gap:.5em}
+.mk-tf td{padding:.5em .4em}
+.mk-a5 .mk-image .mk-fig img{max-height:46mm}
+.mk-a5 .mk-image .mk-fig svg.gfx{max-width:34mm}

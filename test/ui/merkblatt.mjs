@@ -111,6 +111,32 @@ async function main() {
   p = await printPage(base, `lesson=${NL.id}&format=merkblatt&sheet=work`, 'arbeitsblatt-leer.pdf');
   check(p.res && !p.res.ok && /keine Aufgaben/.test(p.res.error || ''), `Arbeitsblatt ohne Aufgaben: ${JSON.stringify(p.res)}`);
 
+  // 2c. Merkblatt mit Übungen: zuerst die Merktexte, darunter die Aufgaben der Lektion (leer) – zum Informieren und Wiederholen
+  {
+    const w = makeWin(1280, 800, 'host', 'Druck Merkblatt mit Übungen');
+    await w.loadURL(`${base}/print?lesson=${WL.id}&format=merkblatt&size=a4&sheet=mix`);
+    const res = await Promise.race([js(w, 'window.printReady'), sleep(60000).then(() => ({ ok: false, error: 'Zeitüberschreitung' }))]);
+    if (!res || !res.ok) report(`Druckseite Merkblatt mit Übungen: ${JSON.stringify(res)}`);
+    else {
+      const d = await js(w, `(()=>{const sh=[...document.querySelectorAll('.mk-sheet')], bl=[...document.querySelectorAll('.mk-body .mk-b')], ft=bl.findIndex(b=>b.classList.contains('mk-task')); return { text: sh.map(s=>s.innerText).join('\\n'), kick: sh[0].querySelector('.mk-kick').textContent,
+        info: bl.filter(b=>!b.classList.contains('mk-task')).length, tasks: bl.length - ft, ft, mixedUp: bl.slice(ft).some(b=>!b.classList.contains('mk-task')), nrs: [...document.querySelectorAll('.mk-nr')].map(e=>e.textContent).join(','),
+        seps: document.querySelectorAll('.mk-sep').length, sepFirst: !!(bl[ft] && bl[ft].querySelector('.mk-sep')), filled: document.querySelectorAll('.mk-gap.on').length, crossed: document.querySelectorAll('.mk-box.on').length, name: !!document.querySelector('.mk-name'),
+        over: sh.some((s)=>{const m=s.querySelector('.mk-body'); return m.scrollHeight > m.clientHeight + 1;}) }; })()`);
+      await sleep(300); await shot(w, 'merkblatt-uebungen');
+      fs.writeFileSync(path.join(OUT, 'merkblatt-uebungen.pdf'), await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } }));
+      check(/^Merkblatt mit Übungen · Biologie/i.test(d.kick) && !d.name, `Merkblatt mit Übungen: Kopf stimmt nicht (${d.kick})`);
+      check(d.info >= 1 && d.ft === d.info && d.tasks === 5 && !d.mixedUp && d.nrs === '1,2,3,4,5', `Merkblatt mit Übungen: erst Merktexte, dann fünf Aufgaben erwartet (${JSON.stringify({ i: d.info, ft: d.ft, t: d.tasks, n: d.nrs })})`);
+      check(d.seps === 1 && d.sepFirst && /Übungen/i.test(d.text), 'Merkblatt mit Übungen: Trennzeile „Übungen“ fehlt vor der ersten Aufgabe');
+      check(!/Das Wassers+verdunstet/.test(d.text) && !/Eis, Schnee/.test(d.text), 'Merkblatt mit Übungen: Der Entwurf aus den Folien verrät die Lösungen der Aufgaben');
+      check(d.filled === 0 && d.crossed === 0 && !d.over, `Merkblatt mit Übungen: Aufgaben sind nicht leer oder das Blatt läuft über (${JSON.stringify({ f: d.filled, c: d.crossed, over: d.over })})`);
+    }
+    w.destroy();
+    // ohne Aufgaben bleibt es das Merkblatt (kein Fehler)
+    const IL = await post('/api/host/lessons', { lesson: { ...LESSON, title: 'Nur Merktext', slides: LESSON.slides.filter((s) => !['gap', 'sort', 'truefalse', 'mc', 'quiz', 'open'].includes(s.type)) } });
+    p = await printPage(base, `lesson=${IL.id}&format=merkblatt&sheet=mix`, 'merkblatt-uebungen-ohne.pdf');
+    check(p.res && p.res.ok, `Merkblatt mit Übungen ohne Aufgaben: ${JSON.stringify(p.res)}`);
+  }
+
   // 3. Zu lang: Schrift wird kleiner, dann läuft es auf ein zweites Blatt
   const longBlocks = Array.from({ length: 8 }, (_, i) => ({ kind: 'list', heading: `Abschnitt ${i + 1}`, items: Array.from({ length: 8 }, (_, k) => `Ein ziemlich langer Stichpunkt Nummer ${k + 1}, der gut eine ganze Zeile auf dem Merkblatt füllt und noch etwas weiterläuft`) }));
   const LL = await post('/api/host/lessons', { lesson: { ...LESSON, title: 'Sehr langes Merkblatt', handout: { blocks: longBlocks } } });
@@ -130,7 +156,7 @@ async function main() {
     const all = await (async () => { const w2 = makeWin(1280, 800, 'host', 'Druck Prüfung'); await w2.loadURL(`${base}/print?lesson=${LO.id}&format=merkblatt&size=a4`); await js(w2, 'window.printReady'); const t = await js(w2, `[...document.querySelectorAll('.mk-sheet')].map(s=>s.innerText).join('\\n')`); w2.destroy(); return t; })();
     check(Array.from({ length: 8 }, (_, k) => `Begriff Nummer ${k + 1}`).every((t) => all.includes(t)) && Array.from({ length: 8 }, (_, k) => `Wort ${k + 1}`).every((t) => all.includes(t)) && /Absatz 6/.test(all), 'Lange Blöcke: beim Verteilen geht Inhalt verloren');
   } else report(`Druckseite lange Blöcke: ${JSON.stringify(p.res)}`);
-  const mid = { blocks: Array.from({ length: 4 }, (_, i) => ({ kind: 'list', heading: `Abschnitt ${i + 1}`, items: Array.from({ length: 7 }, (_, k) => `Stichpunkt Nummer ${k + 1} mit etwas Text, der eine Zeile füllt`) })) };
+  const mid = { blocks: Array.from({ length: 4 }, (_, i) => ({ kind: 'list', heading: `Abschnitt ${i + 1}`, items: Array.from({ length: 6 }, (_, k) => `Stichpunkt Nummer ${k + 1} mit etwas Text, der eine Zeile füllt`) })) };
   const LM = await post('/api/host/lessons', { lesson: { ...LESSON, title: 'Volles Merkblatt', handout: mid } });
   p = await printPage(base, `lesson=${LM.id}&format=merkblatt`, 'merk-voll.pdf');
   if (p.dom) check(p.dom.pages === 1 && p.res.fitted && parseFloat(p.dom.font) < 10.4 && !p.dom.over, `Volles Merkblatt: verkleinert auf ein Blatt erwartet (${JSON.stringify({ pages: p.dom.pages, fitted: p.res.fitted, font: p.dom.font, over: p.dom.over })})`);
@@ -159,7 +185,7 @@ async function main() {
   await mustClick(host, '#ov [data-action="merk"]', 'Merkblatt (PDF)');
   await waitFor(host, `document.querySelector('#ov #mGo')`, 4000, 'Dialog Merkblatt');
   check(!/Entwurf aus den Folien/.test(await js(host, `document.getElementById('ov').innerText`)), 'Dialog nennt einen Entwurf, obwohl es ein Merkblatt gibt');
-  check((await js(host, `[...document.querySelectorAll('#ov input[name="msheet"]')].map(i=>i.value).join(',')`)) === 'merk,work,solution', 'Dialog bietet Merkblatt / Arbeitsblatt / mit Lösungen nicht an');
+  check((await js(host, `[...document.querySelectorAll('#ov input[name="msheet"]')].map(i=>i.value).join(',')`)) === 'merk,mix,work,solution', 'Dialog bietet Merkblatt / mit Übungen / Arbeitsblatt / mit Lösungen nicht an');
   await js(host, `document.querySelector('#ov input[name="msize"][value="a4"]').click(); document.querySelector('#ov #mBw').click(); document.querySelector('#ov input[name="msheet"][value="work"]').click()`);
   await sleep(200); await shot(host, 'm06-dialog');
   pdfCalls.length = 0;

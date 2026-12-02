@@ -1,12 +1,15 @@
 // Registry aller Folientypen (Datenteil; Darstellung in public/js/types/)
 import { title, info, video, gap, lab, summary, sources } from './content.js';
-import { mc, truefalse, sort, task } from './exercises.js';
+import { mc, truefalse, sort, order, match, short, puzzle, task } from './exercises.js';
 import { poll, scale, wordcloud, open } from './live.js';
 import { quiz, leaderboard } from './quiz.js';
 
-export const TYPE_LIST = [title, info, video, mc, truefalse, sort, gap, task, poll, scale, wordcloud, open, quiz, leaderboard, lab, summary, sources];
+export const TYPE_LIST = [title, info, video, mc, truefalse, sort, order, match, short, gap, puzzle, task, poll, scale, wordcloud, open, quiz, leaderboard, lab, summary, sources];
 export const TYPES = Object.fromEntries(TYPE_LIST.map((t) => [t.type, t]));
 export const GROUPS = ['Inhalt', 'Aufgaben', 'Live'];
+// Aufgaben mit richtig/falsch: SELF_TYPES haben vorne eine Auswertung zum Umschalten; CHECK_TYPES zählen für die Ergebnisse je Kind
+export const SELF_TYPES = TYPE_LIST.filter((t) => t.selfCheck && t.live).map((t) => t.type);
+export const CHECK_TYPES = [...TYPE_LIST.filter((t) => t.selfCheck).map((t) => t.type), 'quiz'];
 
 // Häufige andere Namen (z. B. aus KI-Antworten)
 export const SYNONYMS = {
@@ -15,7 +18,11 @@ export const SYNONYMS = {
   film: 'video', clip: 'video', youtube: 'video', videoclip: 'video', movie: 'video',
   multiple_choice: 'mc', multiplechoice: 'mc', single_choice: 'mc', choice: 'mc', auswahl: 'mc', frage: 'mc',
   true_false: 'truefalse', richtig_falsch: 'truefalse', richtigfalsch: 'truefalse', wahr_falsch: 'truefalse', tf: 'truefalse',
-  zuordnen: 'sort', zuordnung: 'sort', sorting: 'sort', categorize: 'sort', kategorien: 'sort', matching: 'sort',
+  zuordnen: 'sort', zuordnung: 'sort', sorting: 'sort', categorize: 'sort', kategorien: 'sort',
+  reihenfolge: 'order', ordnen: 'order', sequence: 'order', ordering: 'order', sortieren: 'order', ablauf: 'order',
+  paare: 'match', paare_verbinden: 'match', verbinden: 'match', matching: 'match', pairs: 'match', memory: 'match',
+  raetsel: 'puzzle', kreuzwortraetsel: 'puzzle', kreuzwort: 'puzzle', crossword: 'puzzle', wortsuche: 'puzzle', wortsuchraetsel: 'puzzle', wordsearch: 'puzzle', word_search: 'puzzle', suchsel: 'puzzle', buchstabensalat: 'puzzle',
+  kurzantwort: 'short', short_answer: 'short', shortanswer: 'short', eingabe: 'short', antwort: 'short', rechnen: 'short',
   lueckentext: 'gap', lückentext: 'gap', fill: 'gap', cloze: 'gap', fill_in: 'gap',
   arbeitsauftrag: 'task', auftrag: 'task', book: 'task', buch: 'task', assignment: 'task',
   umfrage: 'poll', abstimmung: 'poll', vote: 'poll', survey: 'poll',

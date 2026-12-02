@@ -55,7 +55,7 @@ test('Merkblatt: gehört zur Lektion, hält seine Bilder, zieht bei neuen IDs mi
 
 test('Merkblatt: Entwurf aus den Folien', () => {
   const L = normalizeLesson(lesson(), {}).lesson, d = draftHandout(L);
-  assert.equal(d.title, 'Der Wasserkreislauf'); assert.equal(d.intro, 'Wie Wasser wandert.');
+  assert.equal(d.title, 'Der Wasserkreislauf'); assert.equal(d.intro, '', 'die Beschreibung der Lektion ist für Lehrkräfte geschrieben – sie gehört nicht aufs Merkblatt');
   assert.deepEqual(d.blocks.map((b) => b.kind), ['terms', 'list', 'text', 'terms', 'list', 'memo']);
   assert.deepEqual(d.blocks[1].items, ['**Verdunsten** – Die Sonne erwärmt Wasser.', '**Regen** – Tropfen fallen.']);
   assert.equal(d.blocks[2].text, 'Das Wasser **verdunstet**. Dann fällt **Regen**.');
@@ -105,4 +105,40 @@ test('Arbeitsblatt: Aufgaben der Lektion in Reihenfolge, nummeriert, mit Wortkas
   assert.deepEqual(w.blocks[2].items, [{ text: 'Wolken bestehen aus Wasser.', correct: true }, { text: 'Regen fällt nach oben.', correct: false }]);
   assert.equal(w.blocks[3].options.filter((o) => o.correct).length, 1);
   assert.deepEqual(worksheetOf({ title: 'Leer', slides: [{ id: 's1', type: 'title', title: 'Leer' }] }).blocks, []);
+});
+
+test('Merkblatt mit Übungen: Merktexte zuerst, dann die Aufgaben; ohne Aufgaben bleibt es das Merkblatt', async () => {
+  const { mixedOf, worksheetOf } = await import('../shared/handout.js');
+  const L = normalizeLesson({ ...lesson(), handout: { title: 'Merk', intro: 'Kurz.', blocks: [{ kind: 'memo', text: 'Wasser wandert im Kreis.' }] } }, {}).lesson;
+  const m = mixedOf(L), n = worksheetOf(L).blocks.length;
+  assert.equal(m.mixed, true);
+  assert.equal(m.title, 'Merk');
+  assert.deepEqual(m.blocks.map((b) => b.kind).slice(0, 2), ['memo', worksheetOf(L).blocks[0].kind]);
+  assert.equal(m.blocks.length, 1 + n);
+  assert.deepEqual(m.blocks.filter((b) => b.first).map((b) => b.nr), [1], 'nur die erste Aufgabe trägt die Trennzeile');
+  assert.equal(L.handout.blocks.length, 1, 'das Merkblatt der Lektion bleibt unberührt');
+  const plain = mixedOf({ title: 'Leer', slides: [{ id: 's1', type: 'title', title: 'Leer' }], handout: L.handout });
+  assert.equal(plain.mixed, false);
+  assert.equal(plain.blocks.length, 1);
+});
+
+test('Merkblatt mit Übungen aus einem Entwurf: Blöcke aus Aufgaben-Folien entfallen', async () => {
+  const { mixedOf, draftHandout } = await import('../shared/handout.js');
+  const L = normalizeLesson(lesson(), {}).lesson, d = draftHandout(L), types = (h) => h.blocks.filter((b) => !b.nr).map((b) => (L.slides.find((s) => s.id === b.slide) || {}).type);
+  assert.ok(types(d).some((t) => ['gap', 'sort', 'truefalse'].includes(t)), 'der Entwurf enthält gelöste Aufgaben');
+  assert.ok(!types(mixedOf(L, d, { draft: true })).some((t) => ['gap', 'sort', 'truefalse', 'mc', 'quiz', 'open'].includes(t)));
+  assert.equal(mixedOf(L, d).blocks.filter((b) => !b.nr).length, d.blocks.length, 'ein eigenes Merkblatt bleibt vollständig');
+});
+
+test('Arbeitsblatt: Reihenfolge, Paare und Kurzantwort – gemischt, mit Lösung im Block', async () => {
+  const { worksheetOf } = await import('../shared/handout.js');
+  const L = normalizeLesson({ title: 'T', slides: [
+    { type: 'order', title: 'O', question: 'Ordne.', items: ['Anfang', 'Mitte', 'Schluss'] },
+    { type: 'match', title: 'M', question: 'Verbinde.', pairs: [{ left: 'eins', right: 'one' }, { left: 'zwei', right: 'two' }, { left: 'drei', right: 'three' }] },
+    { type: 'short', title: 'S', question: 'Wie viel ist 2 + 2?', answers: ['4', 'vier'], hint: 'Eine Zahl.' }] }, {}).lesson;
+  const [o, m, s] = worksheetOf(L).blocks;
+  assert.deepEqual([o.kind, m.kind, s.kind, o.nr, m.nr, s.nr], ['worder', 'wmatch', 'wshort', 1, 2, 3]);
+  assert.deepEqual(o.items, [{ text: 'Mitte', pos: 2 }, { text: 'Schluss', pos: 3 }, { text: 'Anfang', pos: 1 }], 'alphabetisch wäre die Lösung – deshalb um eins weitergerückt');
+  assert.deepEqual(m.right, [{ text: 'one', i: 0 }, { text: 'three', i: 2 }, { text: 'two', i: 1 }]);
+  assert.deepEqual([s.answer, s.tip], ['4', 'Eine Zahl.']);
 });

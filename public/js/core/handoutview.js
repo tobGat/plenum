@@ -5,6 +5,7 @@ import { html, raw, md } from './dom.js';
 import { iconGfx, colorOf } from './parts.js';
 import { chartFromSpec } from '../charts.js';
 import { libSvg } from '/shared/graphics.js';
+import { wsCells } from '/shared/puzzle.js';
 
 export const HANDOUT_SIZES = { a5: { label: 'A5', base: 10.4, min: 8.2, flow: 9.4 }, a4: { label: 'A4', base: 13, min: 10, flow: 11.5 } };
 const lines = (text) => String(text || '').split('\n').map((l) => l.trim()).filter(Boolean);
@@ -25,7 +26,7 @@ function figureOf(b, lesson, mediaUrl, big = false) {
 // Aufgaben des Arbeitsblatts. solved = Lösungsblatt (ausgefüllt)
 const BOX = (on) => html`<span class="mk-box${on ? ' on' : ''}">${on ? '✕' : ''}</span>`;
 function taskHtml(b, solved) {
-  const h = html`<h2><span class="mk-nr">${b.nr}</span>${b.heading || 'Aufgabe'}${b._contd ? ' (Fortsetzung)' : ''}</h2>`;
+  const h = html`${b.first && !b._contd ? html`<div class="mk-sep"><span>Übungen</span></div>` : ''}<h2><span class="mk-nr">${b.nr}</span>${b.heading || 'Aufgabe'}${b._contd ? ' (Fortsetzung)' : ''}</h2>`;
   if (b.kind === 'wgap') {
     const gaps = (line) => raw(String(html`${line}`).replace(/\[\[([^\]]+)\]\]/g, (m, a) => { const w = a.split('|')[0].trim(); return solved ? `<span class="mk-gap on">${w}</span>` : `<span class="mk-gap" style="min-width:${Math.max(5, Math.min(22, w.length + 3))}ch"></span>`; }));
     return html`<section class="mk-b mk-task mk-wgap">${h}${b.tip && !b._contd ? html`<p class="mk-tip">${b.tip}</p>` : ''}${!solved && (b.bank || []).length && !b._contd ? html`<p class="mk-bank"><b>Wörter:</b> ${b.bank.map((w) => html`<span>${w}</span>`)}</p>` : ''}${lines(b.text).map((l) => html`<p class="mk-gapline">${gaps(l)}</p>`)}</section>`;
@@ -37,6 +38,22 @@ function taskHtml(b, solved) {
   }
   if (b.kind === 'wtf') return html`<section class="mk-b mk-task mk-wtf">${h}<table class="mk-tf"><thead><tr><th></th><th>${b.labels[0]}</th><th>${b.labels[1]}</th></tr></thead><tbody>${(b.items || []).map((x) => html`<tr><td>${md(x.text)}</td><td>${BOX(solved && x.correct)}</td><td>${BOX(solved && !x.correct)}</td></tr>`)}</tbody></table></section>`;
   if (b.kind === 'wmc') return html`<section class="mk-b mk-task mk-wmc">${h}<ul class="mk-opts">${(b.options || []).map((o) => html`<li>${BOX(solved && o.correct)}<span>${md(o.text)}</span></li>`)}</ul></section>`;
+  if (b.kind === 'worder') return html`<section class="mk-b mk-task mk-worder">${h}${b._contd ? '' : html`<p class="mk-tip">Nummeriere in der richtigen Reihenfolge.</p>`}${(b.items || []).map((x) => html`<div class="mk-ordrow"><span class="mk-box num${solved ? ' on' : ''}">${solved ? x.pos : ''}</span><span>${md(x.text)}</span></div>`)}</section>`;
+  if (b.kind === 'wmatch') return html`<section class="mk-b mk-task mk-wmatch">${h}<p class="mk-tip">${solved ? 'Die Zahl zeigt, was zusammengehört.' : 'Verbinde mit Linien, was zusammengehört.'}</p><div class="mk-match"><div>${b.left.map((l, i) => html`<div class="mk-mrow l"><span class="mk-mnr">${i + 1}</span><span>${md(l)}</span><i class="mk-dot"></i></div>`)}</div>
+    <div>${b.right.map((r) => html`<div class="mk-mrow"><i class="mk-dot"></i>${solved ? html`<span class="mk-box num on">${r.i + 1}</span>` : ''}<span>${md(r.text)}</span></div>`)}</div></div></section>`;
+  if (b.kind === 'wpuzzle') {
+    const pz = b.pz;
+    if (pz.cw) {
+      const cw = pz.cw, clues = (dir) => { const list = cw.entries.filter((e) => e.dir === dir); return list.length ? html`<div><b>${dir === 'a' ? 'Waagrecht' : 'Senkrecht'}</b>${list.map((e) => html`<p><span class="mk-mnr">${e.nr}</span>${e.clue}</p>`)}</div>` : ''; };
+      return html`<section class="mk-b mk-task mk-wpuzzle">${h}<table class="mk-pz cw" style="--n:${cw.w}"><tbody>${cw.rows.map((row, y) => html`<tr>${row.map((ch, x) => (ch ? html`<td>${cw.nums[`${x},${y}`] ? html`<i>${cw.nums[`${x},${y}`]}</i>` : ''}${solved ? ch : ''}</td>` : html`<td class="blk"></td>`))}</tr>`)}</tbody></table>
+        <div class="mk-clues">${clues('a')}${clues('d')}</div></section>`;
+    }
+    const ws = pz.ws, hit = new Set();
+    if (solved) ws.placed.forEach((p) => wsCells(p).forEach(([x, y]) => hit.add(`${x},${y}`)));
+    return html`<section class="mk-b mk-task mk-wpuzzle">${h}<table class="mk-pz ws" style="--n:${ws.size}"><tbody>${ws.rows.map((row, y) => html`<tr>${row.map((ch, x) => html`<td class="${hit.has(`${x},${y}`) ? 'hit' : ''}">${ch}</td>`)}</tr>`)}</tbody></table>
+      ${b.hide ? html`<div class="mk-clues one"><div><b>Finde die Wörter zu diesen Hinweisen</b>${ws.placed.map((p) => html`<p>${pz.words[p.i].clue}${solved ? html` – <b>${p.word}</b>` : html` (${p.word.length})`}</p>`)}</div></div>` : html`<p class="mk-bank"><b>Wörter:</b> ${ws.placed.map((p) => html`<span>${p.word}</span>`)}</p>`}</section>`;
+  }
+  if (b.kind === 'wshort') return html`<section class="mk-b mk-task mk-wshort">${h}${b.tip ? html`<p class="mk-tip">${b.tip}</p>` : ''}<div class="mk-line${solved ? ' on' : ''}">${solved ? b.answer : ''}</div></section>`;
   return html`<section class="mk-b mk-task mk-wopen">${h}<div class="mk-lines"></div></section>`;
 }
 function blockHtml(b, lesson, mediaUrl, solved) {
@@ -54,7 +71,7 @@ function blockHtml(b, lesson, mediaUrl, solved) {
 // Ein Blatt. page/pages: Seitenzahl bei mehreren Blättern; foot: Zeile unten (z. B. Themenserie)
 function sheetHtml(lesson, h, blocks, { mediaUrl, size, bw, page, pages, foot, solved }) {
   const sec = lesson.sections && lesson.sections[0], col = colorOf(sec && sec.color);
-  const kick = [h.worksheet ? (solved ? 'Arbeitsblatt · Lösungen' : 'Arbeitsblatt') : 'Merkblatt', lesson.subject, lesson.grade].filter(Boolean).join(' · ');
+  const kick = [h.worksheet ? (solved ? 'Arbeitsblatt · Lösungen' : 'Arbeitsblatt') : h.mixed ? 'Merkblatt mit Übungen' : 'Merkblatt', lesson.subject, lesson.grade].filter(Boolean).join(' · ');
   return html`<div class="mk-sheet mk-${size}${bw ? ' bw' : ''}" style="${bw ? '--mc:#111827;--mcs:#f3f4f6;--c:#4b5563;--c-s:#f3f4f6;--c-d:#111827;--c-l:#d1d5db' : `--mc:${col.d};--mcs:${col.s};--c:${col.c};--c-s:${col.s};--c-d:${col.d};--c-l:${col.l}`}"><div class="merk">
     <div class="mk-head"><div class="mk-kick">${kick}${pages > 1 ? ` · Blatt ${page} von ${pages}` : ''}</div><h1>${h.title || lesson.title}</h1>${page === 1 && h.intro ? html`<p class="mk-intro">${md(h.intro)}</p>` : ''}${h.worksheet && !solved && page === 1 ? html`<div class="mk-name"><span>Name:</span><i></i><span>Datum:</span><i class="short"></i></div>` : ''}</div>
     <div class="mk-body">${blocks.map((b) => blockHtml(b, lesson, mediaUrl, solved))}</div>
@@ -80,7 +97,7 @@ export async function layoutHandout(host, lesson, { handout = lesson.handout, si
   //    ist ein einzelner Block länger als ein Blatt, wird er geteilt (Stichpunkte, Begriffe bzw. Absätze laufen als „Fortsetzung“ weiter).
   if (over() >= 0) {
     font = S.flow; draw(groups, font); await imgs();
-    const byItems = (b) => ['list', 'terms', 'wtf'].includes(b.kind);
+    const byItems = (b) => ['list', 'terms', 'wtf', 'worder'].includes(b.kind);
     const parts = (b) => (byItems(b) ? b.items || [] : ['text', 'memo', 'wgap'].includes(b.kind) ? lines(b.text) : []);
     const withParts = (b, list) => (byItems(b) ? { ...b, items: list } : { ...b, text: list.join('\n') });
     // Vom letzten Block des überlaufenden Blatts wandert jeweils der letzte Teil (Stichpunkt, Begriff, Absatz) aufs nächste Blatt –

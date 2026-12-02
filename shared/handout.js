@@ -8,6 +8,7 @@ import { isObj, asArr, str } from './util.js';
 import { LIBRARY_NAMES } from './graphics.js';
 import { ICON_NAMES } from './palette.js';
 import { gapAlts } from './types/content.js';
+import { puzzleOf } from './puzzle.js';
 
 export const HANDOUT_MAX_BLOCKS = 8, HANDOUT_MAX_ITEMS = 8;
 export const HANDOUT_KINDS = [
@@ -104,21 +105,39 @@ export function draftHandout(lesson) {
   if (tf) add({ kind: 'list', heading: 'Das stimmt', slide: tf.id, items: tf.items.filter((i) => i.correct).slice(0, HANDOUT_MAX_ITEMS).map((i) => one(i.text, 200)) });
   const mc = slides.find((s) => (s.type === 'mc' || s.type === 'quiz') && s.explanation);
   if (mc) add({ kind: 'memo', slide: mc.id, text: para(mc.explanation, 320) });
-  return normHandout({ title: lesson.title, intro: lesson.description || '', blocks }, { media: lesson.media || {}, slides }) || { title: one(lesson.title, 90), intro: '', blocks: [] };
+  return normHandout({ title: lesson.title, intro: '', blocks }, { media: lesson.media || {}, slides }) || { title: one(lesson.title, 90), intro: '', blocks: [] };
 }
 
 // Arbeitsblatt: die Aufgaben der Lektion zum Bearbeiten mit Stift – Lückentext (mit Wortkasten), Zuordnen, Richtig/Falsch,
 // Multiple Choice und Quizfragen zum Ankreuzen, offene Fragen mit Schreiblinien. Es entsteht aus den Folien (nicht bearbeitbar);
-// die Darstellung zeigt es leer oder – als Lösungsblatt – ausgefüllt. Blöcke: wgap | wsort | wtf | wmc | wopen, mit laufender Nummer „nr“.
+// die Darstellung zeigt es leer oder – als Lösungsblatt – ausgefüllt. Blöcke: wgap | wsort | wtf | wmc | wopen | worder | wmatch | wshort | wpuzzle, mit laufender Nummer „nr“.
 export function worksheetOf(lesson) {
   const blocks = [], de = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base' });
+  // alphabetisch „mischen“ (auf jedem Ausdruck gleich); ergibt das zufällig die Lösung, rückt alles um eins weiter
+  const mixedAz = (arr, key) => { const a = [...arr].sort((x, y) => de(key(x), key(y))); return arr.length > 1 && a.every((x, i) => x === arr[i]) ? [...a.slice(1), a[0]] : a; };
   for (const s of lesson.slides || []) {
     if (s.type === 'gap' && gapAlts(s.text).length) blocks.push({ kind: 'wgap', heading: s.title, tip: one(s.tip, 240), text: str(s.text), bank: [...gapAlts(s.text).map((a) => a[0]), ...(s.extra || [])].sort(de) });
     else if (s.type === 'sort' && (s.categories || []).length) blocks.push({ kind: 'wsort', heading: s.question || s.title, cats: s.categories.map((c) => ({ name: c.name, items: (c.items || []).map((i) => (typeof i === 'string' ? i : str(i && i.text))) })) });
     else if (s.type === 'truefalse' && (s.items || []).length) blocks.push({ kind: 'wtf', heading: s.question || s.title, labels: (s.labels && s.labels.length === 2 ? s.labels : ['Richtig', 'Falsch']), items: s.items.map((i) => ({ text: i.text, correct: !!i.correct })) });
     else if ((s.type === 'mc' || s.type === 'quiz') && (s.options || []).length) blocks.push({ kind: 'wmc', heading: s.question || s.title, options: s.options.map((o) => ({ text: o.text, correct: !!o.correct })) });
+    else if (s.type === 'order' && (s.items || []).length) blocks.push({ kind: 'worder', heading: s.question || s.title, items: mixedAz(s.items.map((text, i) => ({ text, pos: i + 1 })), (x) => x.text) });
+    else if (s.type === 'match' && (s.pairs || []).length) blocks.push({ kind: 'wmatch', heading: s.question || s.title, left: s.pairs.map((x) => x.left), right: mixedAz(s.pairs.map((x, i) => ({ text: x.right, i })), (x) => x.text) });
+    else if (s.type === 'short' && (s.answers || []).length) blocks.push({ kind: 'wshort', heading: s.question || s.title, tip: one(s.hint, 160), answer: s.answers[0] });
+    else if (s.type === 'puzzle' && (s.words || []).length) { const pz = puzzleOf(s); if ((pz.cw ? pz.cw.entries : pz.ws.placed).length) blocks.push({ kind: 'wpuzzle', heading: s.question || (pz.ws ? 'Finde die Wörter im Buchstabenfeld.' : 'Löse das Kreuzworträtsel.'), hide: !!s.hide, pz }); }
     else if (s.type === 'open' && (s.question || s.title)) blocks.push({ kind: 'wopen', heading: s.question || s.title });
   }
   blocks.forEach((b, i) => { b.nr = i + 1; });
   return { title: one(lesson.title, 90), intro: '', blocks, worksheet: true };
+}
+
+// Merkblatt mit Übungen: zuerst die Merktexte, darunter die Aufgaben der Lektion (unausgefüllt) – zum Informieren und Wiederholen.
+// Die erste Aufgabe trägt „first“ (davor steht die Trennzeile „Übungen“). Ohne Aufgaben bleibt es das Merkblatt.
+// draft: Das Merkblatt ist ein Entwurf aus den Folien – Blöcke, die aus Aufgaben-Folien stammen, entfallen (sie würden die Lösungen verraten).
+const TASK_TYPES = ['gap', 'sort', 'truefalse', 'mc', 'quiz', 'open', 'order', 'match', 'short', 'puzzle'];
+export function mixedOf(lesson, handout = lesson.handout, { draft = false } = {}) {
+  let h = handout || { title: one(lesson.title, 90), intro: '', blocks: [] };
+  const tasks = worksheetOf(lesson).blocks;
+  if (draft && tasks.length) h = { ...h, blocks: (h.blocks || []).filter((b) => { const s = b.slide && (lesson.slides || []).find((x) => x.id === b.slide); return !(s && TASK_TYPES.includes(s.type)); }) };
+  if (tasks.length) tasks[0].first = true;
+  return { title: h.title, intro: h.intro, blocks: [...(h.blocks || []), ...tasks], mixed: tasks.length > 0 };
 }

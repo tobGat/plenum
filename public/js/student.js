@@ -10,7 +10,7 @@ import { RENDER } from './types/index.js';
 
 const PROTO = 1;
 // Lektionen mit Aufgaben (richtig/falsch) oder Quiz: Das Kind wählt einen Spitznamen
-const NAMED = ['mc', 'truefalse', 'sort', 'gap', 'quiz', 'leaderboard'];
+const NAMED = ['mc', 'truefalse', 'sort', 'order', 'match', 'short', 'puzzle', 'gap', 'quiz', 'leaderboard'];
 function cid() {
   let c;
   try { c = localStorage.getItem('plenum_cid'); if (!c) { const a = new Uint8Array(12); crypto.getRandomValues(a); c = 'c' + Array.from(a, (b) => (b % 36).toString(36)).join(''); localStorage.setItem('plenum_cid', c); } }
