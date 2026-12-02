@@ -142,3 +142,50 @@ test('Arbeitsblatt: Reihenfolge, Paare und Kurzantwort – gemischt, mit Lösung
   assert.deepEqual(m.right, [{ text: 'one', i: 0 }, { text: 'three', i: 2 }, { text: 'two', i: 1 }]);
   assert.deepEqual([s.answer, s.tip], ['4', 'Eine Zahl.']);
 });
+
+test('Merkblatt mit Übungen: Jede Aufgabe steht hinter dem Merktext, zu dem sie gehört', async () => {
+  const { mixedOf } = await import('../shared/handout.js');
+  const mc = (q, a = 'ja', b = 'nein') => ({ type: 'mc', title: 'Frage', question: q, options: [{ text: a, correct: true }, { text: b, correct: false }] });
+  const info = (t) => ({ type: 'info', title: t, cards: [{ title: t, text: 'Text' }] });
+  // Form des Blatts: Überschriften der Merk-Blöcke, dahinter die Fragen ihrer Aufgaben
+  const shape = (m) => m.blocks.map((b) => (b.nr ? `${b.first ? '|' : ''}${b.heading}` : `[${b.heading}]`)).join(' ');
+  const nrs = (m) => m.blocks.filter((b) => b.nr).map((b) => b.nr);
+  const B = (heading, text, slide) => ({ kind: 'text', heading, text, ...(slide ? { slide } : {}) });
+
+  // 1. Nach Inhalt – auch wenn die Lektion erst alle Infos und dann alle Aufgaben bringt und die Blöcke keine Verweise haben
+  let L = normalizeLesson({ title: 'Barock', slides: [info('Barock'),
+    mc('Was bedeutet Terrassendynamik?', 'plötzlicher Wechsel von laut und leise', 'langsames Lauterwerden'),
+    mc('Welches Instrument spielt oft den Generalbass?', 'Cembalo', 'Triangel'),
+    mc('Was ist ein Triller?', 'eine Verzierung', 'ein Tanz'),
+    { type: 'truefalse', title: 'Stimmt das?', question: 'Richtig oder falsch?', items: [{ text: 'Der Generalbass begleitet das ganze Stück.', correct: true }, { text: 'Basso continuo ist ein Tanz.', correct: false }] }] }, {}).lesson;
+  const H = { title: 'So klingt Barock', intro: '', blocks: [
+    B('Der Generalbass', 'Eine tiefe Stimme und Akkorde begleiten das ganze Stück. Ein anderes Wort ist Basso continuo. Oft spielen Cembalo und Violoncello.'),
+    B('Terrassendynamik', 'Die Lautstärke wechselt plötzlich zwischen laut und leise – wie Stufen.'),
+    B('Verzierungen', 'Triller, Vorschlag und Mordent schmücken die Melodie.')] };
+  let m = mixedOf(L, H);
+  assert.equal(shape(m), '[Der Generalbass] |Welches Instrument spielt oft den Generalbass? Richtig oder falsch? [Terrassendynamik] |Was bedeutet Terrassendynamik? [Verzierungen] |Was ist ein Triller?');
+  assert.deepEqual(nrs(m), [1, 2, 3, 4], 'in der Reihenfolge des Blatts neu nummeriert');
+  assert.equal(m.blocks.filter((b) => b.first).length, 3, 'Trennzeile vor jeder Aufgabengruppe');
+  assert.equal(H.blocks.length, 3); assert.equal(L.handout, undefined);
+
+  // 2. Kein gemeinsames Wort: nach der Stelle in der Lektion (Verweis des Blocks auf seine Folie)
+  L = normalizeLesson({ title: 'T', slides: [info('Eins'), mc('Alpha?'), mc('Beta?'), info('Zwei'), mc('Gamma?')] }, {}).lesson;
+  m = mixedOf(L, { title: 'M', intro: '', blocks: [B('Eins', 'Erster Merktext.', L.slides[0].id), B('Zwei', 'Zweiter Merktext.', L.slides[3].id)] });
+  assert.equal(shape(m), '[Eins] |Alpha? Beta? [Zwei] |Gamma?');
+  // Inhalt geht vor Stelle: Eine Wiederholungsfrage am Ende gehört zum ersten Block
+  L = normalizeLesson({ title: 'T', slides: [info('Eins'), mc('Alpha?'), info('Zwei'), mc('Gamma?'), mc('Was weißt du noch über Vulkane?')] }, {}).lesson;
+  m = mixedOf(L, { title: 'M', intro: '', blocks: [B('Vulkane', 'Ein Vulkan speit Lava.', L.slides[0].id), B('Zwei', 'Zweiter Merktext.', L.slides[2].id)] });
+  assert.equal(shape(m), '[Vulkane] |Alpha? Was weißt du noch über Vulkane? [Zwei] |Gamma?');
+
+  // 3. Eine Aufgabe ohne Anhaltspunkt bleibt bei der Aufgabe davor
+  L = normalizeLesson({ title: 'T', slides: [mc('Wie entsteht Regen?'), mc('Und dann?'), mc('Was macht die Sonne?')] }, {}).lesson;
+  m = mixedOf(L, { title: 'M', intro: '', blocks: [B('Sonne', 'Die Sonne wärmt.'), B('Regen', 'Regen fällt aus Wolken.')] });
+  assert.equal(shape(m), '[Sonne] |Was macht die Sonne? [Regen] |Wie entsteht Regen? Und dann?');
+  // ganz ohne Anhaltspunkt: gleichmäßig verteilt
+  m = mixedOf(L, { title: 'M', intro: '', blocks: [B('Xx', 'Yy.'), B('Zz', 'Qq.')] });
+  assert.equal(m.blocks.filter((b) => !b.nr || b.first).length, 4, 'beide Blöcke bekommen Aufgaben');
+  // Wörter, die in jedem Block stehen, entscheiden nichts – das seltene Wort gibt den Ausschlag
+  L = normalizeLesson({ title: 'T', slides: [mc('Wohin fließt das Wasser im Fluss?')] }, {}).lesson;
+  m = mixedOf(L, { title: 'M', intro: '', blocks: [B('Verdunstung', 'Wasser steigt als Dampf auf.'), B('Abfluss', 'Wasser sammelt sich im Fluss und fließt ins Meer.')] });
+  assert.equal(shape(m), '[Verdunstung] [Abfluss] |Wohin fließt das Wasser im Fluss?');
+});

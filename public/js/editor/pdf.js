@@ -88,7 +88,7 @@ export function showHandoutExport({ lessonId = '', seriesId = '', title, draft =
   if (!window.plenumApp || !window.plenumApp.exportPdf) { toast('Der PDF-Export ist nur in der Plenum-App verfügbar.', 'err'); return; }
   const P = { size: 'a5', bw: false, sheet: 'merk' };
   try { Object.assign(P, JSON.parse(localStorage.getItem(MKEY) || '{}')); } catch { /* Standard */ }
-  if (!['merk', 'mix', 'work', 'solution'].includes(P.sheet)) P.sheet = 'merk';
+  if (!['merk', 'mix', 'mixsolution', 'work', 'solution'].includes(P.sheet)) P.sheet = 'merk';
   const what = (value, label, sub) => html`<label class="radio"><input type="radio" name="msheet" value="${value}" ${P.sheet === value ? 'checked' : ''}><span><b>${label}</b><small>${sub}</small></span></label>`;
   let busy = false;
   const radio = (value, label, sub) => html`<label class="radio"><input type="radio" name="msize" value="${value}" ${P.size === value ? 'checked' : ''}><span><b>${label}</b><small>${sub}</small></span></label>`;
@@ -96,7 +96,8 @@ export function showHandoutExport({ lessonId = '', seriesId = '', title, draft =
     ${draft ? html`<div class="hint">${ic('info')}<span>Diese Lektion hat noch kein eigenes Merkblatt. Das PDF zeigt einen <b>Entwurf aus den Folien</b>. Im Editor unter „Merkblatt“ lässt er sich übernehmen und bearbeiten – oder von einer KI schreiben.</span></div>` : ''}
     <div class="pdfform"><div class="pdfcol"><h3>Inhalt</h3>
       ${what('merk', 'Merkblatt', 'Das Wichtigste der Stunde zum Einkleben')}
-      ${what('mix', 'Merkblatt mit Übungen', 'Merktexte und darunter die Aufgaben der Lektion zum Ausfüllen – zum Informieren und Wiederholen')}
+      ${what('mix', 'Merkblatt mit Übungen', 'Auf jeden Merktext folgen die Aufgaben, die dazu passen – zum Informieren und Wiederholen')}
+      ${what('mixsolution', 'Merkblatt mit Übungen – Lösungen', 'Dasselbe Blatt mit ausgefüllten Aufgaben')}
       ${what('work', 'Arbeitsblatt', 'Die Aufgaben der Lektion zum Ausfüllen: Lückentext, Zuordnen, Reihenfolge, Paare verbinden, Rätsel, Fragen zum Ankreuzen')}
       ${what('solution', 'Arbeitsblatt mit Lösungen', 'Dieselben Aufgaben ausgefüllt – zum Kontrollieren oder Auflegen')}</div>
       <div class="pdfcol"><h3>Format</h3>
@@ -110,7 +111,7 @@ export function showHandoutExport({ lessonId = '', seriesId = '', title, draft =
     const go = box.querySelector('#mGo'); go.disabled = true; go.innerHTML = String(html`<span class="dotspin"></span>PDF wird erstellt …`);
     P.size = (box.querySelector('input[name="msize"]:checked') || {}).value === 'a4' ? 'a4' : 'a5'; P.bw = box.querySelector('#mBw').checked;
     P.sheet = (box.querySelector('input[name="msheet"]:checked') || {}).value || 'merk';
-    const KIND = P.sheet === 'mix' ? (seriesId ? 'Merkblätter mit Übungen' : 'Merkblatt mit Übungen') : P.sheet === 'work' ? 'Arbeitsblatt' : P.sheet === 'solution' ? 'Arbeitsblatt mit Lösungen' : seriesId ? 'Merkblätter' : 'Merkblatt', sheet = P.sheet === 'merk' ? undefined : P.sheet;
+    const KIND = P.sheet === 'mix' ? (seriesId ? 'Merkblätter mit Übungen' : 'Merkblatt mit Übungen') : P.sheet === 'mixsolution' ? 'Merkblatt mit Übungen – Lösungen' : P.sheet === 'work' ? 'Arbeitsblatt' : P.sheet === 'solution' ? 'Arbeitsblatt mit Lösungen' : seriesId ? 'Merkblätter' : 'Merkblatt', sheet = P.sheet === 'merk' ? undefined : P.sheet;
     try { localStorage.setItem(MKEY, JSON.stringify(P)); } catch { /* egal */ }
     let r;
     try { r = await window.plenumApp.exportPdf(seriesId ? { series: seriesId, handouts: true, size: P.size, bw: P.bw, sheet, name: `${title} – ${KIND}` } : { lesson: lessonId, format: 'merkblatt', size: P.size, bw: P.bw, sheet, name: `${title} – ${KIND}` }); } catch (e) { r = { ok: false, error: e.message }; }
@@ -118,8 +119,8 @@ export function showHandoutExport({ lessonId = '', seriesId = '', title, draft =
     if (r && r.ok) {
       closeOv();
       const n = r.slides, per = P.size === 'a4' ? 'Blatt' : 'A4-Seite';
-      overlay(html`<div class="ov-ic">${ic('check')}</div><h2>${P.sheet === 'merk' ? 'Merkblatt' : P.sheet === 'mix' ? 'Merkblatt mit Übungen' : 'Arbeitsblatt'} gespeichert</h2><p class="ov-sub">${seriesId ? `${r.lessons} ${r.lessons === 1 ? 'Lektion' : 'Lektionen'} · ` : ''}${n} ${n === 1 ? per : P.size === 'a4' ? 'Blätter' : 'A4-Seiten'} · ${r.path}</p>
-        ${r.long && r.long.length ? html`<div class="hint">${ic('info')}<span>${seriesId ? `Zu lang für ein Blatt: ${r.long.slice(0, 4).join(', ')}${r.long.length > 4 ? ' …' : ''}.` : P.sheet === 'merk' ? 'Das Merkblatt ist zu lang für ein Blatt und läuft auf ein zweites weiter.' : P.sheet === 'mix' ? 'Merktexte und Übungen brauchen zusammen mehr als ein Blatt.' : 'Die Aufgaben brauchen mehr als ein Blatt.'}${P.sheet === 'merk' ? ' Kürzer wird es im Editor unter „Merkblatt“.' : ''}</span></div>` : r.fitted ? html`<p class="muted small">Die Schrift wurde etwas verkleinert, damit alles auf ein Blatt passt.</p>` : ''}
+      overlay(html`<div class="ov-ic">${ic('check')}</div><h2>${P.sheet === 'merk' ? 'Merkblatt' : P.sheet.startsWith('mix') ? 'Merkblatt mit Übungen' : 'Arbeitsblatt'} gespeichert</h2><p class="ov-sub">${seriesId ? `${r.lessons} ${r.lessons === 1 ? 'Lektion' : 'Lektionen'} · ` : ''}${n} ${n === 1 ? per : P.size === 'a4' ? 'Blätter' : 'A4-Seiten'} · ${r.path}</p>
+        ${r.long && r.long.length ? html`<div class="hint">${ic('info')}<span>${seriesId ? `Zu lang für ein Blatt: ${r.long.slice(0, 4).join(', ')}${r.long.length > 4 ? ' …' : ''}.` : P.sheet === 'merk' ? 'Das Merkblatt ist zu lang für ein Blatt und läuft auf ein zweites weiter.' : P.sheet.startsWith('mix') ? 'Merktexte und Übungen brauchen zusammen mehr als ein Blatt.' : 'Die Aufgaben brauchen mehr als ein Blatt.'}${P.sheet === 'merk' ? ' Kürzer wird es im Editor unter „Merkblatt“.' : ''}</span></div>` : r.fitted ? html`<p class="muted small">Die Schrift wurde etwas verkleinert, damit alles auf ein Blatt passt.</p>` : ''}
         <div class="ov-actions"><button class="btn" data-action="close">Schließen</button><button class="btn primary" id="pdfOpen">${ic('file')}PDF öffnen</button></div>`)
         .querySelector('#pdfOpen').addEventListener('click', () => { window.plenumApp.openPdf(); closeOv(); });
     } else {

@@ -88,8 +88,8 @@ const MERK = q.get('format') === 'merkblatt' || q.get('handouts') === '1';
 async function merkMain() {
   const [{ layoutHandout }, { draftHandout, hasHandout, worksheetOf, mixedOf }] = await Promise.all([import('./core/handoutview.js'), import('/shared/handout.js')]);
   const size = q.get('size') === 'a4' ? 'a4' : 'a5', bw = q.get('bw') === '1';
-  // sheet=work: Arbeitsblatt (Aufgaben der Lektion zum Ausfüllen), sheet=solution: dasselbe ausgefüllt, sheet=mix: Merkblatt mit den Aufgaben darunter – sonst das Merkblatt
-  const WORK = ['work', 'solution'].includes(q.get('sheet')), solved = q.get('sheet') === 'solution', MIX = q.get('sheet') === 'mix', KIND = WORK ? (solved ? 'Arbeitsblatt mit Lösungen' : 'Arbeitsblatt') : MIX ? 'Merkblatt mit Übungen' : 'Merkblatt';
+  // sheet=work: Arbeitsblatt (Aufgaben der Lektion zum Ausfüllen), sheet=solution: dasselbe ausgefüllt, sheet=mix: Merktexte und Aufgaben im Wechsel (mixsolution: ausgefüllt) – sonst das Merkblatt
+  const WORK = ['work', 'solution'].includes(q.get('sheet')), MIX = ['mix', 'mixsolution'].includes(q.get('sheet')), solved = ['solution', 'mixsolution'].includes(q.get('sheet')), KIND = WORK ? (solved ? 'Arbeitsblatt mit Lösungen' : 'Arbeitsblatt') : MIX ? (solved ? 'Merkblatt mit Übungen – Lösungen' : 'Merkblatt mit Übungen') : 'Merkblatt';
   page.textContent = size === 'a4' ? '@page{size:A4 portrait;margin:0}' : '@page{size:A4 landscape;margin:0}';
   document.body.className = 'f-merk';
   // Lektionen: eine einzelne oder alle einer Serie in Unterrichts-Reihenfolge

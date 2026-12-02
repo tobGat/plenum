@@ -115,7 +115,8 @@ export function worksheetOf(lesson) {
   const blocks = [], de = (a, b) => String(a).localeCompare(String(b), 'de', { sensitivity: 'base' });
   // alphabetisch „mischen“ (auf jedem Ausdruck gleich); ergibt das zufällig die Lösung, rückt alles um eins weiter
   const mixedAz = (arr, key) => { const a = [...arr].sort((x, y) => de(key(x), key(y))); return arr.length > 1 && a.every((x, i) => x === arr[i]) ? [...a.slice(1), a[0]] : a; };
-  for (const s of lesson.slides || []) {
+  for (const [at, s] of (lesson.slides || []).entries()) {
+    const before = blocks.length;
     if (s.type === 'gap' && gapAlts(s.text).length) blocks.push({ kind: 'wgap', heading: s.title, tip: one(s.tip, 240), text: str(s.text), bank: [...gapAlts(s.text).map((a) => a[0]), ...(s.extra || [])].sort(de) });
     else if (s.type === 'sort' && (s.categories || []).length) blocks.push({ kind: 'wsort', heading: s.question || s.title, cats: s.categories.map((c) => ({ name: c.name, items: (c.items || []).map((i) => (typeof i === 'string' ? i : str(i && i.text))) })) });
     else if (s.type === 'truefalse' && (s.items || []).length) blocks.push({ kind: 'wtf', heading: s.question || s.title, labels: (s.labels && s.labels.length === 2 ? s.labels : ['Richtig', 'Falsch']), items: s.items.map((i) => ({ text: i.text, correct: !!i.correct })) });
@@ -125,19 +126,56 @@ export function worksheetOf(lesson) {
     else if (s.type === 'short' && (s.answers || []).length) blocks.push({ kind: 'wshort', heading: s.question || s.title, tip: one(s.hint, 160), answer: s.answers[0] });
     else if (s.type === 'puzzle' && (s.words || []).length) { const pz = puzzleOf(s); if ((pz.cw ? pz.cw.entries : pz.ws.placed).length) blocks.push({ kind: 'wpuzzle', heading: s.question || (pz.ws ? 'Finde die Wörter im Buchstabenfeld.' : 'Löse das Kreuzworträtsel.'), hide: !!s.hide, pz }); }
     else if (s.type === 'open' && (s.question || s.title)) blocks.push({ kind: 'wopen', heading: s.question || s.title });
+    if (blocks.length > before) blocks[blocks.length - 1].at = at; // Stelle in der Lektion (für das Merkblatt mit Übungen)
   }
   blocks.forEach((b, i) => { b.nr = i + 1; });
   return { title: one(lesson.title, 90), intro: '', blocks, worksheet: true };
 }
 
-// Merkblatt mit Übungen: zuerst die Merktexte, darunter die Aufgaben der Lektion (unausgefüllt) – zum Informieren und Wiederholen.
-// Die erste Aufgabe trägt „first“ (davor steht die Trennzeile „Übungen“). Ohne Aufgaben bleibt es das Merkblatt.
+// Merkblatt mit Übungen: Merktexte und Aufgaben der Lektion (unausgefüllt) wechseln einander ab – zum Informieren und Wiederholen.
+// Jede Aufgabe steht hinter dem Merk-Block, zu dem sie inhaltlich gehört:
+//   1. nach gemeinsamen Wörtern (Begriffe aus Frage, Antworten und Lösungen kommen im Block vor; seltene Wörter zählen mehr),
+//   2. sonst nach der Stelle in der Lektion (Verweis „slide“ des Blocks: die Aufgabe folgt auf seine Folie),
+//   3. sonst beim Block der Aufgabe davor – und ganz ohne Anhaltspunkt gleichmäßig verteilt.
+// Die Aufgaben sind in der Reihenfolge des Blatts neu nummeriert; die erste jeder Gruppe trägt „first“ (davor die Trennzeile „Übungen“).
+// Ohne Aufgaben bleibt es das Merkblatt.
 // draft: Das Merkblatt ist ein Entwurf aus den Folien – Blöcke, die aus Aufgaben-Folien stammen, entfallen (sie würden die Lösungen verraten).
 const TASK_TYPES = ['gap', 'sort', 'truefalse', 'mc', 'quiz', 'open', 'order', 'match', 'short', 'puzzle'];
+const STOP = new Set('aber alle allem allen aller alles also andere anderen auch beim bist dann dass dein deine deinem deinen deiner denn dies diese diesem diesen dieser dieses doch dort durch eine einem einen einer eines etwas euch eure fast ganz gibt habe haben hast hier immer jede jedem jeden jeder jedes jetzt kann kein keine keinem keinen keiner mehr meist mich nach nicht noch oder ohne sehr sein seine seinem seinen seiner sich sind soll über unter viel viele vom wann warum was weil welche welchem welchen welcher welches wenn wer werden wie wieder wird wird wurde wurden zum zur zwei zwischen richtig falsch frage aufgabe ordne finde löse bringe verbinde kreuze wähle passt gehört folgende folgenden richtige richtigen stimmt'.split(' '));
+// Wörter eines Textes: klein, ohne Füllwörter, grob auf den Wortstamm gekürzt
+const stems = (text) => new Set(String(text || '').toLowerCase().replace(/\[\[|\]\]|\*\*/g, ' ').split(/[^a-zäöüß]+/).filter((w) => w.length >= 4 && !STOP.has(w)).map((w) => w.slice(0, 6)));
+const flatText = (v) => (v == null ? '' : typeof v === 'string' ? v : Array.isArray(v) ? v.map(flatText).join(' ') : typeof v === 'object' ? Object.entries(v).filter(([k]) => !['kind', 'slide', 'graphic', 'pz', 'nr', 'at'].includes(k)).map(([, x]) => flatText(x)).join(' ') : '');
+const taskText = (t) => `${flatText(t)} ${t.pz ? t.pz.words.map((w) => `${w.word} ${w.clue}`).join(' ') : ''}`;
 export function mixedOf(lesson, handout = lesson.handout, { draft = false } = {}) {
   let h = handout || { title: one(lesson.title, 90), intro: '', blocks: [] };
-  const tasks = worksheetOf(lesson).blocks;
-  if (draft && tasks.length) h = { ...h, blocks: (h.blocks || []).filter((b) => { const s = b.slide && (lesson.slides || []).find((x) => x.id === b.slide); return !(s && TASK_TYPES.includes(s.type)); }) };
-  if (tasks.length) tasks[0].first = true;
-  return { title: h.title, intro: h.intro, blocks: [...(h.blocks || []), ...tasks], mixed: tasks.length > 0 };
+  const slides = lesson.slides || [], tasks = worksheetOf(lesson).blocks;
+  if (draft && tasks.length) h = { ...h, blocks: (h.blocks || []).filter((b) => { const s = b.slide && slides.find((x) => x.id === b.slide); return !(s && TASK_TYPES.includes(s.type)); }) };
+  const info = h.blocks || [], n = tasks.length, m = info.length;
+  const groups = info.map(() => []); // groups[j]: Aufgaben hinter Merk-Block j
+  if (m && n) {
+    // Stelle der Blöcke in der Lektion (nie rückwärts; ohne Verweis wie der Block davor)
+    const ref = info.map((b) => (b.slide ? slides.findIndex((x) => x.id === b.slide) : -1)), hasRef = ref.some((p) => p >= 0);
+    let last = -1;
+    const pos = ref.map((p) => { if (p > last) last = p; return last; });
+    const byPos = (t) => { let j = 0; for (let k = 0; k < m; k++) if (pos[k] <= t.at) j = k; return j; };
+    // Wörter der Blöcke; ein Wort, das in vielen Blöcken steht, sagt wenig
+    const words = info.map((b) => stems(`${flatText(b)} ${b.slide && slides[ref[info.indexOf(b)]] ? slides[ref[info.indexOf(b)]].title : ''}`)), df = new Map();
+    words.forEach((set) => set.forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
+    const pick = tasks.map((t) => {
+      const tw = stems(taskText(t));
+      let best = -1, bs = 0;
+      words.forEach((set, j) => { let sc = 0; tw.forEach((w) => { if (set.has(w)) sc += 1 / df.get(w); }); if (hasRef && sc > 0 && byPos(t) === j) sc += 0.25; if (sc > bs + 1e-9) { bs = sc; best = j; } });
+      return best;
+    });
+    const anyWord = pick.some((j) => j >= 0);
+    tasks.forEach((t, i) => {
+      let j = pick[i];
+      if (j < 0) j = hasRef ? byPos(t) : anyWord ? (i > 0 ? pick[i - 1] : pick.find((x) => x >= 0)) : Math.min(m - 1, Math.floor((i * m) / n));
+      pick[i] = j; groups[j].push(t);
+    });
+  }
+  let nr = 0;
+  const num = (list) => list.map((t, k) => ({ ...t, nr: ++nr, ...(k === 0 ? { first: true } : {}) }));
+  const blocks = m ? info.flatMap((b, j) => [b, ...num(groups[j])]) : num(tasks);
+  return { title: h.title, intro: h.intro, blocks, mixed: n > 0 };
 }

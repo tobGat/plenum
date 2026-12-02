@@ -178,17 +178,17 @@ async function main() {
     const res = await Promise.race([js(w, 'window.printReady'), sleep(60000).then(() => ({ ok: false, error: 'Zeitüberschreitung' }))]);
     if (!res || !res.ok) { report(`Arbeitsblatt ${sheet}: ${JSON.stringify(res)}`); w.destroy(); continue; }
     const d = await js(w, `(()=>{const sh=document.querySelector('#pages, body'); return { cw: [...sh.querySelectorAll('.mk-pz.cw td:not(.blk)')].map(t=>t.textContent.replace(/\\d/g,'')).join(''), cwN: sh.querySelectorAll('.mk-pz.cw td:not(.blk)').length, clues: sh.querySelectorAll('.mk-clues p').length, wsN: sh.querySelectorAll('.mk-pz.ws td').length, hit: sh.querySelectorAll('.mk-pz.ws td.hit').length, bank: [...sh.querySelectorAll('.mk-wpuzzle .mk-bank span')].map(e=>e.textContent).join(','), kinds: [...sh.querySelectorAll('.mk-task')].map(e=>e.className.replace(/.*mk-w/,'w')).join(','), ord: [...sh.querySelectorAll('.mk-ordrow')].map(e=>e.querySelector('.mk-box').textContent+':'+e.lastElementChild.textContent),
-      right: [...sh.querySelectorAll('.mk-match>div:last-child .mk-mrow')].map(e=>e.innerText.replace(/\\s+/g,' ').trim()), line: sh.querySelector('.mk-line').textContent, over: [...document.querySelectorAll('.mk-body')].some(m=>m.scrollHeight>m.clientHeight+1), sheets: document.querySelectorAll('.mk-sheet').length }; })()`);
+      right: [...sh.querySelectorAll('.mk-mr .mk-mt')].map(e=>e.textContent), lets: [...sh.querySelectorAll('.mk-mr .mk-let')].map(e=>e.textContent).join(''), boxes: [...sh.querySelectorAll('.mk-mleft .mk-box')].map(e=>e.textContent), rows: [...sh.querySelectorAll('.mk-mleft')].every((l)=>Math.abs(l.getBoundingClientRect().top - l.nextElementSibling.getBoundingClientRect().top) < 1 && Math.abs(l.getBoundingClientRect().height - l.nextElementSibling.getBoundingClientRect().height) < 1), line: sh.querySelector('.mk-line').textContent, over: [...document.querySelectorAll('.mk-body')].some(m=>m.scrollHeight>m.clientHeight+1), sheets: document.querySelectorAll('.mk-sheet').length }; })()`);
     await sleep(300); await shot(w, `t10-arbeitsblatt-${sheet}`);
     w.destroy();
     check(d.kinds === 'worder,wmatch,wshort,wpuzzle,wpuzzle' && !d.over, `Arbeitsblatt ${sheet}: Aufgaben ${d.kinds}, Überlauf ${d.over}`);
-    check(d.ord.map((x) => x.split(':')[1]).join('|') !== ITEMS.join('|') && d.right.map((x) => x.replace(/^\d+ /, '')).join('|') !== PAIRS.map((p) => p[1]).join('|'), `Arbeitsblatt ${sheet}: Reihenfolge oder Paare stehen ungemischt da`);
+    check(d.ord.map((x) => x.split(':')[1]).join('|') !== ITEMS.join('|') && d.right.join('|') !== PAIRS.map((p) => p[1]).join('|'), `Arbeitsblatt ${sheet}: Reihenfolge oder Paare stehen ungemischt da`);
     check(d.cwN >= 20 && d.clues === WORDS.length && d.wsN >= 64 && d.bank.split(',').length === WORDS.length, `Arbeitsblatt ${sheet}: Rätsel unvollständig (${JSON.stringify({ cw: d.cwN, clues: d.clues, ws: d.wsN, bank: d.bank })})`);
     check(sheet === 'work' ? d.cw === '' && d.hit === 0 : d.cw.length === d.cwN && d.hit > 20, `Arbeitsblatt ${sheet}: Rätsel ${sheet === 'work' ? 'ist nicht leer' : 'ist nicht gelöst'} (${d.cw.length} Buchstaben, ${d.hit} markiert)`);
-    if (sheet === 'work') check(d.ord.every((x) => x.startsWith(':')) && d.right.every((x) => !/^\d/.test(x)) && d.line === '', `Arbeitsblatt ist nicht leer: ${JSON.stringify(d)}`);
+    if (sheet === 'work') check(d.ord.every((x) => x.startsWith(':')) && d.boxes.length === PAIRS.length && d.boxes.every((x) => x === '') && d.lets === 'ABC' && d.rows && d.line === '', `Arbeitsblatt ist nicht leer: ${JSON.stringify(d)}`);
     else {
       check(d.ord.every((x) => +x.split(':')[0] === ITEMS.indexOf(x.split(':').slice(1).join(':')) + 1), `Lösungsblatt: Nummern der Reihenfolge falsch (${JSON.stringify(d.ord)})`);
-      check(d.right.every((x) => { const m = /^(\d+) (.*)$/.exec(x); return m && PAIRS[+m[1] - 1][1] === m[2]; }) && d.line === '100 °C', `Lösungsblatt: Paare oder Kurzantwort falsch (${JSON.stringify(d)})`);
+      check(d.boxes.every((x, i) => d.right['ABC'.indexOf(x)] === PAIRS[i][1]) && d.line === '100 °C', `Lösungsblatt: Paare oder Kurzantwort falsch (${JSON.stringify(d)})`);
     }
   }
   // ---------- 7. Tafelmodus: dieselben Aufgaben ohne Geräte ----------

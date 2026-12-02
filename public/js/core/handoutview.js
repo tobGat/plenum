@@ -39,8 +39,13 @@ function taskHtml(b, solved) {
   if (b.kind === 'wtf') return html`<section class="mk-b mk-task mk-wtf">${h}<table class="mk-tf"><thead><tr><th></th><th>${b.labels[0]}</th><th>${b.labels[1]}</th></tr></thead><tbody>${(b.items || []).map((x) => html`<tr><td>${md(x.text)}</td><td>${BOX(solved && x.correct)}</td><td>${BOX(solved && !x.correct)}</td></tr>`)}</tbody></table></section>`;
   if (b.kind === 'wmc') return html`<section class="mk-b mk-task mk-wmc">${h}<ul class="mk-opts">${(b.options || []).map((o) => html`<li>${BOX(solved && o.correct)}<span>${md(o.text)}</span></li>`)}</ul></section>`;
   if (b.kind === 'worder') return html`<section class="mk-b mk-task mk-worder">${h}${b._contd ? '' : html`<p class="mk-tip">Nummeriere in der richtigen Reihenfolge.</p>`}${(b.items || []).map((x) => html`<div class="mk-ordrow"><span class="mk-box num${solved ? ' on' : ''}">${solved ? x.pos : ''}</span><span>${md(x.text)}</span></div>`)}</section>`;
-  if (b.kind === 'wmatch') return html`<section class="mk-b mk-task mk-wmatch">${h}<p class="mk-tip">${solved ? 'Die Zahl zeigt, was zusammengehört.' : 'Verbinde mit Linien, was zusammengehört.'}</p><div class="mk-match"><div>${b.left.map((l, i) => html`<div class="mk-mrow l"><span class="mk-mnr">${i + 1}</span><span>${md(l)}</span><i class="mk-dot"></i></div>`)}</div>
-    <div>${b.right.map((r) => html`<div class="mk-mrow"><i class="mk-dot"></i>${solved ? html`<span class="mk-box num on">${r.i + 1}</span>` : ''}<span>${md(r.text)}</span></div>`)}</div></div></section>`;
+  if (b.kind === 'wmatch') {
+    // Links die Begriffe mit einem Kästchen, rechts die Erklärungen mit Buchstaben – Begriff und Erklärung einer Zeile stehen auf gleicher Höhe
+    const AZ = 'ABCDEFGHIJKL', letterOf = (i) => AZ[b.right.findIndex((r) => r.i === i)] || '';
+    return html`<section class="mk-b mk-task mk-wmatch">${h}<p class="mk-tip">${solved ? 'Im Kästchen steht der Buchstabe der passenden Erklärung.' : 'Schreibe in jedes Kästchen den Buchstaben der passenden Erklärung.'}</p>
+      <div class="mk-match">${b.left.map((l, i) => html`<div class="mk-mleft"><span class="mk-box let${solved ? ' on' : ''}">${solved ? letterOf(i) : ''}</span><span class="mk-mt">${md(l)}</span></div>
+        <div class="mk-mr">${b.right[i] ? html`<span class="mk-let">${AZ[i]}</span><span class="mk-mt">${md(b.right[i].text)}</span>` : ''}</div>`)}</div></section>`;
+  }
   if (b.kind === 'wpuzzle') {
     const pz = b.pz;
     if (pz.cw) {
@@ -71,7 +76,7 @@ function blockHtml(b, lesson, mediaUrl, solved) {
 // Ein Blatt. page/pages: Seitenzahl bei mehreren Blättern; foot: Zeile unten (z. B. Themenserie)
 function sheetHtml(lesson, h, blocks, { mediaUrl, size, bw, page, pages, foot, solved }) {
   const sec = lesson.sections && lesson.sections[0], col = colorOf(sec && sec.color);
-  const kick = [h.worksheet ? (solved ? 'Arbeitsblatt · Lösungen' : 'Arbeitsblatt') : h.mixed ? 'Merkblatt mit Übungen' : 'Merkblatt', lesson.subject, lesson.grade].filter(Boolean).join(' · ');
+  const kick = [h.worksheet ? (solved ? 'Arbeitsblatt · Lösungen' : 'Arbeitsblatt') : h.mixed ? (solved ? 'Merkblatt mit Übungen · Lösungen' : 'Merkblatt mit Übungen') : 'Merkblatt', lesson.subject, lesson.grade].filter(Boolean).join(' · ');
   return html`<div class="mk-sheet mk-${size}${bw ? ' bw' : ''}" style="${bw ? '--mc:#111827;--mcs:#f3f4f6;--c:#4b5563;--c-s:#f3f4f6;--c-d:#111827;--c-l:#d1d5db' : `--mc:${col.d};--mcs:${col.s};--c:${col.c};--c-s:${col.s};--c-d:${col.d};--c-l:${col.l}`}"><div class="merk">
     <div class="mk-head"><div class="mk-kick">${kick}${pages > 1 ? ` · Blatt ${page} von ${pages}` : ''}</div><h1>${h.title || lesson.title}</h1>${page === 1 && h.intro ? html`<p class="mk-intro">${md(h.intro)}</p>` : ''}${h.worksheet && !solved && page === 1 ? html`<div class="mk-name"><span>Name:</span><i></i><span>Datum:</span><i class="short"></i></div>` : ''}</div>
     <div class="mk-body">${blocks.map((b) => blockHtml(b, lesson, mediaUrl, solved))}</div>

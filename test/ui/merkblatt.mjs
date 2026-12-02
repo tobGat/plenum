@@ -111,7 +111,7 @@ async function main() {
   p = await printPage(base, `lesson=${NL.id}&format=merkblatt&sheet=work`, 'arbeitsblatt-leer.pdf');
   check(p.res && !p.res.ok && /keine Aufgaben/.test(p.res.error || ''), `Arbeitsblatt ohne Aufgaben: ${JSON.stringify(p.res)}`);
 
-  // 2c. Merkblatt mit Übungen: zuerst die Merktexte, darunter die Aufgaben der Lektion (leer) – zum Informieren und Wiederholen
+  // 2c. Merkblatt mit Übungen: Merktexte und Aufgaben der Lektion (leer) wechseln einander ab – zum Informieren und Wiederholen
   {
     const w = makeWin(1280, 800, 'host', 'Druck Merkblatt mit Übungen');
     await w.loadURL(`${base}/print?lesson=${WL.id}&format=merkblatt&size=a4&sheet=mix`);
@@ -125,8 +125,16 @@ async function main() {
       await sleep(300); await shot(w, 'merkblatt-uebungen');
       fs.writeFileSync(path.join(OUT, 'merkblatt-uebungen.pdf'), await w.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, margins: { marginType: 'none' } }));
       check(/^Merkblatt mit Übungen · Biologie/i.test(d.kick) && !d.name, `Merkblatt mit Übungen: Kopf stimmt nicht (${d.kick})`);
-      check(d.info >= 1 && d.ft === d.info && d.tasks === 5 && !d.mixedUp && d.nrs === '1,2,3,4,5', `Merkblatt mit Übungen: erst Merktexte, dann fünf Aufgaben erwartet (${JSON.stringify({ i: d.info, ft: d.ft, t: d.tasks, n: d.nrs })})`);
-      check(d.seps === 1 && d.sepFirst && /Übungen/i.test(d.text), 'Merkblatt mit Übungen: Trennzeile „Übungen“ fehlt vor der ersten Aufgabe');
+      check(d.info >= 2 && d.ft >= 1 && [...new Set(d.nrs.split(','))].join(',') === '1,2,3,4,5', `Merkblatt mit Übungen: Merktexte und fünf durchnummerierte Aufgaben erwartet (${JSON.stringify({ i: d.info, ft: d.ft, t: d.tasks, n: d.nrs })})`);
+      check(d.seps >= 1 && d.sepFirst && /Übungen/i.test(d.text), `Merkblatt mit Übungen: Trennzeile „Übungen“ vor der Aufgabengruppe erwartet (${d.seps})`);
+      // dasselbe Blatt mit Lösungen: gleiche Reihenfolge, ausgefüllt
+      const ws = makeWin(1280, 800, 'host', 'Druck Merkblatt mit Übungen – Lösungen');
+      await ws.loadURL(`${base}/print?lesson=${WL.id}&format=merkblatt&size=a4&sheet=mixsolution`);
+      const rs = await Promise.race([js(ws, 'window.printReady'), sleep(60000).then(() => ({ ok: false, error: 'Zeitüberschreitung' }))]);
+      const ds = rs && rs.ok ? await js(ws, `({ kick: document.querySelector('.mk-kick').textContent, heads: [...document.querySelectorAll('.mk-b h2')].map(e=>e.textContent).join('|'), filled: document.querySelectorAll('.mk-gap.on').length, crossed: document.querySelectorAll('.mk-box.on').length })`) : null;
+      const heads = await js(w, `[...document.querySelectorAll('.mk-b h2')].map(e=>e.textContent).join('|')`);
+      ws.destroy();
+      check(ds && /Lösungen/i.test(ds.kick) && ds.heads === heads && ds.filled === 2 && ds.crossed >= 3, `Merkblatt mit Übungen – Lösungen: ${JSON.stringify(ds)}`);
       check(!/Das Wassers+verdunstet/.test(d.text) && !/Eis, Schnee/.test(d.text), 'Merkblatt mit Übungen: Der Entwurf aus den Folien verrät die Lösungen der Aufgaben');
       check(d.filled === 0 && d.crossed === 0 && !d.over, `Merkblatt mit Übungen: Aufgaben sind nicht leer oder das Blatt läuft über (${JSON.stringify({ f: d.filled, c: d.crossed, over: d.over })})`);
     }
@@ -198,7 +206,7 @@ async function main() {
   await mustClick(host, '#ov [data-action="merk"]', 'Merkblatt (PDF)');
   await waitFor(host, `document.querySelector('#ov #mGo')`, 4000, 'Dialog Merkblatt');
   check(!/Entwurf aus den Folien/.test(await js(host, `document.getElementById('ov').innerText`)), 'Dialog nennt einen Entwurf, obwohl es ein Merkblatt gibt');
-  check((await js(host, `[...document.querySelectorAll('#ov input[name="msheet"]')].map(i=>i.value).join(',')`)) === 'merk,mix,work,solution', 'Dialog bietet Merkblatt / mit Übungen / Arbeitsblatt / mit Lösungen nicht an');
+  check((await js(host, `[...document.querySelectorAll('#ov input[name="msheet"]')].map(i=>i.value).join(',')`)) === 'merk,mix,mixsolution,work,solution', 'Dialog bietet Merkblatt / mit Übungen / Arbeitsblatt / mit Lösungen nicht an');
   await js(host, `document.querySelector('#ov input[name="msize"][value="a4"]').click(); document.querySelector('#ov #mBw').click(); document.querySelector('#ov input[name="msheet"][value="work"]').click()`);
   await sleep(200); await shot(host, 'm06-dialog');
   pdfCalls.length = 0;
