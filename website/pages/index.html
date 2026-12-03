@@ -4,7 +4,7 @@
       <p class="soon"><span class="dot"></span>{{STORE_BADGE}}</p>
       <h1>Mach deine Klasse zum Plenum.</h1>
       <p class="lead">Plenum führt dich und deine Klasse Schritt für Schritt durch die Stunde: vom Einstieg über die Erarbeitung bis zum Abschluss. Du präsentierst am Beamer, alle Schüler:innen antworten auf ihren Laptops oder iPads – und du siehst sofort, wo die Klasse steht.</p>
-      <div class="cta">{{STORE_BUTTON}}<a class="btn btn-ghost" href="#stunde">Eine Stunde mit Plenum</a></div>
+      <div class="cta">{{STORE_BUTTON}}<a class="btn btn-ghost" href="#probieren">Gleich ausprobieren</a></div>
       <p class="note">Für Windows 10 und 11 · kostenlos · ohne Konto, ohne Cloud</p>
     </div>
     <div class="hero-vis">
@@ -12,10 +12,16 @@
       <figure class="tablet hero-tablet"><img src="/img/tablet-umfrage-kreis.png" alt="Dieselbe Umfrage auf dem iPad einer Schülerin" width="1180" height="820"></figure>
     </div>
   </div>
+  <div class="wrap">
+    <ul class="ticker" data-stagger>
+      <li>Umfragen</li><li>Wortwolken</li><li>Quiz</li><li>Aufgaben mit Rückmeldung</li><li>Rätsel</li><li>Arbeitsblätter</li><li>Fernbedienung</li><li>Tafelmodus</li>
+    </ul>
+  </div>
 </section>
 
 <section class="band" id="warum">
   <div class="wrap">
+    <p class="eyebrow" data-reveal>Warum Plenum</p>
     <h2 data-reveal>Was sich ändert, wenn alle antworten</h2>
     <p class="sub" data-reveal>Im Unterrichtsgespräch melden sich oft dieselben. Mit Plenum gibt jede und jeder eine Antwort ab – und daraus entsteht der nächste Schritt der Stunde.</p>
     <div class="why" data-stagger>
@@ -29,8 +35,9 @@
 
 <section class="story" id="stunde">
   <div class="wrap">
-    <h2 data-reveal>Eine Stunde mit Plenum – scroll einfach weiter</h2>
-    <p class="sub" data-reveal>Ein Beispiel aus dem Biologieunterricht zum Thema Wasser. Rechts siehst du, was am Beamer passiert.</p>
+    <p class="eyebrow" data-reveal>Eine Stunde mit Plenum</p>
+    <h2 data-reveal>Von der ersten Frage bis zum Quiz – scroll einfach weiter</h2>
+    <p class="sub" data-reveal>Ein Beispiel aus dem Biologieunterricht zum Thema Wasser. Die Bühne zeigt, was dabei am Beamer passiert.</p>
     <div class="story-grid">
       <div class="story-steps">
         <article class="story-step"><span class="tag t1">Einstieg · 5 Minuten</span><h3>Vorwissen sichtbar machen</h3><p>„Woran denkst du bei Wasser?“ Alle schicken ein paar Begriffe, vorne wächst eine Wortwolke. Du siehst, was die Klasse mitbringt – und hast sofort einen Anknüpfungspunkt.</p></article>
@@ -53,7 +60,7 @@
 
 <section class="numbers">
   <div class="wrap nums" data-stagger>
-    <div><b data-count="22">22</b><span>Folientypen</span></div>
+    <div><b data-count="{{TYPE_COUNT}}">{{TYPE_COUNT}}</b><span>Folientypen</span></div>
     <div><b data-count="9">9</b><span>Designs</span></div>
     <div><b data-count="39">39</b><span>Illustrationen</span></div>
     <div><b data-count="0">0</b><span>Konten nötig</span></div>
@@ -62,25 +69,35 @@
 
 <section id="phasen">
   <div class="wrap">
-    <h2 data-reveal>Für jede Phase das passende Werkzeug</h2>
-    <p class="sub" data-reveal>Du kombinierst die Bausteine frei – Plenum hält die Reihenfolge und zeigt auf allen Laptops und Tablets immer die Folie, die gerade dran ist.</p>
-    <div class="phases" data-stagger>
-      <article><b>Einstieg</b><ul><li>Wortwolke</li><li>Umfrage</li><li>Selbsteinschätzung auf einer Skala</li></ul></article>
-      <article><b>Erarbeitung</b><ul><li>Info-Folien mit Bildern und Diagrammen</li><li>Arbeitsauftrag mit „Ich bin fertig“</li><li>Video am Beamer, Website auf den Geräten</li></ul></article>
-      <article><b>Sicherung</b><ul><li>Multiple Choice, Richtig / Falsch</li><li>Zuordnen, Reihenfolge, Paare, Lückentext</li><li>Kurzantwort, Kreuzworträtsel, Wortsuche</li></ul></article>
-      <article><b>Austausch</b><ul><li>Offene Antworten mit Freigabe</li><li>Abstimmung mit zwei Fassungen einer Frage</li><li>Impulse zur Besprechung</li></ul></article>
-      <article><b>Abschluss</b><ul><li>Quiz mit Rangliste</li><li>Zusammenfassung</li><li>Skala „Wie sicher bist du jetzt?“</li></ul></article>
+    <p class="eyebrow" data-reveal>Werkzeuge</p>
+    <h2 data-reveal>{{TYPE_COUNT}} Bausteine für jede Phase der Stunde</h2>
+    <p class="sub" data-reveal>Du kombinierst sie frei. Plenum hält die Reihenfolge und zeigt auf allen Laptops und Tablets die Folie, die gerade dran ist.</p>
+    <div class="filter" data-reveal role="group" aria-label="Folientypen filtern">
+      <button type="button" class="on" data-filter="">Alle</button>
+      <button type="button" data-filter="Inhalt"><i class="g-inhalt"></i>Inhalt</button>
+      <button type="button" data-filter="Aufgaben"><i class="g-aufgaben"></i>Aufgaben mit Rückmeldung</button>
+      <button type="button" data-filter="Live"><i class="g-live"></i>Live mit der Klasse</button>
     </div>
-    <div class="split" data-reveal>
-      <figure class="shot"><img loading="lazy" src="/img/wortwolke.png" alt="Wortwolke, die sich aus den Begriffen der Klasse aufbaut" width="1280" height="720"></figure>
-      <div>
-        <h3>Du behältst die Führung</h3>
-        <ul class="checks">
-          <li><b>Du bestimmst das Tempo:</b> Alle Geräte folgen der Folie, die vorne läuft.</li>
-          <li><b>Moderationsfenster</b> am Laptop mit Notizen, während der Beamer nur die Folie zeigt.</li>
-          <li><b>Unpassendes</b> blendest du mit einem Klick aus; ein Wortfilter hält Auffälliges zurück.</li>
-          <li><b>Der Stand bleibt erhalten:</b> In der nächsten Stunde machst du dort weiter – auch getrennt für jede Klasse.</li>
-        </ul>
+    <div class="types" data-stagger>
+{{TYPE_TILES}}
+    </div>
+  </div>
+</section>
+
+<section class="band" id="probieren">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>Ausprobieren</p>
+    <h2 data-reveal>So fühlt es sich für die Klasse an</h2>
+    <p class="sub" data-reveal>Vier Folientypen zum Antippen – hier mit erfundenen Antworten einer Klasse, in Plenum mit den echten.</p>
+    <div class="demo" data-reveal>
+      <div class="demo-tabs" role="tablist" aria-label="Beispiele">
+        <button type="button" role="tab" class="on" data-demo="poll">Umfrage</button>
+        <button type="button" role="tab" data-demo="cloud">Wortwolke</button>
+        <button type="button" role="tab" data-demo="order">Reihenfolge</button>
+        <button type="button" role="tab" data-demo="gap">Lückentext</button>
+      </div>
+      <div class="demo-body" id="demo">
+        <noscript><p>Die Beispiele zum Antippen brauchen JavaScript. Bilder aus Plenum findest du weiter unten.</p></noscript>
       </div>
     </div>
     <div class="devices" data-reveal>
@@ -90,44 +107,88 @@
       </div>
       <div>
         <h3>Gemacht für die Geräte der Klasse</h3>
-        <p>Plenum läuft im Browser der Laptops und iPads, die deine Schüler:innen aus der Geräteinitiative ohnehin mitbringen. Sie öffnen einen kurzen Link oder scannen den QR-Code – ohne App, ohne Konto, ohne Anmeldung. Bei Aufgaben und Quiz wählen sie einen Spitznamen. Wer zu spät kommt, steigt einfach ein.</p>
+        <p>Plenum läuft im Browser der Laptops und iPads, die deine Schüler:innen aus der Geräteinitiative ohnehin mitbringen. Sie öffnen einen kurzen Link oder scannen den QR-Code – ohne App, ohne Konto, ohne Anmeldung. Wer zu spät kommt, steigt einfach ein.</p>
         <ul class="checks">
           <li><b>Nichts zu installieren:</b> Edge, Safari, Chrome oder Firefox genügen.</li>
           <li><b>Große, gut bedienbare Flächen</b> für Tastatur, Maus und Touch.</li>
-          <li><b>Kein Internet für die Klasse nötig:</b> Alle Geräte im selben WLAN reichen aus – außer du lässt die Klasse auf einer Website arbeiten.</li>
+          <li><b>Kein Internet für die Klasse nötig:</b> Alle Geräte im selben WLAN reichen aus.</li>
+          <li><b>Websites und Links, wenn du sie brauchst:</b> Eine Folie öffnet eine Seite deiner Wahl auf den Geräten – und in Fragen und Aufträgen kannst du Links setzen.</li>
         </ul>
-        <p class="note">Wo es erlaubt und sinnvoll ist, funktioniert Plenum genauso am Handy. Keine Geräte in der Klasse? Im Tafelmodus löst ihr die Aufgaben direkt am Smartboard – ein Glücksrad bestimmt, wer drankommt.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section id="mehr">
+<section id="fuehrung">
   <div class="wrap">
-    <h2 data-reveal>Was noch dazugehört</h2>
-    <p class="sub" data-reveal>Plenum wächst mit dem, was im Unterricht gebraucht wird.</p>
-    <div class="why more" data-stagger>
-      <article><h3>Websites wie Scratch</h3><p>Trag auf einer Folie eine Adresse ein: Auf den Geräten der Klasse erscheint dein Auftrag und ein Knopf, der die Seite öffnet – oder die Seite steht direkt in der Folie, wenn sie das erlaubt. Auch in Fragen und Aufträgen kannst du Links setzen.</p></article>
-      <article><h3>Merkblatt und Arbeitsblatt</h3><p>Zu jeder Lektion entsteht ein Merkblatt fürs Heft und ein Arbeitsblatt mit den Aufgaben zum Ausfüllen – auch gemischt als Merkblatt mit Übungen, auf Wunsch mit Lösungen.</p></article>
-      <article><h3>Fernbedienung am Smartphone</h3><p>QR-Code scannen, und dein Smartphone blättert, zeigt deine Notizen, startet das Quiz und gibt Antworten frei – während du durch die Klasse gehst.</p></article>
-      <article><h3>Freie Bilder suchen</h3><p>Suche direkt in Plenum in Wikimedia Commons und Openverse. Urheber und Lizenz stehen automatisch unter dem Bild.</p></article>
-      <article><h3>Themenserien</h3><p>Ordne Lektionen zu einem Plan für ein Kapitel oder ein Semester – mit Pfeilen für die Reihenfolge und „Weiter mit …“ in der nächsten Stunde.</p></article>
-      <article><h3>Videos mit Aufträgen</h3><p>Ein verlinktes Video läuft am Beamer, die Beobachtungsaufträge stehen auf den Geräten der Klasse.</p></article>
-      <article><h3>Tafelmodus</h3><p>Keine Geräte in der Klasse? Dann löst ihr die Aufgaben am Smartboard – ein Glücksrad bestimmt, wer drankommt.</p></article>
-      <article><h3>Folien als PDF</h3><p>Nur die Fragen, mit Lösungen oder mit den Ergebnissen der Klasse – als Präsentation oder Handzettel.</p></article>
+    <p class="eyebrow" data-reveal>Im Unterricht</p>
+    <h2 data-reveal>Du behältst die Führung</h2>
+    <p class="sub" data-reveal>Auch wenn du gerade nicht am Computer stehst: Dein Smartphone wird zur Fernbedienung. Probier die Tasten aus.</p>
+    <div class="lead-grid">
+      <div class="remote" data-reveal aria-label="Beispiel: Fernbedienung am Smartphone steuert den Beamer">
+        <div class="rm-beamer">
+          <div class="rm-top"><i></i><i></i><i></i><span id="rm-no">Folie 1 von 5</span></div>
+          <div class="rm-slide"><span class="rm-kind" id="rm-kind">Wortwolke</span><b id="rm-title">Woran denkst du bei Wasser?</b><div class="rm-art" id="rm-art"></div></div>
+          <div class="rm-dots" id="rm-dots"></div>
+        </div>
+        <div class="rm-phone">
+          <div class="rm-notch"></div>
+          <div class="rm-screen">
+            <small>Deine Notiz</small>
+            <p id="rm-note">Vorwissen sammeln, höchstens drei Minuten.</p>
+            <div class="rm-prog"><span id="rm-bar"></span></div>
+            <small id="rm-done">18 von 24 haben geantwortet</small>
+            <button type="button" class="rm-wide" id="rm-eval">Auswertung zeigen</button>
+            <div class="rm-keys"><button type="button" id="rm-prev" aria-label="Zurück">‹ Zurück</button><button type="button" class="go" id="rm-next" aria-label="Weiter">Weiter ›</button></div>
+          </div>
+        </div>
+      </div>
+      <ul class="checks" data-stagger>
+        <li><b>Fernbedienung:</b> QR-Code scannen, und dein Smartphone blättert, zeigt deine Notizen, startet das Quiz und gibt Antworten frei.</li>
+        <li><b>Du bestimmst das Tempo:</b> Alle Geräte folgen der Folie vorne – oder die Klasse arbeitet im eigenen Tempo.</li>
+        <li><b>Moderationsfenster</b> am Laptop mit Notizen, während der Beamer nur die Folie zeigt.</li>
+        <li><b>Freigabe und Wortfilter:</b> Offene Antworten und Begriffe erscheinen erst, wenn du es willst.</li>
+        <li><b>Wer ist noch dabei?</b> Plenum zeigt dir, wie viele Geräte gerade in einem anderen Tab sind – ohne Namen.</li>
+        <li><b>Kein ständiges Umstimmen:</b> Nach zwei Änderungen bleibt eine Antwort stehen.</li>
+        <li><b>Der Stand bleibt erhalten:</b> In der nächsten Stunde machst du dort weiter – getrennt für jede Klasse.</li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section class="band" id="editor">
+<section class="band" id="tafel">
+  <div class="wrap wheel-grid">
+    <div data-reveal>
+      <p class="eyebrow">Ohne Geräte</p>
+      <h2>Tafelmodus: Die ganze Klasse an einem Bildschirm</h2>
+      <p>Keine Laptops in der Klasse? Dann löst ihr die Aufgaben direkt am Smartboard. Ein Glücksrad bestimmt, wer drankommt – jedes Kind einmal, bevor jemand zum zweiten Mal gezogen wird.</p>
+      <ul class="checks">
+        <li><b>Aufgaben antippen und ziehen</b> – groß genug für die Tafel.</li>
+        <li><b>Handzeichen zählen</b> bei Umfrage und Skala und die Zahl eintippen.</li>
+        <li><b>Quiz in Teams:</b> Das Rad zieht aus dem Team, das dran ist.</li>
+        <li><b>Klassenlisten bleiben auf deinem Computer</b> – sie werden an kein anderes Gerät geschickt.</li>
+      </ul>
+    </div>
+    <div class="wheel-box" data-reveal>
+      <div class="wheel-wrap"><div class="wheel-pin" aria-hidden="true"></div><div id="wheel" class="wheel" aria-hidden="true"></div><button type="button" class="wheel-hub" id="wheel-go" aria-label="Glücksrad drehen">Drehen</button></div>
+      <p class="wheel-out" id="wheel-out" role="status">Wer ist dran?</p>
+      <p class="note">Beispiel mit erfundenen Vornamen</p>
+    </div>
+  </div>
+</section>
+
+<section id="editor">
   <div class="wrap">
+    <p class="eyebrow" data-reveal>Vorbereiten</p>
     <h2 data-reveal>In wenigen Minuten vorbereitet</h2>
     <div class="split" data-reveal>
       <figure class="shot"><img loading="lazy" src="/img/editor.png" alt="Editor mit Folienliste, Vorschau und Formular" width="1366" height="768"></figure>
       <ul class="checks">
         <li><b>Stunde planen wie einen Ablauf:</b> Abschnitte für Einstieg, Erarbeitung und Abschluss, Folien per Ziehen ordnen</li>
-        <li><b>Live-Vorschau</b> für Beamer und Schülergerät</li>
-        <li><b>Bibliothek</b> nach Fach und Schulstufe sortieren und filtern</li>
+        <li><b>Live-Vorschau</b> für Beamer und Schülergerät, Diagrammdaten als Tabelle, Rückgängig</li>
+        <li><b>Bilder:</b> rund 40 Illustrationen, eigene Fotos – oder freie Bilder aus Wikimedia Commons und Openverse, direkt in Plenum gesucht. Urheber und Lizenz stehen automatisch darunter.</li>
+        <li><b>Videos und Websites:</b> Ein verlinktes Video läuft am Beamer, die Aufträge stehen auf den Geräten.</li>
+        <li><b>Bibliothek</b> nach Fach und Schulstufe filtern, alle Folientexte durchsuchen</li>
         <li><b>Weitergeben:</b> Lektionen als Datei mit Kolleg:innen teilen</li>
       </ul>
     </div>
@@ -135,15 +196,64 @@
       <figure class="shot"><img loading="lazy" src="/img/ki.png" alt="Dialog „Mit KI erstellen“" width="1366" height="768"></figure>
       <div>
         <h3>Oder mit einem KI-Chat deiner Wahl</h3>
-        <p>Plenum schreibt den passenden Auftrag, du fügst die Antwort ein und bekommst eine fertige Stunde zum Anpassen. Auf Wunsch richtet sie sich nach deinen eigenen Arbeitsblättern oder Unterlagen – mit eigenen Folien für die Aufgaben darauf.</p>
+        <p>Plenum schreibt den passenden Auftrag, du fügst die Antwort ein und bekommst eine fertige Stunde zum Anpassen – samt Merkblatt. Auf Wunsch richtet sie sich nach deinen eigenen Arbeitsblättern, Unterlagen oder Video-Links. Plenum prüft und repariert die Antwort und zeigt dir, was neu ist, bevor du sie übernimmst.</p>
         <p class="hint">Plenum selbst sendet dabei nichts ins Internet.</p>
       </div>
+    </div>
+
+    <div class="series" data-reveal>
+      <div>
+        <h3>Themenserien: der Plan für ein ganzes Kapitel</h3>
+        <p>Ordne Lektionen zu einer Abfolge – für ein Kapitel oder ein Semester. Pfeile zeigen, was worauf aufbaut. In der nächsten Stunde startet „Weiter mit …“ das nächste Thema.</p>
+        <ul class="checks">
+          <li><b>Frei anordnen:</b> Lektionen, Platzhalter und eigene Karten wie „Schularbeit“</li>
+          <li><b>Mit KI planen:</b> Die Abfolge der Themen vorschlagen lassen – ohne dass sich die Lektionen überschneiden</li>
+          <li><b>Als PDF oder Bild:</b> der Plan mit Spalten für Datum und Notizen</li>
+        </ul>
+      </div>
+      <svg class="matrix" viewBox="0 0 520 330" role="img" aria-label="Beispiel einer Themenserie: fünf Themen, ein Platzhalter und eine Schularbeit, mit Pfeilen verbunden">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#94a3b8"/></marker></defs>
+        <g class="mx-arrows">
+          <path d="M150 62h46" pathLength="1"/><path d="M346 62h46" pathLength="1"/><path d="M456 100v46" pathLength="1"/>
+          <path d="M392 184h-46" pathLength="1"/><path d="M196 184h-46" pathLength="1"/><path d="M86 222v46" pathLength="1"/>
+        </g>
+        <g class="mx-card c0"><rect x="22" y="24" width="128" height="76" rx="14" fill="#eef2ff" stroke="#c7d2fe"/><circle cx="46" cy="48" r="12" fill="#4f46e5"/><text x="46" y="53" class="mx-n">1</text><text x="34" y="82" class="mx-t">Wasserkreislauf</text></g>
+        <g class="mx-card c1"><rect x="196" y="24" width="150" height="76" rx="14" fill="#f0fdfa" stroke="#99f6e4"/><circle cx="220" cy="48" r="12" fill="#0d9488"/><text x="220" y="53" class="mx-n">2</text><text x="208" y="82" class="mx-t">Wasser im Alltag</text></g>
+        <g class="mx-card c2"><rect x="392" y="24" width="110" height="76" rx="14" fill="#fff1f2" stroke="#fecdd3"/><circle cx="416" cy="48" r="12" fill="#e11d48"/><text x="416" y="53" class="mx-n">3</text><text x="404" y="82" class="mx-t">Gewässer</text></g>
+        <g class="mx-card c3"><rect x="392" y="146" width="110" height="76" rx="14" fill="#fffbeb" stroke="#fde68a"/><circle cx="416" cy="170" r="12" fill="#d97706"/><text x="416" y="175" class="mx-n">4</text><text x="404" y="204" class="mx-t">Trinkwasser</text></g>
+        <g class="mx-card c4"><rect x="196" y="146" width="150" height="76" rx="14" fill="#fff" stroke="#94a3b8" stroke-dasharray="6 5"/><text x="271" y="180" class="mx-p">Platzhalter</text><text x="271" y="200" class="mx-s">Thema erstellen</text></g>
+        <g class="mx-card c5"><rect x="22" y="146" width="128" height="76" rx="14" fill="#f5f3ff" stroke="#ddd6fe"/><circle cx="46" cy="170" r="12" fill="#7c3aed"/><text x="46" y="175" class="mx-n">6</text><text x="34" y="204" class="mx-t">Wasser sparen</text></g>
+        <g class="mx-card c6"><rect x="22" y="268" width="128" height="46" rx="14" fill="#0b1220"/><text x="86" y="297" class="mx-f">Schularbeit</text></g>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="papier">
+  <div class="wrap paper-grid">
+    <div class="papers" data-reveal aria-hidden="true">
+      <div class="sheet s1"><b class="sh-k">Merkblatt</b><i class="sh-h"></i><i class="sh-l"></i><i class="sh-l w80"></i><div class="sh-memo"><b>Merke</b><i class="sh-l"></i><i class="sh-l w60"></i></div><div class="sh-terms"><span></span><span></span></div><i class="sh-l w70"></i></div>
+      <div class="sheet s2"><b class="sh-k">Arbeitsblatt</b><i class="sh-h"></i><div class="sh-gap"><i></i><u></u><i></i><u></u></div><div class="sh-gap"><u></u><i></i><i></i></div><div class="sh-box"><em></em><i class="sh-l w70"></i></div><div class="sh-box"><em></em><i class="sh-l w50"></i></div><div class="sh-grid">{{CROSSWORD}}</div></div>
+      <div class="sheet s3"><b class="sh-k">Handzettel</b><div class="sh-row"><span class="sh-thumb"></span><div><i class="sh-l"></i><i class="sh-l w60"></i></div></div><div class="sh-row"><span class="sh-thumb t2"></span><div><i class="sh-l"></i><i class="sh-l w80"></i></div></div><div class="sh-row"><span class="sh-thumb t3"></span><div><i class="sh-l"></i><i class="sh-l w50"></i></div></div></div>
+    </div>
+    <div data-reveal>
+      <p class="eyebrow">Vom Beamer aufs Papier</p>
+      <h2>Merkblatt, Arbeitsblatt und PDF – aus derselben Lektion</h2>
+      <p>Was in der Stunde vorkam, soll auch im Heft stehen. Plenum macht aus jeder Lektion Blätter zum Drucken.</p>
+      <ul class="checks">
+        <li><b>Merkblatt</b> zum Einkleben: das Wichtigste mit Merksätzen, Begriffen und Bildern – A5 zweimal auf einer Seite.</li>
+        <li><b>Arbeitsblatt:</b> die Aufgaben der Lektion zum Ausfüllen mit Stift – Lückentext mit Wortkasten, Zuordnen, Paare, Kreuzworträtsel und mehr.</li>
+        <li><b>Merkblatt mit Übungen:</b> Auf jeden Merktext folgen die Aufgaben, die dazu passen.</li>
+        <li><b>Mit Lösungen</b> für dich – oder zur Selbstkontrolle.</li>
+        <li><b>Folien als PDF:</b> nur die Fragen, mit Lösungen oder mit den Ergebnissen der Klasse.</li>
+      </ul>
     </div>
   </div>
 </section>
 
 <section id="designs">
   <div class="wrap">
+    <p class="eyebrow" data-reveal>Designs</p>
     <h2 data-reveal>Passt zu deiner Klasse</h2>
     <p class="sub" data-reveal>Für jedes Fach und jede Stufe: neun Designs von schlicht bis verspielt, dazu Illustrationen und eigene Bilder auf jeder Folie.</p>
     <div class="gallery" data-stagger>
@@ -160,13 +270,15 @@
 <section class="band" id="datenschutz">
   <div class="wrap privacy" data-reveal>
     <div>
+      <p class="eyebrow">Datenschutz</p>
       <h2>Alles bleibt im Klassenzimmer</h2>
       <p>Plenum läuft auf deinem Computer, die Klasse macht im lokalen Netz mit. Ins Internet geht nur, was du ausdrücklich nutzt: Ein verlinktes Video lädt dein Computer nach deinem Klick von dessen Anbieter (z. B. YouTube), die Bildsuche sendet deinen Suchbegriff an Wikimedia Commons bzw. Openverse, und nur über eine Website-Folie oder einen Link, den du selbst in einen Text schreibst, öffnen die Geräte der Klasse eine Seite im Internet. Es gibt kein Benutzerkonto, keinen Cloud-Dienst, keine Werbung und kein Tracking. Die Klasse braucht keine E-Mail-Adressen und keine echten Namen – bei Aufgaben und Quiz genügt ein selbst gewählter Spitzname, der nicht gespeichert wird. Klassenlisten für den Tafelmodus bleiben auf deinem Computer.</p>
       <p><a href="/datenschutz.html">Zur Datenschutzerklärung</a></p>
     </div>
     <ul class="facts" data-stagger>
       <li><b>Kein Konto</b><span>weder für Lehrkräfte noch für die Klasse</span></li>
-      <li><b>Internet nur, wenn du es willst</b><span>alle Geräte im selben WLAN genügen; Videos, Bildsuche und Website-Folien nutzen das Netz erst, wenn du sie einsetzt</span></li>
+      <li><b>Internet nur, wenn du es willst</b><span>alle Geräte im selben WLAN genügen; Videos, Bildsuche, Website-Folien und Links nutzen das Netz erst, wenn du sie einsetzt</span></li>
+      <li><b>Anonym, wo es zählt</b><span>Umfragen, Skalen, Wortwolken und offene Antworten sind keiner Person zugeordnet</span></li>
       <li><b>Freie Software</b><span>GPL 3.0 oder später, kostenlos · <a href="https://github.com/tobGat/plenum" rel="noopener">Quellcode auf GitHub</a></span></li>
     </ul>
   </div>

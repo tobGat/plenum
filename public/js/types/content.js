@@ -2,7 +2,7 @@
 import { html, raw, md, richLines, fmt } from '../core/dom.js';
 import { ic } from '../core/icons.js';
 import { chartBox, withChart, srcLine, colorOf, themeCols, gfxHtml, isPhoto } from '../core/parts.js';
-import { svgBar } from '../charts.js';
+import { svgBar, svgLine } from '../charts.js';
 import { CHART_COLORS } from '/shared/palette.js';
 import { gapAlts, videoInfo, webInfo, fmtTime, cardIcon, cardColor } from '/shared/types/content.js';
 import { shuffled } from '/shared/types/common.js';
@@ -205,26 +205,73 @@ const gapStudentActions = {
 };
 export const gap = { host: gapHost, student: gapStudent, hostActions: gapHostActions, studentActions: gapStudentActions };
 
+// Diagramm-Labor: dieselben Daten, aber Achse, Zeitraum, Auswahl, Form und Farbe lassen sich verstellen – so wird sichtbar, wie Darstellungen wirken.
+// Zustand (nur vorne, je Folie): ymin, ymax (0 = automatisch), from/to (gezeigter Bereich), off (einzeln weggelassene Werte), kind, color, shape
+const LAB_COLORS = { std: CHART_COLORS[0], red: '#dc2626', green: '#16a34a' };
+const LAB_SHAPES = { flat: { w: 640, h: 262 }, normal: { w: 640, h: 372 }, tall: { w: 452, h: 372 } };
+function labView(s, c) {
+  const ch = s.chart, all = ch.series[0].values, n = ch.labels.length;
+  const L = Object.assign({ ymin: 0, ymax: 0, from: 0, to: n - 1, off: {}, kind: 'bar', color: 'std', shape: 'normal' }, c.local.lab || {});
+  L.to = Math.max(1, Math.min(n - 1, L.to < 0 ? n - 1 : Math.round(L.to))); L.from = Math.max(0, Math.min(L.to - 1, Math.round(L.from)));
+  let idx = []; for (let i = L.from; i <= L.to; i++) if (!L.off[i]) idx.push(i);
+  if (idx.length < 2) { idx = []; for (let i = L.from; i <= L.to; i++) idx.push(i); } // mindestens zwei Werte bleiben
+  const vals = idx.map((i) => all[i]), lo = Math.min(...vals), hi = Math.max(...vals);
+  const yminMax = Math.max(0, Math.floor(lo * 0.98)), ymin = Math.max(0, Math.min(L.ymin || 0, yminMax)), ymax = L.ymax > hi ? L.ymax : 0;
+  return { L, n, all, idx, vals, lo, hi, ymin, ymax, yminMax, skipped: L.to - L.from + 1 - idx.length };
+}
 export const lab = {
   host(s, c) {
-    const ch = s.chart, L = Object.assign({ ymin: 0, from: 0, red: false }, c.local.lab || {});
-    const labels = ch.labels.slice(L.from), vals = ch.series[0].values.slice(L.from);
+    const ch = s.chart, V = labView(s, c), { L, n, idx, vals, ymin, ymax } = V;
+    const labels = idx.map((i) => ch.labels[i]), color = LAB_COLORS[L.color] || LAB_COLORS.std, dims = LAB_SHAPES[L.shape] || LAB_SHAPES.normal;
     const a = vals[vals.length - 2], b = vals[vals.length - 1], real = a ? Math.round((b / a - 1) * 1000) / 10 : 0;
-    const max = Math.max(...ch.series[0].values), minV = Math.min(...ch.series[0].values);
-    const step = Math.max(1, Math.round(max / 50));
-    const vis = a - L.ymin > 0 ? Math.round(((b - L.ymin) / (a - L.ymin)) * 10) / 10 : null, manip = L.ymin > 0 && vis;
-    const chart = svgBar({ key: 'lab', labels, series: [{ name: ch.series[0].name, values: vals, color: L.red ? '#dc2626' : CHART_COLORS[0] }], unit: ch.unit ? ' ' + ch.unit : '', ymin: L.ymin, ymax: L.ymin > 0 ? Math.ceil(max * 1.04) : undefined });
-    return html`<div class="grid2"><div><div class="chartbox anim">${ch.title ? html`<h4>${ch.title}</h4>` : ''}${raw(chart)}${srcLine(ch.source || s.source)}</div></div><div>
-      <div class="card ctl anim" style="--i:1"><h3>${ic('eye')}Stellt das Diagramm ein</h3>
-        <label for="lab_ymin">y-Achse beginnt bei <b>${fmt(L.ymin)}</b></label><input id="lab_ymin" type="range" min="0" max="${Math.max(0, Math.floor(minV * 0.95))}" step="${step}" value="${L.ymin}" data-change="t:labSet" data-k="ymin">
-        <label for="lab_from">Erster Wert <b>${labels[0]}</b></label><input id="lab_from" type="range" min="0" max="${Math.max(0, ch.labels.length - 2)}" step="1" value="${L.from}" data-change="t:labSet" data-k="from">
-        <div class="bar"><button class="tgl${L.red ? ' on red' : ''}" data-action="t:labRed"><i></i>Alarmfarbe Rot</button><button class="btn" data-action="t:labReset">${ic('refresh')}Ehrliche Darstellung</button></div></div>
-      ${vals.length >= 2 ? html`<div class="duo anim" style="--i:2"><div class="kpi"><small>Tatsächliche Veränderung ${labels[labels.length - 2]} → ${labels[labels.length - 1]}</small><b>${real > 0 ? '+' : ''}${fmt(real)} %</b></div><div class="kpi${manip ? ' alarm' : ''}"><small>So wirkt es im Diagramm</small><b>${manip ? `${fmt(vis)}-mal so hoch` : 'echtes Verhältnis'}</b></div></div>` : ''}
-      ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}</div></div>`;
+    const top = ymax || (ymin > 0 ? Math.ceil(V.hi * 1.04) : 0);
+    const chart = L.kind === 'line'
+      ? svgLine({ key: 'labl', labels, values: vals, color, ymin, ymax: top || undefined, ...dims })
+      : svgBar({ key: 'lab', labels, series: [{ name: ch.series[0].name, values: vals, color }], unit: ch.unit ? ' ' + ch.unit : '', ymin, ymax: top || undefined, ...dims });
+    // Wie wirkt es? Verhältnis der letzten beiden Werte im Bild – oder wie wenig Höhe die Werte nutzen
+    const vis = a - ymin > 0 ? Math.round(((b - ymin) / (a - ymin)) * 10) / 10 : null, fill = ymax ? Math.round(((V.hi - ymin) / (ymax - ymin)) * 100) : 100;
+    const looks = ymin > 0 && vis ? `${fmt(vis)}-mal so hoch` : fill < 60 ? `flach: nur ${fill} % der Höhe` : 'echtes Verhältnis';
+    const tricks = [ymin > 0 ? `y-Achse beginnt bei ${fmt(ymin)}` : '', fill < 60 ? `y-Achse reicht bis ${fmt(ymax)}` : '',
+      L.from > 0 ? `${L.from} ${L.from === 1 ? 'älterer Wert fehlt' : 'ältere Werte fehlen'}` : '', L.to < n - 1 ? `${n - 1 - L.to} ${n - 1 - L.to === 1 ? 'neuerer Wert fehlt' : 'neuere Werte fehlen'}` : '',
+      V.skipped ? `${V.skipped} ${V.skipped === 1 ? 'Wert' : 'Werte'} dazwischen weggelassen` : '', L.color === 'red' ? 'Alarmfarbe' : L.color === 'green' ? 'Beruhigungsfarbe' : '',
+      L.shape === 'tall' ? 'gestreckt' : L.shape === 'flat' ? 'gestaucht' : ''].filter(Boolean);
+    const seg = (k, opts) => html`<span class="labseg" role="group">${opts.map(([v, t]) => html`<button type="button" class="${L[k] === v ? 'on' : ''}" data-action="t:labOpt" data-k="${k}" data-v="${v}">${t}</button>`)}</span>`;
+    const minAll = Math.min(...V.all), maxAll = Math.max(...V.all);
+    return html`<div class="grid2 labgrid"><div><div class="chartbox anim">${ch.title ? html`<h4>${ch.title}</h4>` : ''}<div class="labchart ${L.shape}">${raw(chart)}</div>${srcLine(ch.source || s.source)}</div>
+        <div class="labtricks anim" style="--i:1">${tricks.length ? html`<b>${ic('alert')}Tricks in diesem Diagramm:</b>${tricks.map((t) => html`<span>${t}</span>`)}` : html`<b class="fair">${ic('check')}Ehrliche Darstellung: Achse ab 0, alle Werte.</b>`}</div>
+        ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}</div><div>
+      <div class="card ctl lab anim" style="--i:1"><h3>${ic('eye')}Stellt das Diagramm ein</h3>
+        <div class="labpre"><button type="button" class="btn" data-action="t:labPreset" data-p="alarm" data-lo="${minAll}" data-hi="${maxAll}">${ic('alert')}Dramatisch</button><button type="button" class="btn" data-action="t:labPreset" data-p="calm" data-lo="${minAll}" data-hi="${maxAll}">${ic('heart')}Beruhigend</button><button type="button" class="btn" data-action="t:labReset">${ic('refresh')}Ehrlich</button></div>
+        <div class="lab2"><div><label for="lab_yminN">y-Achse beginnt bei</label><input class="field num" id="lab_yminN" type="number" inputmode="decimal" min="0" max="${V.yminMax}" step="any" value="${ymin}" data-change="t:labSet" data-k="ymin" aria-label="y-Achse beginnt bei (Zahl)"></div>
+          <div><label for="lab_ymax">y-Achse endet bei</label><input class="field num" id="lab_ymax" type="number" inputmode="decimal" min="0" step="any" value="${ymax || ''}" placeholder="automatisch" data-change="t:labSet" data-k="ymax"></div></div>
+        <input id="lab_ymin" type="range" min="0" max="${V.yminMax}" step="${Math.max(1, Math.round(V.yminMax / 100))}" value="${ymin}" data-change="t:labSet" data-k="ymin" aria-label="y-Achse beginnt bei (Regler)">
+        <div class="lab2"><div><label for="lab_from">Erster Wert <b>${ch.labels[L.from]}</b></label><input id="lab_from" type="range" min="0" max="${Math.max(0, n - 2)}" step="1" value="${L.from}" data-change="t:labSet" data-k="from"></div>
+          <div><label for="lab_to">Letzter Wert <b>${ch.labels[L.to]}</b></label><input id="lab_to" type="range" min="1" max="${n - 1}" step="1" value="${L.to}" data-change="t:labSet" data-k="to"></div></div>
+        <div class="labchips"><span>Einzelne Werte weglassen:</span>${ch.labels.map((l, i) => (i < L.from || i > L.to ? '' : html`<button type="button" class="labchip${idx.includes(i) ? '' : ' off'}" data-action="t:labOff" data-i="${i}" aria-pressed="${String(!idx.includes(i))}" title="${idx.includes(i) ? 'Antippen: weglassen' : 'Antippen: wieder zeigen'}">${l}</button>`))}</div>
+        <div class="labopts">${seg('kind', [['bar', 'Säulen'], ['line', 'Linie']])}${seg('color', [['std', 'Neutral'], ['red', 'Rot'], ['green', 'Grün']])}${seg('shape', [['flat', 'Gestaucht'], ['normal', 'Normal'], ['tall', 'Gestreckt']])}</div></div>
+      ${vals.length >= 2 ? html`<div class="duo anim" style="--i:2"><div class="kpi"><small>Tatsächliche Veränderung ${labels[labels.length - 2]} → ${labels[labels.length - 1]}</small><b>${real > 0 ? '+' : ''}${fmt(real)} %</b></div><div class="kpi${looks === 'echtes Verhältnis' ? '' : ' alarm'}"><small>So wirkt es im Diagramm</small><b>${looks}</b></div></div>` : ''}</div></div>`;
   },
   hostActions: {
-    labSet(el, c) { (c.local.lab || (c.local.lab = {}))[el.dataset.k] = +el.value; c.render(); const f = document.getElementById(el.id); if (f) f.focus(); },
-    labRed(el, c) { const L = c.local.lab || (c.local.lab = {}); L.red = !L.red; c.render(); },
+    labSet(el, c) {
+      const L = c.local.lab || (c.local.lab = {}), k = el.dataset.k;
+      let v = el.value === '' ? 0 : +String(el.value).replace(',', '.');
+      if (!Number.isFinite(v) || v < 0) v = 0;
+      L[k] = v;
+      if (k === 'from' && L.to !== undefined && v >= L.to) L.to = v + 1; // die Regler schieben einander – es bleiben mindestens zwei Werte
+      if (k === 'to' && (L.from || 0) >= v) L.from = Math.max(0, v - 1);
+      c.render(); const f = document.getElementById(el.id); if (f) f.focus();
+    },
+    labOpt(el, c) { (c.local.lab || (c.local.lab = {}))[el.dataset.k] = el.dataset.v; c.render(); },
+    labOff(el, c) { const L = c.local.lab || (c.local.lab = {}), off = L.off = { ...(L.off || {}) }, i = +el.dataset.i; if (off[i]) delete off[i]; else off[i] = true; c.render(); },
+    // Fertige Einstellungen als Ausgangspunkt für die Diskussion
+    labPreset(el, c) {
+      const lo = +el.dataset.lo, hi = +el.dataset.hi, keep = c.local.lab || {};
+      c.local.lab = el.dataset.p === 'alarm'
+        ? { from: keep.from || 0, to: keep.to, off: keep.off || {}, ymin: Math.max(0, Math.floor(lo - (hi - lo) * 0.25)), ymax: 0, kind: 'bar', color: 'red', shape: 'tall' }
+        : { from: keep.from || 0, to: keep.to, off: keep.off || {}, ymin: 0, ymax: Math.ceil(hi * 2.5), kind: 'line', color: 'green', shape: 'flat' };
+      if (c.local.lab.to === undefined) delete c.local.lab.to;
+      c.render();
+    },
     labReset(el, c) { c.local.lab = {}; c.render(); },
   },
   student: (d) => html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Schaut nach vorne</h3>${d.task ? html`<p>${md(d.task)}</p>` : ''}</div></div>`,

@@ -81,7 +81,7 @@ export function svgLine(o){const key=chartKey(o,'l'),fresh=!CH.prev[key];CH.prev
  const pts=o.values.map((v,i)=>`${x(i).toFixed(1)},${y(v).toFixed(1)}`);
  s+=`<path class="area" d="M${x(0)},${base}L${pts.join('L')}L${x(n-1)},${base}Z" fill="${col}"/><line class="bl" x1="${ml}" x2="${W-mr}" y1="${base}" y2="${base}"/>`;
  s+=`<polyline class="cline${fresh?' draw':''}" pathLength="1" stroke="${col}" points="${pts.join(' ')}"/>`;
- o.values.forEach((v,i)=>{s+=`<circle class="${fresh?'dot':''}" style="--d:${fresh?300+i*120:0}ms" cx="${x(i)}" cy="${y(v)}" r="6" style="fill:var(--surface,#fff)" stroke="${col}" stroke-width="3"/><text class="vl" style="--d:${fresh?300+i*120:0}ms" x="${x(i)}" y="${y(v)-14}" text-anchor="middle">${fmt(v)}</text><text class="cl" x="${x(i)}" y="${base+27}" text-anchor="middle">${esc(o.labels[i])}</text>`});
+ o.values.forEach((v,i)=>{s+=`<circle class="${fresh?'dot':''}" style="--d:${fresh?300+i*120:0}ms;fill:var(--surface,#fff)" cx="${x(i)}" cy="${y(v)}" r="6" stroke="${col}" stroke-width="3"/><text class="vl" style="--d:${fresh?300+i*120:0}ms" x="${x(i)}" y="${y(v)-14}" text-anchor="middle">${fmt(v)}</text><text class="cl" x="${x(i)}" y="${base+27}" text-anchor="middle">${esc(o.labels[i])}</text>`});
  return s+'</svg>'}
 
 // Deklaratives Diagramm aus der Lektion: { type, title, labels, series:[{name, values}], unit, ymin }

@@ -138,7 +138,7 @@ async function main() {
       await sleep(250);
       await shot(students[0], 's' + tag);
       if (s.type === 'gap') await mustClick(host, '[data-action="t:revealAll"]', 'Lücken aufdecken');
-      if (s.type === 'lab') { await mustClick(host, '[data-action="t:labRed"]', 'Labor rot'); await js(host, `(()=>{const r=document.getElementById('lab_ymin'); r.value=r.max; r.dispatchEvent(new Event('change',{bubbles:true}));})()`); }
+      if (s.type === 'lab') { await mustClick(host, '[data-action="t:labOpt"][data-k="color"][data-v="red"]', 'Labor rot'); await js(host, `(()=>{const r=document.getElementById('lab_ymin'); r.value=r.max; r.dispatchEvent(new Event('change',{bubbles:true}));})()`); }
       if (s.type === 'open') { await sleep(300); await shot(host, tag + '-zurueckgehalten'); await mustClick(host, '[data-action="moderate"][data-mod="showAll"]', 'Alle freigeben'); await shot(mod, 'mod-' + tag); }
       if (s.type === 'poll' && s.splitA) await click(host, '[data-action="t:set"][data-k="reveal"]');
       if (s.type === 'poll' && s.compareValues) await click(host, '[data-action="t:set"][data-k="cmp"]');

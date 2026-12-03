@@ -4,6 +4,8 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TYPE_LIST } from '../shared/types/index.js';
+import { IC } from '../public/js/core/icons.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -20,7 +22,23 @@ const storeButton = STORE_URL ? `<a class="btn" href="${STORE_URL}" rel="noopene
 const storeTexts = STORE_URL
   ? { '{{STORE_BADGE}}': 'Jetzt im Microsoft Store', '{{FINAL_TITLE}}': 'Jetzt im Microsoft Store verfügbar', '{{FINAL_TEXT}}': 'Plenum ist kostenlos und in wenigen Sekunden installiert – für Windows 10 und 11, ohne Konto.', '{{STORE_LEAD}}': 'Jetzt im Microsoft Store' }
   : { '{{STORE_BADGE}}': 'Bald im Microsoft Store', '{{FINAL_TITLE}}': 'Plenum erscheint in Kürze', '{{FINAL_TEXT}}': 'Die App wird gerade für den Microsoft Store vorbereitet. Sobald sie verfügbar ist, findest du hier den Link.', '{{STORE_LEAD}}': 'Bald im Microsoft Store' };
-const withStore = (s) => Object.entries({ '{{STORE_BUTTON}}': storeButton, ...storeTexts }).reduce((t, [k, v]) => t.replaceAll(k, v), s);
+// Kacheln aller Folientypen: Namen, Gruppen und Symbole kommen aus der App – die Seite zählt also immer richtig mit.
+const TYPE_TEXT = {
+  title: 'Großer Einstieg mit Themen-Kacheln', info: 'Erklärung in Karten, mit Bild oder Diagramm', video: 'Verlinktes Video am Beamer, Aufträge auf den Geräten',
+  mc: 'Eine richtige Antwort, sofort Rückmeldung', truefalse: 'Aussagen beurteilen', sort: 'Begriffe in Kategorien einordnen', order: 'Schritte in die richtige Reihenfolge bringen',
+  match: 'Zusammengehöriges verbinden', short: 'Kurze Antwort eintippen: Wort oder Zahl', gap: 'Wörter aus dem Wortkasten in die Lücken ziehen', puzzle: 'Kreuzworträtsel oder Wortsuche aus deinen Begriffen',
+  task: 'Auftrag fürs Heft mit „Ich bin fertig“', web: 'Die Klasse arbeitet auf einer Website deiner Wahl', poll: 'Abstimmung als Live-Diagramm', scale: 'Einschätzen – auch vorher und nachher',
+  wordcloud: 'Begriffe der Klasse als Wolke', open: 'Freitext, sichtbar erst nach deiner Freigabe', quiz: 'Frage auf Zeit mit Punkten', leaderboard: 'Punktestand mit Spitznamen',
+  lab: 'Zeigt, wie Diagramme täuschen können', summary: 'Das Wichtigste in Kacheln', sources: 'Verwendete Quellen mit Links',
+};
+const TYPE_ICON = { web: 'globe', sources: 'book' };
+const typeTiles = TYPE_LIST.map((x) => {
+  if (!TYPE_TEXT[x.type]) throw new Error(`Website: Kurztext für den Folientyp „${x.type}“ fehlt (website/build.mjs)`);
+  return `      <article class="type" data-g="${x.group}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[TYPE_ICON[x.type] || x.icon] || IC.star}</svg><b>${x.label}</b><span>${TYPE_TEXT[x.type]}</span></article>`;
+}).join('\n');
+// Kleines Kreuzworträtsel für das gezeichnete Arbeitsblatt (x = Kästchen)
+const crossword = ['..x....', 'xxxxx..', '..x.x..', '..xxxxx', '....x..'].join('').split('').map((c) => `<span${c === 'x' ? ' class="x"' : ''}></span>`).join('');
+const withStore = (s) => Object.entries({ '{{STORE_BUTTON}}': storeButton, ...storeTexts, '{{TYPE_TILES}}': typeTiles, '{{TYPE_COUNT}}': String(TYPE_LIST.length), '{{CROSSWORD}}': crossword }).reduce((t, [k, v]) => t.replaceAll(k, v), s);
 
 // Sehr kleines Markdown (Überschriften, Absätze, Listen, fett, kursiv, Code) für die Datenschutzerklärung
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -84,7 +102,10 @@ function layout({ title, description, path, body }) {
       <a href="/#warum">Warum</a>
       <a href="/#stunde">Eine Stunde</a>
       <a href="/#phasen">Werkzeuge</a>
+      <a href="/#probieren">Ausprobieren</a>
+      <a href="/#fuehrung">Im Unterricht</a>
       <a href="/#editor">Vorbereiten</a>
+      <a href="/#papier">Papier</a>
       <a href="/#designs">Designs</a>
       <a href="/#datenschutz">Datenschutz</a>
     </nav>

@@ -23,7 +23,7 @@ const numStr = (v) => (Number.isFinite(v) ? String(v).replace('.', ',') : '');
 const SHORT = {
   title: 'Großer Einstieg mit Untertitel und Themen-Kacheln, die zu den Abschnitten springen.',
   info: 'Erklärung in bis zu sechs Karten, optional mit Diagramm. Zeilen werden zu Aufzählungspunkten; Karten namens „Merke“ werden hervorgehoben.',
-  lab: 'Säulendiagramm mit Reglern (y-Achse, Zeitraum, Alarmfarbe): zeigt, wie Darstellungen täuschen können.',
+  lab: 'Diagramm zum Verstellen – y-Achse (auch als genaue Zahl), Zeitraum, einzelne Werte, Säulen oder Linie, Farbe und Form: zeigt, wie Darstellungen täuschen können.',
   summary: 'Überblick in Kacheln zum Abschluss.',
   sources: 'Liste der verwendeten Quellen mit Links.',
   mc: 'Eine richtige Antwort; die Klasse bekommt sofort Rückmeldung, vorne gibt es eine Auswertung.',

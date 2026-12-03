@@ -221,7 +221,7 @@ export const gap = {
 
 export const lab = {
   type: 'lab', label: 'Diagramm-Labor', icon: 'eye', group: 'Live',
-  desc: 'Säulendiagramm mit Reglern (y-Achse, erstes Jahr, Alarmfarbe): zeigt, wie Darstellungen beeinflussen. Braucht ein Diagramm mit einer Reihe.',
+  desc: 'Diagramm zum Verstellen (Beginn und Ende der y-Achse, gezeigter Zeitraum, einzelne Werte weglassen, Säulen oder Linie, Farbe, gestreckt oder gestaucht): zeigt, wie Darstellungen beeinflussen. Braucht ein Diagramm mit einer Reihe.',
   fields: [F.title, { ...F.chart, optional: false, label: 'Daten (eine Reihe)' },
     { key: 'task', kind: 'textarea', label: 'Auftrag', max: 300, optional: true }, F.source, F.notes],
   sample: { type: 'lab', title: 'Manipulations-Labor', chart: { type: 'bar', title: 'Besucherzahlen', labels: ['2021', '2022', '2023', '2024'], series: [{ name: 'Besuche', values: [410, 432, 425, 447] }], source: 'Beispieldaten (fiktiv)' }, task: 'Stellt ein möglichst alarmierendes und ein beruhigendes Diagramm ein.' },

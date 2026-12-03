@@ -119,7 +119,7 @@ ein oder schreibt einen Link in einen Text. Ausnahmen:
   ersten Suche weist Plenum darauf hin; in den Einstellungen lässt sich die Bildsuche
   abschalten. Suchbegriffe werden nicht gespeichert.
 - **Website-Folien:** Mit dem Folientyp „Website“ lässt die Lehrkraft die Klasse auf einer
-  Seite im Internet arbeiten (z. B. Scratch). Nur bei diesem Folientyp bekommen die Geräte der
+  Seite im Internet arbeiten. Nur bei diesem Folientyp bekommen die Geräte der
   Schüler:innen eine Internetadresse: Sie zeigen einen Knopf, der die Seite in einem neuen Tab
   öffnet – oder, wenn die Lehrkraft das einschaltet, die Seite direkt in der Folie. Dann
   verbindet sich **das Gerät des Kindes direkt mit dieser Website**; es gelten deren
