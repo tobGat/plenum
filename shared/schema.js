@@ -25,7 +25,7 @@ export const THEMES = [
 export const LESSON_FIELDS = [
   { key: 'title', kind: 'text', label: 'Titel der Lektion', max: 90, required: true, default: 'Neue Lektion' },
   { key: 'subject', kind: 'text', label: 'Fach', max: 40, optional: true },
-  { key: 'grade', kind: 'text', label: 'Schulstufe / Klasse', max: 40, optional: true },
+  { key: 'grade', kind: 'text', label: 'Schulstufe', max: 40, optional: true },
   { key: 'description', kind: 'textarea', label: 'Kurzbeschreibung (erscheint in der Übersicht – am besten zwei Sätze)', max: 400, optional: true },
   { key: 'theme', kind: 'select', label: 'Design', options: THEMES.map((t) => ({ value: t.value, label: t.label })), default: 'standard' },
   // Folien ohne Aufgabe (Titel, Info, Zusammenfassung, Quellen) auch auf den Geräten der Klasse zeigen?

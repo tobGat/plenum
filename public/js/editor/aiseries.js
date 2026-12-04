@@ -2,6 +2,7 @@
 // in passender Reihenfolge. Inhalte erstellt die KI dabei nicht – jede Karte wird später mit einer Präsentation gefüllt.
 import { html, toast, copyText } from '../core/dom.js';
 import { ic } from '../core/icons.js';
+import { gradeOptions } from '../core/grades.js';
 import { overlay, closeOv } from '../core/overlay.js';
 import { buildSeriesPrompt, lessonKeys, PLAN_MAX, BASE_MAX } from '/shared/seriesplan.js';
 import { norm, de } from './libutil.js';
@@ -31,7 +32,7 @@ export function showAiSeries({ api, lessons = [], onCreated }) {
       <div class="aiform">
         <label class="fl span2"><span class="fl-l">Thema der Serie<i class="req">*</i></span><input class="field" id="asTopic" maxlength="200" value="${P.topic}" placeholder="z. B. Bruchrechnen, Die Zelle, Erster Weltkrieg, Erörterung schreiben"></label>
         <label class="fl"><span class="fl-l">Fach</span><input class="field" id="asSubject" maxlength="40" value="${P.subject}" placeholder="z. B. Mathematik"></label>
-        <label class="fl"><span class="fl-l">Schulstufe / Klasse</span><input class="field" id="asGrade" maxlength="40" value="${P.grade}" placeholder="z. B. 6. Schulstufe"></label>
+        <label class="fl"><span class="fl-l">Schulstufe</span><select class="field" id="asGrade">${gradeOptions(P.grade)}</select></label>
         <label class="fl span2"><span class="fl-l">Anzahl Themen <small class="muted">– ein Thema ist eine Unterrichtseinheit</small></span><input class="field" id="asCount" type="number" min="2" max="${PLAN_MAX}" value="${P.count}" style="max-width:120px"></label>
         <div class="fl span2 pickbox"><span class="fl-l">Vorhandene Lektionen einbinden <small class="muted">– als Thema der Serie oder als Grundlage, die auf mehrere Themen aufgeteilt wird</small></span>
           <span class="ls-box">${ic('search')}<input class="field" type="search" id="asSearch" value="${lq}" placeholder="Lektionen suchen (Titel, Fach, Schulstufe)" autocomplete="off" spellcheck="false" aria-label="Lektionen suchen"></span>

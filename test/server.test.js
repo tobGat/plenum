@@ -918,3 +918,89 @@ test('Links in Texten: Adresse oder [Text](Adresse), nur http/https, nichts Eing
   const evil = String(md('[B](https://b.at/"onclick="x) [<img src=x>](https://c.at)'));
   assert.ok(!/"onclick|<img/.test(evil) && (evil.match(/<a /g) || []).length === 2, evil);
 });
+
+test('Jahresplan: Themenserien in einer Reihe – anlegen, ordnen, eine Serie nur in einem Plan, weiter über die Seriengrenze', async () => {
+  const { normalizePlan, nextInPlan } = await import('../shared/plan.js');
+  const n = normalizePlan({ title: '  Mathe 2b  ', items: [{ series: 'S1', span: '  Sept. – Okt. ' }, { series: 'S1' }, { series: 'kaputt!' }, { id: 'e1', series: 'S2' }, 'x'] });
+  assert.equal(n.title, 'Mathe 2b'); assert.deepEqual(n.items.map((x) => [x.series, x.span || '']), [['S1', 'Sept. – Okt.'], ['S2', '']], 'doppelte und ungültige Einträge fallen weg');
+  assert.equal(normalizePlan({ format: 'plenum-serie' }), null); assert.equal(normalizePlan({ version: 99 }), null);
+
+  assert.equal((await fetch(`${base}/api/host/plans`)).status, 403);
+  const mk = async (title) => (await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title, slides: [{ type: 'title', title }] } }) })).json());
+  const ser = async (title, cards) => (await (await api('/series', { method: 'POST', body: JSON.stringify({ series: { title, layout: 'rows', cards } }) })).json());
+  const [A1, A2, B1, B2, C1] = [await mk('A1'), await mk('A2'), await mk('B1'), await mk('B2'), await mk('C1')];
+  const SA = await ser('Brüche', [{ col: 0, row: 0, title: 'A1', lesson: A1.id }, { col: 0, row: 1, title: 'A2', lesson: A2.id }]);
+  const SB = await ser('Prozente', [{ col: 0, row: 0, title: 'Einstieg' }, { col: 0, row: 1, title: 'B1', lesson: B1.id }, { col: 1, row: 1, title: 'B2', lesson: B2.id }]);
+  const SC = await ser('Zinsen', [{ col: 0, row: 0, title: 'C1', lesson: C1.id }]);
+  const SE = await ser('Leer', []);
+  let P = await (await api('/plans', { method: 'POST', body: '{}' })).json();
+  assert.equal(P.format, 'plenum-jahresplan'); assert.equal(P.title, 'Neuer Jahresplan'); assert.equal(P.items.length, 0);
+  P = await (await api(`/plans/${P.id}`, { method: 'PUT', body: JSON.stringify({ ...P, title: 'Mathe 2b', items: [{ series: SA.id, span: 'Sept.–Okt.' }, { series: SE.id }, { series: SB.id }, { series: 'gibt-es-nicht' }] }) })).json();
+  assert.deepEqual(P.items.map((x) => x.series), [SA.id, SE.id, SB.id], 'Serien, die es nicht gibt, fallen weg');
+  assert.equal(P.items[0].span, 'Sept.–Okt.');
+  assert.equal((await api('/plans/falsch', { method: 'PUT', body: JSON.stringify(P) })).status, 400);
+  assert.equal(fs.readdirSync(path.join(dir, 'lektionen')).filter((f) => f.endsWith('.plenumplan')).length, 1);
+  // eine Serie liegt in höchstens einem Jahresplan
+  const P2 = await (await api('/plans', { method: 'POST', body: JSON.stringify({ plan: { title: 'Zweiter', items: [{ series: SB.id }, { series: SC.id }] } }) })).json();
+  assert.deepEqual(P2.items.map((x) => x.series), [SB.id, SC.id]);
+  assert.deepEqual((await (await api(`/plans/${P.id}`)).json()).items.map((x) => x.series), [SA.id, SE.id], 'aus dem ersten Plan genommen');
+  P = await (await api(`/plans/${P.id}`, { method: 'PUT', body: JSON.stringify({ ...(await (await api(`/plans/${P.id}`)).json()), items: [{ series: SA.id }, { series: SE.id }, { series: SB.id }, { series: SC.id }] }) })).json();
+  assert.equal((await (await api(`/plans/${P2.id}`)).json()).items.length, 0);
+  // Nach dem letzten Thema einer Serie: weiter mit der nächsten Serie des Plans (leere Serie und Platzhalter übersprungen, zwei Themen zur Wahl)
+  const next = async (id) => (await (await api(`/lessons/${id}/next`)).json());
+  assert.deepEqual((await next(A1.id)).map((g) => [g.seriesTitle, g.planTitle || '', g.next.map((x) => x.title)]), [['Brüche', '', ['A2']]], 'innerhalb der Serie wie bisher');
+  assert.deepEqual((await next(A2.id)).map((g) => [g.seriesId, g.seriesTitle, g.planTitle, g.after, g.next.map((x) => [x.title, x.skipped])]), [[SB.id, 'Prozente', 'Mathe 2b', 'Brüche', [['B1', ['Einstieg']], ['B2', ['Einstieg']]]]]);
+  assert.deepEqual((await next(B1.id)).map((g) => [g.seriesTitle, g.next.map((x) => x.title)]), [['Zinsen', ['C1']]]);
+  assert.deepEqual(await next(C1.id), [], 'nach dem letzten Thema des Plans kommt nichts');
+  assert.equal(nextInPlan({ items: [] }, 'x', () => null), null);
+  // Sicherung enthält die Jahrespläne; gelöschte Serie verschwindet aus dem Plan; Plan löschen lässt die Serien stehen
+  const bak = await (await api('/backup')).json();
+  assert.ok(bak.plans.some((p) => p.id === P.id && p.items.length === 4));
+  const { parseImport } = await import('../server/aiimport.js');
+  const back = parseImport(JSON.stringify(bak), {});
+  assert.ok(back.plans.some((p) => p.title === 'Mathe 2b'), 'Sicherung wird mit Jahresplänen gelesen');
+  await api(`/series/${SE.id}`, { method: 'DELETE' });
+  assert.deepEqual((await (await api(`/plans/${P.id}`)).json()).items.map((x) => x.series), [SA.id, SB.id, SC.id]);
+  assert.equal((await (await api(`/plans/${P.id}`, { method: 'DELETE' })).json()).ok, true);
+  assert.equal((await api(`/plans/${P.id}`)).status, 404);
+  assert.equal((await api(`/series/${SA.id}`)).status, 200, 'die Themenserien bleiben erhalten');
+  await api(`/plans/${P2.id}`, { method: 'DELETE' });
+  for (const s of [SA, SB, SC]) await api(`/series/${s.id}`, { method: 'DELETE' });
+  for (const l of [A1, A2, B1, B2, C1]) await api(`/lessons/${l.id}`, { method: 'DELETE' });
+});
+
+test('Jahresplan mit KI: Auftrag nennt Lehrplan und Rahmen; aus der Antwort entstehen Themenserien, Zeiträume und der Plan', async () => {
+  const { buildYearPrompt, yearFromPlan } = await import('../shared/yearplan.js');
+  const p = buildYearPrompt({ subject: 'Mathematik', grade: '6. Schulstufe', school: 'Mittelschule', hours: 4, weeks: 36, notes: 'Schularbeiten im November und April', attach: true });
+  assert.match(p, /Fach: Mathematik/); assert.match(p, /Schulstufe: 6\. Schulstufe/); assert.match(p, /Schulart: Mittelschule/); assert.match(p, /Land \/ Lehrplan: Österreich/);
+  assert.match(p, /Wochenstunden: 4/); assert.match(p, /rund 122 planbare Unterrichtseinheiten/); assert.match(p, /Schularbeiten im November/);
+  assert.match(p, /aktuell gültigen Lehrplan/); assert.match(p, /hängt den Lehrplan .* an diese Nachricht an/); assert.match(p, /Erfinde keine Paragrafen/); assert.match(p, /"serien"/); assert.match(p, /"lehrplan"/); assert.match(p, /"zeitraum"/);
+  const p2 = buildYearPrompt({ subject: 'Biologie', grade: '5. Schulstufe' });
+  assert.match(p2, /Rufe den Lehrplan im Original ab/); assert.match(p2, /ris\.bka\.gv\.at/); assert.ok(!/Wochenstunden:/.test(p2) && !/Schulart:/.test(p2));
+  const answer = { titel: 'Mathematik 2. Klasse', fach: 'Mathematik', schulstufe: '2. Klasse', beschreibung: 'Rationale Zahlen und Geometrie.', hinweis: 'Geprüft am angehängten Lehrplan.', serien: [
+    { titel: 'Bruchrechnen', zeitraum: 'Sept.–Okt.', lehrplan: 'Zahlen und Maße: mit Bruchzahlen rechnen', beschreibung: 'Brüche verstehen.', themen: [{ titel: 'Was ist ein Bruch?', notiz: 'Einstieg', inhalte: ['Zähler', 'Nenner'] }, { titel: 'Erweitern und Kürzen' }] },
+    { titel: 'Leer', themen: [] },
+    { titel: 'Prozentrechnen', zeitraum: 'Nov.–Dez.', themen: ['Grundbegriffe', 'Prozentwert'] }] };
+  const r = yearFromPlan(answer, { subject: 'Mathematik', grade: '6. Schulstufe' });
+  assert.equal(r.errors.length, 0); assert.equal(r.plan.title, 'Mathematik 2. Klasse'); assert.equal(r.plan.grade, '6. Schulstufe', 'die gewählte Schulstufe gilt, nicht die der Antwort');
+  assert.equal(r.hint, 'Geprüft am angehängten Lehrplan.');
+  assert.deepEqual(r.series.map((x) => [x.series.title, x.span, x.curriculum, x.series.cards.map((c) => c.title)]), [['Bruchrechnen', 'Sept.–Okt.', 'Zahlen und Maße: mit Bruchzahlen rechnen', ['Was ist ein Bruch?', 'Erweitern und Kürzen']], ['Prozentrechnen', 'Nov.–Dez.', '', ['Grundbegriffe', 'Prozentwert']]]);
+  assert.match(r.series[0].series.description, /Brüche verstehen\. Lehrplan: Zahlen und Maße/); assert.equal(r.series[0].series.cards[0].scope, 'Zähler; Nenner'); assert.equal(r.series[0].series.grade, '6. Schulstufe');
+  assert.ok(r.notes.some((n) => /„Leer“ hat keine Themen/.test(n)) && r.notes.some((n) => /fehlt der Lehrplanbezug/.test(n)));
+  assert.equal(yearFromPlan({ foo: 1 }).plan, null); assert.equal(yearFromPlan({ serien: [{ titel: 'x', themen: [] }] }).plan, null);
+  // Dienst: Vorschau und Anlegen – nur für die Lehrkraft
+  const text = 'Gerne!\n```json\n' + JSON.stringify(answer) + '\n```';
+  assert.equal((await fetch(`${base}/api/host/plans/plan`, { method: 'POST' })).status, 403);
+  const pre = await (await api('/plans/plan', { method: 'POST', body: JSON.stringify({ text, subject: 'Mathematik', grade: '6. Schulstufe' }) })).json();
+  assert.deepEqual(pre.series.map((s) => [s.title, s.span, s.topics.length]), [['Bruchrechnen', 'Sept.–Okt.', 2], ['Prozentrechnen', 'Nov.–Dez.', 2]]); assert.equal(pre.plan.title, 'Mathematik 2. Klasse');
+  assert.equal((await api('/plans/fromplan', { method: 'POST', body: JSON.stringify({ text: 'kein JSON' }) })).status, 400);
+  const before = (await (await api('/series')).json()).length;
+  const P = await (await api('/plans/fromplan', { method: 'POST', body: JSON.stringify({ text, subject: 'Mathematik', grade: '6. Schulstufe' }) })).json();
+  assert.equal(P.format, 'plenum-jahresplan'); assert.deepEqual(P.items.map((x) => x.span || ''), ['Sept.–Okt.', 'Nov.–Dez.']);
+  const made = await (await api('/series')).json();
+  assert.equal(made.length, before + 2);
+  const S1 = await (await api(`/series/${P.items[0].series}`)).json();
+  assert.equal(S1.title, 'Bruchrechnen'); assert.equal(S1.cards.length, 2); assert.ok(S1.cards.every((c) => !c.lesson));
+  await api(`/plans/${P.id}`, { method: 'DELETE' });
+  for (const it of P.items) await api(`/series/${it.series}`, { method: 'DELETE' });
+});

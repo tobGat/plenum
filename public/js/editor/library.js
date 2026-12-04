@@ -9,18 +9,23 @@ import { COLORS, COLOR_NAMES, ICON_NAMES } from '/shared/palette.js';
 import { norm, de, byGrade, SORTS, AUTO_COLORS as AUTO, sortLessons, distinct as distinctOf } from './libutil.js';
 import { miniMap } from './seriesmap.js';
 import { stackHtml, openHtml, flyOpen, flyClose } from './libstack.js';
+import { planCardHtml, planOpenHtml, attachPlanDrag } from './libplan.js';
 import { LOOK_IMAGE_MAX } from '/shared/series.js';
 import { CARD_IMAGE_MAX } from '/shared/schema.js';
 
 export function createLibrary({ root, api, socket, info, onPresent, onEdit, onResume, init = {} }) {
-  let lessons = [], series = [], presenting = null;
+  let lessons = [], series = [], plans = [], presenting = null;
+  // Jahresplan, der gerade bearbeitet wird: { P (Arbeitskopie), fresh, touched, timer, saving, err }
+  let planEdit = null, offPlanDrag = null;
+  const planOf = (p) => (planEdit && planEdit.P.id === p.id ? planEdit.P : p);
   let edit = null, offDrag = null; // Themenserie, die gerade in der Übersicht bearbeitet wird (seriesedit.js)
   let pendingOpen = init.open || '';
   let freshSeries = ''; // eben neu angelegte Serie: Wird sie ohne Änderung geschlossen, fragt „Fertig“ nach
   // Ansicht der Bibliothek: Filter nach Fach und Schulstufe, Sortierung (wird am Gerät gemerkt)
   const VIEW_KEY = 'plenum.library';
   // kind: 'all' | 'series' | 'lessons' (was gezeigt wird); open: ID der aufgefächerten Themenserie
-  const view = { subject: '', grade: '', sort: 'updated', kind: 'all', open: '' };
+  // plan: ID des aufgeklappten Jahresplans
+  const view = { subject: '', grade: '', sort: 'updated', kind: 'all', open: '', plan: '' };
   try { Object.assign(view, JSON.parse(localStorage.getItem(VIEW_KEY) || '{}')); } catch { /* Standard */ }
   if (!['all', 'series', 'lessons'].includes(view.kind)) view.kind = 'all';
   const saveView = () => { try { localStorage.setItem(VIEW_KEY, JSON.stringify(view)); } catch { /* egal */ } };
@@ -52,6 +57,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const ws = words(), q = ws.length > 0, by = lessonsById();
     HITS.clear();
     const inSeries = new Set([...series.flatMap((s) => s.cards.map((c) => c.lesson).filter(Boolean)), ...(edit ? edit.meta().cards.map((c) => c.lesson).filter(Boolean) : [])]);
+    const inPlan = new Set(plans.flatMap((p) => planOf(p).items.map((x) => x.series)));
     const out = [];
     if (view.kind !== 'series') lessons.forEach((l) => {
       if (!q && inSeries.has(l.id)) return;
@@ -62,6 +68,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       out.push({ kind: 'lesson', L: l, title: l.title, subject: l.subject || '', grade: l.grade || '', updatedAt: String(l.updatedAt || '') });
     });
     if (view.kind !== 'lessons') series.forEach((s) => {
+      if (!q && inPlan.has(s.id)) return; // steht im Stapel ihres Jahresplans
       const own = s.cards.map((c) => by[c.lesson]).filter(Boolean);
       // Filter: Fach bzw. Schulstufe der Serie – oder einer ihrer Lektionen
       const has = (key, v) => !v || ((s[key] || '').trim() ? (s[key] || '').trim() === v : own.some((l) => (l[key] || '').trim() === v));
@@ -69,12 +76,20 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       if (q && !ws.every((w) => norm([s.title, s.subject, s.grade, s.description, ...s.cards.filter((c) => !by[c.lesson]).map((c) => c.title)].join(' ')).includes(w))) return;
       out.push({ kind: 'series', S: s, title: s.title, subject: s.subject || '', grade: s.grade || '', updatedAt: [String(s.updatedAt || ''), ...own.map((l) => String(l.updatedAt || ''))].sort().pop() });
     });
+    // Jahrespläne: Fach bzw. Schulstufe des Plans – oder einer seiner Serien
+    if (view.kind !== 'lessons') plans.map(planOf).forEach((p) => {
+      const own = p.items.map((x) => series.find((s) => s.id === x.series)).filter(Boolean);
+      const has = (key, v) => !v || ((p[key] || '').trim() ? (p[key] || '').trim() === v : own.some((s) => (s[key] || '').trim() === v));
+      if (!has('subject', view.subject) || !has('grade', view.grade)) return;
+      if (q && !ws.every((w) => norm([p.title, p.subject, p.grade, p.description].join(' ')).includes(w))) return;
+      out.push({ kind: 'plan', P: p, title: p.title, subject: p.subject || '', grade: p.grade || '', updatedAt: [String(p.updatedAt || ''), ...own.map((s) => String(s.updatedAt || ''))].sort().pop() });
+    });
     return sortLessons(out, view.sort);
   }
   const undel = [];
 
   async function load() {
-    try { [lessons, info, series] = await Promise.all([api('/lessons'), api('/info'), api('/series')]); presenting = info.presenting; } catch (e) { toast(e.message, 'err'); }
+    try { [lessons, info, series, plans] = await Promise.all([api('/lessons'), api('/info'), api('/series'), api('/plans')]); presenting = info.presenting; } catch (e) { toast(e.message, 'err'); }
     render();
   }
   // Aussehen der Karte: eigene Farbe (sonst reihum) und Grafik (Illustration oder Symbol)
@@ -131,9 +146,14 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const ctx = stackCtx();
     let i = 0;
     // Lektion aus einer Serie (nur bei der Suche sichtbar): Marke mit dem Namen der Serie
-    const one = (x) => { const n = i++; if (x.kind === 'series') { const ed = edit && edit.id === x.S.id; return x.S.id === view.open ? openHtml(ed ? edit.meta() : x.S, n, { ...ctx, edit: ed ? edit.state() : null }) : stackHtml(x.S, n, ctx); } const ss = seriesOf(x.L.id); return card(x.L, n, { chip: ss[0] || null, drag: !ss.length }); };
+    const sHtml = (S, n) => { const ed = edit && edit.id === S.id; return S.id === view.open ? openHtml(ed ? edit.meta() : S, n, { ...ctx, edit: ed ? edit.state() : null }) : stackHtml(S, n, ctx); };
+    const sby = Object.fromEntries(series.map((s) => [s.id, s]));
+    const pctx = (p) => ({ sby, by: ctx.by, sColor: (S, k) => colorOf((S.look && S.look.color) || AUTO[k % AUTO.length]), stack: (S, k) => stackHtml(S, k, ctx), open: (S, k) => sHtml(S, k), openId: view.open,
+      edit: planEdit && planEdit.P.id === p.id ? planState() : null });
+    const planOpen = (x) => x.kind === 'plan' && x.P.id === view.plan && !q;
+    const one = (x) => { const n = i++; if (x.kind === 'plan') return planOpen(x) ? planOpenHtml(x.P, n, pctx(x.P)) : planCardHtml(x.P, n, pctx(x.P)); if (x.kind === 'series') return sHtml(x.S, n); const ss = seriesOf(x.L.id); return card(x.L, n, { chip: ss[0] || null, drag: !ss.length }); };
     const key = view.sort === 'subject' ? 'subject' : view.sort === 'grade' ? 'grade' : '';
-    const grid = (items) => { const out = []; let row = []; const flush = () => { if (row.length) { out.push(html`<div class="lgrid">${row}</div>`); row = []; } }; items.forEach((x) => { if (x.kind === 'series' && x.S.id === view.open) { flush(); out.push(one(x)); } else row.push(one(x)); }); flush(); return out; };
+    const grid = (items) => { const out = []; let row = []; const flush = () => { if (row.length) { out.push(html`<div class="lgrid">${row}</div>`); row = []; } }; items.forEach((x) => { if ((x.kind === 'series' && x.S.id === view.open) || planOpen(x)) { flush(); out.push(one(x)); } else row.push(one(x)); }); flush(); return out; };
     if (!key) return html`${count}${grid(list)}`;
     const groups = [];
     list.forEach((x) => { const name = (x[key] || '').trim() || (key === 'subject' ? 'Ohne Fach' : 'Ohne Schulstufe'); const g = groups[groups.length - 1]; if (g && g.name === name) g.items.push(x); else groups.push({ name, items: [x] }); });
@@ -164,6 +184,50 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const done = () => { if (view.open !== id) return; view.open = ''; saveView(); redrawResults(); const st = root.querySelector(`.sstack[data-stack="${id}"]`); if (st) { st.classList.add('pop'); const b = st.querySelector('[data-action="openStack"]'); if (b) b.focus({ preventScroll: true }); } };
     if (panel) flyClose(panel, done); else done();
   }
+  // ---------- Jahresplan: aufklappen, bearbeiten, speichern ----------
+  const planState = () => ({ status: planEdit.err ? `Nicht gespeichert – ${planEdit.err}` : planEdit.timer || planEdit.saving ? 'Speichert …' : 'Gespeichert', error: !!planEdit.err });
+  const paintPlan = () => { const el = root.querySelector('#plstatus'); if (el && planEdit) { const st = planState(); el.textContent = st.status; el.classList.toggle('err', st.error); } };
+  async function planSaveNow() {
+    const e = planEdit; if (!e) return;
+    clearTimeout(e.timer); e.timer = null; e.saving = true; paintPlan();
+    try { const r = await api(`/plans/${e.P.id}`, { method: 'PUT', body: e.P }); e.P.updatedAt = r.updatedAt; e.err = ''; } catch (err) { e.err = err.message || 'Fehler'; }
+    e.saving = false; paintPlan();
+  }
+  const planSave = () => { planEdit.touched = true; clearTimeout(planEdit.timer); planEdit.timer = setTimeout(planSaveNow, 500); paintPlan(); };
+  // Änderung an der Reihenfolge oder den Einträgen: speichern und neu zeichnen
+  const planChange = (fn) => { if (!planEdit) return; fn(planEdit.P); planSave(); redrawResults(); };
+  async function planStop(reload = true) {
+    if (!planEdit) return;
+    const e = planEdit;
+    if (e.timer) await planSaveNow();
+    planEdit = null;
+    if (offPlanDrag) { offPlanDrag(); offPlanDrag = null; }
+    if (reload) await load();
+  }
+  async function planStart(id, fresh = false) {
+    if (planEdit && planEdit.P.id === id) return;
+    await stopEdit(false); await planStop(false);
+    let P;
+    try { P = await api(`/plans/${id}`); } catch (e) { toast(e.message, 'err'); return; }
+    planEdit = { P, fresh, touched: false, timer: null, saving: false, err: '' };
+    offPlanDrag = attachPlanDrag(root, { title: (entry) => { const it = P.items.find((x) => x.id === entry), S = it && series.find((s) => s.id === it.series); return S ? S.title : ''; },
+      move: (entry, target, after) => planChange((p) => { const k = p.items.findIndex((x) => x.id === entry); if (k < 0) return; const [it] = p.items.splice(k, 1); const t = p.items.findIndex((x) => x.id === target); p.items.splice(t < 0 ? p.items.length : t + (after ? 1 : 0), 0, it); }) });
+    query = ''; view.plan = id; view.open = ''; if (view.kind === 'lessons') view.kind = 'all';
+    saveView(); render();
+    const panel = root.querySelector('.popen.editing');
+    if (panel) { const r = panel.getBoundingClientRect(); if (r.top < 70 || r.top > innerHeight * 0.4) panel.scrollIntoView({ block: 'start' }); const f = panel.querySelector('[data-pl="title"]'); if (f && fresh) { f.focus(); f.select(); } }
+  }
+  const onPlInput = (e) => {
+    const d = e.target && e.target.dataset ? e.target.dataset : {};
+    if (!planEdit || !(d.pl || d.plspan)) return;
+    if (d.pl && ['title', 'subject', 'grade', 'description'].includes(d.pl)) planEdit.P[d.pl] = e.target.value;
+    else if (d.plspan) { const it = planEdit.P.items.find((x) => x.id === d.plspan); if (it) it.span = e.target.value; }
+    planSave();
+  };
+  root.addEventListener('input', onPlInput);
+  undel.push(() => root.removeEventListener('input', onPlInput));
+  const planOfSeries = (sid) => plans.map(planOf).find((p) => p.items.some((x) => x.series === sid)) || null;
+
   // ---------- Themenserie in der Übersicht bearbeiten ----------
   const paintStatus = () => {
     if (!edit) return;
@@ -299,13 +363,15 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   function render() {
     if (pendingOpen) { if (series.some((s) => s.id === pendingOpen)) { view.open = pendingOpen; if (view.kind === 'lessons') view.kind = 'all'; } pendingOpen = ''; }
     if (view.open && !series.some((s) => s.id === view.open)) view.open = '';
+    if (view.plan && !plans.some((p) => p.id === view.plan)) view.plan = '';
+    { const p = view.open ? planOfSeries(view.open) : null; if (p) view.plan = p.id; } // die aufgeklappte Serie liegt in einem Jahresplan: der ist dann auch offen
     const none = !lessons.length && !series.length;
     root.innerHTML = String(html`<div id="app" class="library"><header class="libhead"><div class="brand">${raw(logo())}<span class="chap">Plenum</span></div><div class="hspace"></div>
       <button class="hbtn" data-action="help">${ic('info')}<span>Hilfe</span></button><button class="hbtn" data-action="settings">${ic('settings')}<span>Einstellungen</span></button></header>
       <main class="libmain"><div class="wrap">
         ${presenting ? html`<div class="hint anim">${ic('play')}<span>Eine Präsentation läuft gerade.</span><button class="btn primary" data-action="resume">Zurück zur Präsentation</button></div>` : ''}
         <div class="libtop"><div><h1>Meine Lektionen</h1><p class="sub">Erstelle Folien, Aufgaben und Umfragen – einzeln oder als Themenserie, in der die Lektionen aufeinander aufbauen.</p></div>
-          <div class="libbtns"><button class="btn primary big" data-action="new">${ic('plus')}Neue Lektion</button><button class="btn big" data-action="newSeries" title="Lektionen zu einer Reihe ordnen – z. B. für ein Kapitel oder ein Semester">${ic('puzzle')}Neue Serie</button><button class="btn big" data-action="aiMenu">${ic('sparkles')}Mit KI erstellen</button><button class="btn big" data-action="import">${ic('upload')}Importieren</button></div></div>
+          <div class="libbtns${series.length ? ' five' : ''}"><button class="btn primary big" data-action="new">${ic('plus')}Neue Lektion</button><button class="btn big" data-action="newSeries" title="Lektionen zu einer Reihe ordnen – z. B. für ein Kapitel oder ein Semester">${ic('puzzle')}Neue Serie</button>${series.length ? html`<button class="btn big" data-action="plNew" title="Themenserien in eine Reihe bringen – z. B. die Planung eines Schuljahres">${ic('calendar')}Jahresplan</button>` : ''}<button class="btn big" data-action="aiMenu">${ic('sparkles')}Mit KI erstellen</button><button class="btn big" data-action="import">${ic('upload')}Importieren</button></div></div>
         ${none ? html`<div class="empty card anim">${ic('book')}<h3>Noch keine Lektionen</h3><p>Lege eine neue Lektion an, importiere eine .plenum-Datei oder lass eine KI eine Lektion vorbereiten.</p></div>` : gridHtml()}
         <div class="libfoot"><button class="btn" data-action="backup">${ic('download')}Alle Lektionen sichern</button><span class="muted">Gespeichert in: ${info.lessonsDir}</span>${window.plenumApp?.openPath ? html`<button class="btn" data-action="openDir">${ic('file')}Ordner öffnen</button>` : ''}</div>
       </div></main></div>`);
@@ -318,7 +384,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const ovOpen = !!document.getElementById('ov').innerHTML;
     if (edit && !ovOpen && (e.ctrlKey || e.metaKey) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) edit.redo(); else edit.undo(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') { const inp = root.querySelector('#libsearch'); if (inp && !ovOpen) { e.preventDefault(); inp.focus(); inp.select(); } }
-    else if (e.key === 'Escape' && view.open && !ovOpen && !e.defaultPrevented && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeStack();
+    else if (e.key === 'Escape' && (view.open || view.plan) && !ovOpen && !e.defaultPrevented && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) { if (view.open) closeStack(); else if (!planEdit) actions.plClose(); }
   };
   document.addEventListener('keydown', onKey);
   undel.push(() => document.removeEventListener('keydown', onKey));
@@ -468,7 +534,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     closeStack: () => closeStack(),
     fillCard: async (el) => { const { chooseFill } = await import('./seriesfill.js'); chooseFill({ api, seriesId: el.dataset.id, cardId: el.dataset.card, onDone: (lessonId) => onEdit(lessonId) }); },
     aiMenu: () => overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>Mit KI erstellen</h2><p class="ov-sub">Plenum schreibt den Auftrag für einen KI-Chat deiner Wahl und sendet selbst nichts ins Internet.</p>
-      <div class="menu nextmenu"><button class="btn primary" data-action="ai">${ic('book')}<span>Eine Lektion<small>Folien, Aufgaben und Umfragen zu einem Thema</small></span></button><button class="btn" data-action="aiSeries">${ic('puzzle')}<span>Eine Themenserie planen<small>Abfolge der Themen als Platzhalter – die Lektionen entstehen danach aufeinander abgestimmt</small></span></button></div>
+      <div class="menu nextmenu"><button class="btn primary" data-action="ai">${ic('book')}<span>Eine Lektion<small>Folien, Aufgaben und Umfragen zu einem Thema</small></span></button><button class="btn" data-action="aiSeries">${ic('puzzle')}<span>Eine Themenserie planen<small>Abfolge der Themen als Platzhalter – die Lektionen entstehen danach aufeinander abgestimmt</small></span></button><button class="btn" data-action="aiPlan">${ic('calendar')}<span>Einen Jahresplan planen<small>Das Schuljahr eines Fachs nach dem Lehrplan: Themenserien mit Zeitraum und Themen als Platzhalter</small></span></button></div>
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`),
     toSeries: (el) => {
       const L = lessons.find((x) => x.id === el.dataset.id), list = series.filter((s) => !s.cards.some((c) => c.lesson === L.id));
@@ -482,6 +548,52 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     detachGo: async (el) => { closeOv(); try { await api(`/series/${el.dataset.series}/detach`, { method: 'POST', body: { lesson: el.dataset.id, keep: el.dataset.keep === '1' } }); toast('Aus der Serie gelöst'); load(); } catch (e) { toast(e.message, 'err'); } },
     newSeries: async () => { try { const S = await api('/series', { method: 'POST', body: {} }); await stopEdit(false); await load(); await startEdit(S.id); freshSeries = S.id; } catch (e) { toast(e.message, 'err'); } },
     openSeries: (el) => { closeOv(); startEdit(el.dataset.id); },
+    // ---------- Jahresplan ----------
+    aiPlan: async () => { closeOv(); const { showAiPlan } = await import('./aiplan.js'); showAiPlan({ api, onCreated: async (P) => { toast(`„${P.title}“ angelegt – bitte mit dem Lehrplan abgleichen`); await stopEdit(false); await planStop(false); query = ''; view.plan = P.id; view.open = ''; if (view.kind === 'lessons') view.kind = 'all'; saveView(); await load(); const p = root.querySelector('.popen'); if (p) p.scrollIntoView({ block: 'start' }); } }); },
+    plOpen: async (el) => { closeOv(); if (edit) await stopEdit(false); if (planEdit) await planStop(false); query = ''; view.plan = el.dataset.id; view.open = ''; if (view.kind === 'lessons') view.kind = 'all'; saveView(); await load(); const p = root.querySelector('.popen'); if (p) { const r = p.getBoundingClientRect(); if (r.top < 70 || r.top > innerHeight * 0.55) p.scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
+    plClose: async () => { if (edit) await stopEdit(false); if (planEdit) await planStop(false); const id = view.plan; view.plan = ''; view.open = ''; saveView(); await load(); const b = root.querySelector(`[data-planstack="${id}"] [data-action="plOpen"]`); if (b) b.focus({ preventScroll: true }); },
+    plNew: async () => { try { const P = await api('/plans', { method: 'POST', body: {} }); await load(); await planStart(P.id, true); } catch (e) { toast(e.message, 'err'); } },
+    plEdit: (el) => { closeOv(); planStart(el.dataset.id); },
+    // Eben neu angelegt und nichts verändert: speichern oder verwerfen?
+    plDone: async () => {
+      if (planEdit && planEdit.fresh && !planEdit.touched) {
+        const id = planEdit.P.id, k = await askKeep('Neuen Jahresplan', planEdit.P.title);
+        if (!k) return;
+        if (k === 'drop') { await planStop(false); try { await api(`/plans/${id}`, { method: 'DELETE' }); } catch (e) { toast(e.message, 'err'); } view.plan = ''; saveView(); return load(); }
+      }
+      return planStop();
+    },
+    plStep: (el) => { planChange((p) => { const i = p.items.findIndex((x) => x.id === el.dataset.entry), j = i + +el.dataset.d; if (i < 0 || j < 0 || j >= p.items.length) return; [p.items[i], p.items[j]] = [p.items[j], p.items[i]]; }); const b = root.querySelector(`[data-action="plStep"][data-entry="${el.dataset.entry}"][data-d="${el.dataset.d}"]`); if (b) b.focus({ preventScroll: true }); },
+    plRemove: (el) => planChange((p) => { p.items = p.items.filter((x) => x.id !== el.dataset.entry); }),
+    // Themenserien hinzufügen: alle, die noch in keinem Jahresplan liegen
+    plAdd: () => {
+      if (!planEdit) return;
+      const taken = new Set(plans.map(planOf).flatMap((p) => p.items.map((x) => x.series))), free = series.filter((s) => !taken.has(s.id)), by = lessonsById();
+      overlay(html`<div class="ov-ic">${ic('plus')}</div><h2>Themenserie hinzufügen</h2><p class="ov-sub">${free.length ? 'Antippen hängt die Themenserie hinten an den Jahresplan – danach ziehst du sie an die richtige Stelle.' : 'Alle Themenserien liegen schon in einem Jahresplan. Lege zuerst eine neue Themenserie an.'}</p>
+        <div class="menu nextmenu">${free.map((s) => html`<button class="btn" data-action="plAddGo" data-id="${s.id}">${ic('puzzle')}<span>${s.title}<small>${[s.subject, s.grade].filter(Boolean).join(' · ')}${[s.subject, s.grade].filter(Boolean).length ? ' · ' : ''}${s.cards.length} ${s.cards.length === 1 ? 'Thema' : 'Themen'}, ${s.cards.filter((c) => by[c.lesson]).length} mit Präsentation</small></span></button>`)}</div>
+        <div class="ov-actions"><button class="btn primary" data-action="close">Fertig</button></div>`, { wide: true });
+    },
+    plAddGo: (el) => { closeOv(); planChange((p) => { if (!p.items.some((x) => x.series === el.dataset.id)) p.items.push({ id: `e-${Date.now().toString(36)}${p.items.length}`, series: el.dataset.id }); }); if (series.some((s) => !plans.map(planOf).some((p) => p.items.some((x) => x.series === s.id)))) actions.plAdd(); },
+    plPdf: async (el) => { const p = plans.map(planOf).find((x) => x.id === el.dataset.id); closeOv(); if (!p || !p.items.length) return toast('Der Jahresplan hat noch keine Themenserien.'); if (planEdit) await planSaveNow(); const { exportSeriesPlan } = await import('./series.js'); exportSeriesPlan({ id: p.id, title: p.title, year: true }); },
+    plMore: (el) => { const p = plans.find((x) => x.id === el.dataset.id); if (!p) return; overlay(html`<h2>${p.title}</h2><div class="menu"><button class="btn" data-action="plEdit" data-id="${p.id}">${ic('edit')}Plan bearbeiten</button><button class="btn" data-action="plPdf" data-id="${p.id}">${ic('file')}Jahresplanung als PDF (Tabelle) …</button><button class="btn danger" data-action="plDel" data-id="${p.id}">${ic('trash')}Löschen</button></div>`); },
+    plDel: async (el) => {
+      const p = plans.find((x) => x.id === el.dataset.id);
+      if (!p || !(await ask(`Jahresplan „${p.title}“ löschen?`, 'Nur der Jahresplan wird gelöscht. Die Themenserien und Lektionen darin bleiben erhalten.', { ok: 'Löschen', danger: true }))) return;
+      if (planEdit && planEdit.P.id === p.id) await planStop(false);
+      try { await api(`/plans/${p.id}`, { method: 'DELETE' }); toast('Gelöscht'); if (view.plan === p.id) { view.plan = ''; saveView(); } load(); } catch (e) { toast(e.message, 'err'); }
+    },
+    // aus dem Menü einer Themenserie
+    toPlan: (el) => { const S = series.find((x) => x.id === el.dataset.id); if (!S) return;
+      overlay(html`<h2>Zu Jahresplan hinzufügen</h2><p class="ov-sub">„${S.title}“ wird hinten an den Jahresplan angehängt. Über „Plan bearbeiten“ lässt sie sich danach verschieben.</p><div class="menu">${plans.map((p) => html`<button class="btn" data-action="toPlanGo" data-id="${S.id}" data-plan="${p.id}">${ic('calendar')}${p.title}</button>`)}<button class="btn" data-action="toPlanGo" data-id="${S.id}" data-plan="">${ic('plus')}Neuer Jahresplan mit dieser Serie</button></div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`); },
+    toPlanGo: async (el) => {
+      closeOv();
+      try {
+        if (!el.dataset.plan) { const P = await api('/plans', { method: 'POST', body: { plan: { items: [{ series: el.dataset.id }] } } }); await load(); return planStart(P.id); }
+        const P = await api(`/plans/${el.dataset.plan}`); P.items.push({ series: el.dataset.id });
+        await api(`/plans/${P.id}`, { method: 'PUT', body: P }); toast(`Liegt jetzt im Jahresplan „${P.title}“`); view.plan = P.id; view.open = ''; saveView(); load();
+      } catch (e) { toast(e.message, 'err'); }
+    },
+    fromPlan: async (el) => { closeOv(); const p = planOfSeries(el.dataset.id); if (!p) return; try { const P = await api(`/plans/${p.id}`); P.items = P.items.filter((x) => x.series !== el.dataset.id); await api(`/plans/${P.id}`, { method: 'PUT', body: P }); toast('Aus dem Jahresplan genommen'); if (view.open === el.dataset.id) view.open = ''; saveView(); load(); } catch (e) { toast(e.message, 'err'); } },
     // Planungsansicht (seriesedit.js)
     // Eben neu angelegt und nichts verändert: speichern oder verwerfen?
     seDone: async () => {
@@ -513,7 +625,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     aiSeries: async () => { closeOv(); const { showAiSeries } = await import('./aiseries.js'); showAiSeries({ api, lessons, onCreated: async (S) => { toast(`„${S.title}“ angelegt – Karten jetzt mit Präsentationen füllen`); await stopEdit(false); pendingOpen = S.id; query = ''; await load(); const p = root.querySelector(`.sopen[data-open="${S.id}"]`); if (p) p.scrollIntoView({ block: 'start' }); } }); },
     moreSeries: (el) => {
       const S = series.find((x) => x.id === el.dataset.id);
-      overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="openSeries" data-id="${S.id}">${ic('edit')}Reihenfolge bearbeiten</button><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button><button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="merkSeries" data-id="${S.id}">${ic('notebook')}Merkblätter der Serie (PDF) …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);
+      overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="openSeries" data-id="${S.id}">${ic('edit')}Reihenfolge bearbeiten</button><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button>${planOfSeries(S.id) ? html`<button class="btn" data-action="fromPlan" data-id="${S.id}">${ic('x')}Aus dem Jahresplan nehmen</button>` : html`<button class="btn" data-action="toPlan" data-id="${S.id}">${ic('calendar')}Zu Jahresplan hinzufügen …</button>`}<button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="merkSeries" data-id="${S.id}">${ic('notebook')}Merkblätter der Serie (PDF) …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);
     },
     lookSeries: (el) => showSeriesLook(series.find((x) => x.id === el.dataset.id)),
     dupSeries: async (el) => { closeOv(); try { await api(`/series/${el.dataset.id}/duplicate`, { method: 'POST' }); toast('Kopie angelegt'); load(); } catch (e) { toast(e.message, 'err'); } },
@@ -596,6 +708,6 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   load();
   undel.push(() => window.removeEventListener('resize', onResize));
   // seriesOf: Liegt die Lektion in der aufgeklappten Serie? Dann führt „Zurück“ aus Editor und Präsentation wieder dorthin.
-  return { destroy() { if (offDrag) offDrag(); if (edit) { edit.destroy(); edit = null; } undel.forEach((f) => f()); }, reload: load,
+  return { destroy() { if (offDrag) offDrag(); if (offPlanDrag) offPlanDrag(); if (planEdit && planEdit.timer) planSaveNow(); if (edit) { edit.destroy(); edit = null; } undel.forEach((f) => f()); }, reload: load,
     seriesOf: (lessonId) => { const s = view.open ? series.find((x) => x.id === view.open) : null; return s && s.cards.some((c) => c.lesson === lessonId) ? s.id : null; } };
 }

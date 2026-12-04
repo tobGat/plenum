@@ -16,23 +16,34 @@ const O = {
 };
 // Themenserie statt Lektion: die Planung als Tabelle (planMain)
 const SERIES = q.get('series') || '';
-// Planung: die Themen der Serie als Tabelle (A4 quer) – in der Abfolge, mit Inhalten, Umfang und Platz für Datum und Notizen
+// Planung als Tabelle (A4 quer) – in der Abfolge, mit Inhalten, Umfang und Platz für Datum und Notizen.
+// ?series=…&plan=1: die Themen einer Themenserie · ?yearplan=…: der ganze Jahresplan, Serie für Serie (mit Zeitraum)
+const YEAR = q.get('yearplan') || '';
 async function planMain() {
-  if (!/^[\w-]{1,80}$/.test(SERIES)) throw new Error('Themenserie fehlt.');
-  const [{ orderedCards, rowLabel }, { COLORS }, S, list] = await Promise.all([import('/shared/series.js'), import('/shared/palette.js'), api(`/series/${SERIES}`), api('/lessons')]);
+  if (!/^[\w-]{1,80}$/.test(YEAR || SERIES)) throw new Error(YEAR ? 'Jahresplan fehlt.' : 'Themenserie fehlt.');
+  const [{ orderedCards, rowLabel }, { COLORS }, list] = await Promise.all([import('/shared/series.js'), import('/shared/palette.js'), api('/lessons')]);
   const meta = Object.fromEntries(list.map((l) => [l.id, l]));
-  const cards = orderedCards(S), num = Object.fromEntries(cards.map((c) => [c.id, rowLabel(c, cards)]));
+  const plan = YEAR ? await api(`/plans/${YEAR}`) : null;
+  // Gruppen: je Themenserie ihre Karten in Reihenfolge
+  const groups = [];
+  for (const it of plan ? plan.items : [{ series: SERIES }]) {
+    let S = null; try { S = await api(`/series/${it.series}`); } catch { /* Serie fehlt */ }
+    if (S) groups.push({ S, span: it.span || '', cards: orderedCards(S) });
+  }
+  if (!plan && !groups.length) throw new Error('Themenserie nicht gefunden.');
+  const head0 = plan || groups[0].S, all = groups.flatMap((g) => g.cards);
   const full = {};
-  await Promise.all(cards.filter((c) => c.lesson && meta[c.lesson]).map(async (c) => { try { full[c.lesson] = await api(`/lessons/${c.lesson}`); } catch { /* fehlt */ } }));
-  page.textContent = '@page{size:A4 landscape;margin:12mm 12mm 14mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt Inter,system-ui,sans-serif;color:#6b7280}@bottom-left{content:"Plenum · Themenserie";font:9pt Inter,system-ui,sans-serif;color:#9ca3af}}';
+  await Promise.all(all.filter((c) => c.lesson && meta[c.lesson]).map(async (c) => { try { full[c.lesson] = await api(`/lessons/${c.lesson}`); } catch { /* fehlt */ } }));
+  page.textContent = `@page{size:A4 landscape;margin:12mm 12mm 14mm;@bottom-right{content:counter(page) " / " counter(pages);font:9pt Inter,system-ui,sans-serif;color:#6b7280}@bottom-left{content:"Plenum · ${plan ? 'Jahresplan' : 'Themenserie'}";font:9pt Inter,system-ui,sans-serif;color:#9ca3af}}`;
   document.body.classList.remove('f-slides'); document.body.classList.add('f-plan');
-  document.title = `${S.title} – Planung`;
-  const nLessons = cards.filter((c) => c.lesson && full[c.lesson]).length, nSlides = Object.values(full).reduce((n, L) => n + L.slides.length, 0);
+  document.title = `${head0.title} – ${plan ? 'Jahresplanung' : 'Planung'}`;
+  const nLessons = all.filter((c) => c.lesson && full[c.lesson]).length, nSlides = Object.values(full).reduce((n, L) => n + L.slides.length, 0);
   const head = el('div', 'phead'), left = el('div');
-  left.append(el('div', 'pkick', 'Themenserie · Planung'), el('h1', '', S.title));
-  if (S.description) left.append(el('p', 'pdesc', S.description));
+  left.append(el('div', 'pkick', plan ? 'Jahresplanung' : 'Themenserie · Planung'), el('h1', '', head0.title));
+  if (head0.description) left.append(el('p', 'pdesc', head0.description));
   const right = el('div', 'pmeta');
-  [[S.subject, 'Fach'], [S.grade, 'Schulstufe'], [`${cards.length} ${cards.length === 1 ? 'Thema' : 'Themen'}${nLessons ? `, davon ${nLessons} mit Präsentation` : ''}`, 'Umfang'], [nSlides ? `${nSlides} Folien` : '', 'Folien'], [new Date().toLocaleDateString('de-AT'), 'Stand']]
+  const size = `${plan ? `${groups.length} ${groups.length === 1 ? 'Themenserie' : 'Themenserien'}, ` : ''}${all.length} ${all.length === 1 ? 'Thema' : 'Themen'}${nLessons ? `, davon ${nLessons} mit Präsentation` : ''}`;
+  [[head0.subject, 'Fach'], [head0.grade, 'Schulstufe'], [size, 'Umfang'], [nSlides ? `${nSlides} Folien` : '', 'Folien'], [new Date().toLocaleDateString('de-AT'), 'Stand']]
     .filter(([v]) => v).forEach(([v, l]) => { const r = el('div'); r.append(el('span', '', l), el('b', '', v)); right.append(r); });
   head.append(left, right);
   const table = el('table', 'ptable'), thead = el('thead'), hr = el('tr'), tbody = el('tbody');
@@ -40,32 +51,42 @@ async function planMain() {
   thead.append(hr); table.append(thead, tbody);
   // Zählung der Mitmach-Folien je Typ, z. B. „2 × Umfrage, 1 × Quiz“
   const interactive = (L) => { const n = {}; L.slides.forEach((s) => { const d = TYPES[s.type]; if (d && !d.passive) n[d.label] = (n[d.label] || 0) + 1; }); return Object.entries(n).map(([k, v]) => `${v} × ${k}`).join(', '); };
-  cards.forEach((c, i) => {
-    const L = c.lesson ? full[c.lesson] : null, m = c.lesson ? meta[c.lesson] : null, tr = el('tr', c.lesson ? (L ? '' : 'gone') : 'free');
-    const col = COLORS[(m && m.card && m.card.color) || c.color || (c.lesson ? 'indigo' : 'slate')] || COLORS.indigo;
-    const nr = el('td', 'c-nr'); const badge = el('span', 'pnr', num[c.id]); badge.style.background = col.c; nr.append(badge);
-    const topic = el('td', 'c-topic'); topic.append(el('b', '', L ? L.title : c.title));
-    const sub = L ? [L.subject !== S.subject ? L.subject : '', L.grade !== S.grade ? L.grade : ''].filter(Boolean).join(' · ') : 'Platzhalter – noch ohne Präsentation';
-    if (sub) topic.append(el('small', '', sub));
-    const content = el('td', 'c-content');
-    if (L) {
-      if (L.description) content.append(el('p', '', L.description));
-      const secs = L.sections.filter((x) => L.slides.some((s) => s.section === x.id)).map((x) => x.name);
-      if (secs.length > 1 || (secs.length === 1 && !L.description)) { const ul = el('ul'); secs.forEach((x) => ul.append(el('li', '', x))); content.append(ul); }
-      if (c.scope && c.scope !== L.description) content.append(el('p', 'pscope', `Geplante Inhalte: ${c.scope}`));
-    } else { if (c.note) content.append(el('p', '', c.note)); if (c.scope) content.append(el('p', 'pscope', `Inhalte: ${c.scope}`)); }
-    const size = el('td', 'c-size');
-    if (L) { size.append(el('b', '', `${L.slides.length} ${L.slides.length === 1 ? 'Folie' : 'Folien'}`)); const it = interactive(L); if (it) size.append(el('small', '', it)); }
-    const pre = el('td', 'c-pre'), other = cards.find((x) => x.row === c.row && x.id !== c.id); // zweites Thema an derselben Stelle
-    pre.textContent = other ? `oder ${num[other.id]}` : '';
-    tr.append(nr, topic, content, size, pre, el('td', 'c-date'), el('td', 'c-note'));
-    tbody.append(tr);
+  groups.forEach((g, gi) => {
+    const S = g.S, cards = g.cards, pre0 = plan ? `${gi + 1}.` : '', num = Object.fromEntries(cards.map((c) => [c.id, pre0 + rowLabel(c, cards)]));
+    if (plan) { // Zwischenzeile je Themenserie: Nummer, Titel, Zeitraum
+      const tr = el('tr', 'pgroup'), td = el('td'); td.colSpan = 7;
+      td.append(el('b', '', `${gi + 1} · ${S.title}`));
+      const sub = [g.span, `${cards.length} ${cards.length === 1 ? 'Thema' : 'Themen'}`].filter(Boolean).join(' · ');
+      td.append(el('span', '', sub)); tr.append(td); tbody.append(tr);
+    }
+    cards.forEach((c) => {
+      const L = c.lesson ? full[c.lesson] : null, m = c.lesson ? meta[c.lesson] : null, tr = el('tr', c.lesson ? (L ? '' : 'gone') : 'free');
+      const col = COLORS[(m && m.card && m.card.color) || c.color || (c.lesson ? 'indigo' : 'slate')] || COLORS.indigo;
+      const nr = el('td', 'c-nr'); const badge = el('span', 'pnr', num[c.id]); badge.style.background = col.c; nr.append(badge);
+      const topic = el('td', 'c-topic'); topic.append(el('b', '', L ? L.title : c.title));
+      const sub = L ? [L.subject !== head0.subject ? L.subject : '', L.grade !== head0.grade ? L.grade : ''].filter(Boolean).join(' · ') : 'Platzhalter – noch ohne Präsentation';
+      if (sub) topic.append(el('small', '', sub));
+      const content = el('td', 'c-content');
+      if (L) {
+        if (L.description) content.append(el('p', '', L.description));
+        const secs = L.sections.filter((x) => L.slides.some((s) => s.section === x.id)).map((x) => x.name);
+        if (secs.length > 1 || (secs.length === 1 && !L.description)) { const ul = el('ul'); secs.forEach((x) => ul.append(el('li', '', x))); content.append(ul); }
+        if (c.scope && c.scope !== L.description) content.append(el('p', 'pscope', `Geplante Inhalte: ${c.scope}`));
+      } else { if (c.note) content.append(el('p', '', c.note)); if (c.scope) content.append(el('p', 'pscope', `Inhalte: ${c.scope}`)); }
+      const sz = el('td', 'c-size');
+      if (L) { sz.append(el('b', '', `${L.slides.length} ${L.slides.length === 1 ? 'Folie' : 'Folien'}`)); const it = interactive(L); if (it) sz.append(el('small', '', it)); }
+      const pre = el('td', 'c-pre'), other = cards.find((x) => x.row === c.row && x.id !== c.id); // zweites Thema an derselben Stelle
+      pre.textContent = other ? `oder ${num[other.id]}` : '';
+      tr.append(nr, topic, content, sz, pre, el('td', 'c-date'), el('td', 'c-note'));
+      tbody.append(tr);
+    });
   });
   pages.append(head, table);
-  if (!cards.length) pages.append(el('p', 'pempty', 'Diese Themenserie hat noch keine Karten.'));
+  if (!all.length) pages.append(el('p', 'pempty', plan ? 'Dieser Jahresplan hat noch keine Themen.' : 'Diese Themenserie hat noch keine Karten.'));
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
-  return { ok: true, slides: cards.length, over: [], title: S.title };
+  return { ok: true, slides: all.length, groups: groups.length, over: [], title: head0.title };
 }
+
 // Merkblatt für Schüler:innen: A5 hoch, zweimal nebeneinander auf A4 quer (mit Schnittlinie) – oder ein A4-Blatt.
 // ?lesson=…&format=merkblatt&size=a5|a4&bw=1  bzw.  ?series=…&handouts=1 (alle Merkblätter einer Themenserie)
 const MERK = q.get('format') === 'merkblatt' || q.get('handouts') === '1';
@@ -229,7 +250,7 @@ async function main() {
   return { ok: true, slides: slides.length, over, title: L.title };
 }
 
-window.printReady = REPORT ? Promise.resolve({ ok: true, report: true }) : (MERK ? merkMain() : SERIES ? planMain() : main()).catch((e) => {
+window.printReady = REPORT ? Promise.resolve({ ok: true, report: true }) : (MERK ? merkMain() : SERIES || YEAR ? planMain() : main()).catch((e) => {
   pages.innerHTML = ''; pages.append(el('div', 'perr', `Das PDF konnte nicht vorbereitet werden: ${e.message || e}`));
   return { ok: false, error: String(e.message || e) };
 });

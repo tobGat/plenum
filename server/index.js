@@ -12,11 +12,12 @@ import { createStore } from './store.js';
 import { createRooms, stateAggs } from './rooms.js';
 import { createRemote } from './remote.js';
 import { createImageSearch } from './imagesearch.js';
-import { parseImport, parseSeriesPlan } from './aiimport.js';
+import { parseImport, parseSeriesPlan, parseYearPlan } from './aiimport.js';
 import { normalizeLesson, withNewIds } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
 import { webInfo } from '../shared/types/content.js';
 import { normalizeSeries, nextLessons, seriesContext } from '../shared/series.js';
+import { normalizePlan, nextInPlan } from '../shared/plan.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const CSP_HOST = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; frame-src 'self' https://www.youtube-nocookie.com; media-src 'self' https: http:; frame-ancestors 'self'; object-src 'none'; base-uri 'none'; form-action 'self'";
@@ -130,7 +131,13 @@ export async function startServer(opts) {
       if (!m.cards.some((c) => c.lesson === req.params.id)) continue;
       const S = store.getSeries(m.id);
       const next = S ? nextLessons(S, req.params.id, (id) => store.has(id)).map((n) => ({ ...n, title: store.list().find((l) => l.id === n.lesson)?.title || n.title })) : [];
-      if (next.length) out.push({ seriesId: S.id, seriesTitle: S.title, next });
+      if (next.length) { out.push({ seriesId: S.id, seriesTitle: S.title, next }); continue; }
+      // letztes Thema der Serie: Im Jahresplan geht es mit der nächsten Themenserie weiter
+      if (!S) continue;
+      for (const P of store.listPlans()) {
+        const n = nextInPlan(P, S.id, (id) => store.getSeries(id), (id) => store.has(id));
+        if (n) out.push({ seriesId: n.series.id, seriesTitle: n.series.title, planTitle: P.title, after: S.title, next: n.next.map((x) => ({ ...x, title: store.list().find((l) => l.id === x.lesson)?.title || x.title })) });
+      }
     }
     res.json(out);
   });
@@ -161,7 +168,28 @@ export async function startServer(opts) {
     const d = store.loadState(id, stateId);
     return d ? res.json(stateAggs(L, d, { extraWords: store.settings.extraWords || [] })) : fail(res, 404, 'Stand nicht gefunden');
   });
-  api.get('/backup', (req, res) => download(res, `plenum-sicherung-${new Date().toISOString().slice(0, 10)}.json`, { format: 'plenum-sicherung', version: 1, createdAt: new Date().toISOString(), lessons: store.list().map((m) => store.get(m.id)).filter(Boolean), series: store.listSeries().map((m) => store.getSeries(m.id)).filter(Boolean) }));
+  api.get('/backup', (req, res) => download(res, `plenum-sicherung-${new Date().toISOString().slice(0, 10)}.json`, { format: 'plenum-sicherung', version: 1, createdAt: new Date().toISOString(), lessons: store.list().map((m) => store.get(m.id)).filter(Boolean), series: store.listSeries().map((m) => store.getSeries(m.id)).filter(Boolean), plans: store.listPlans() }));
+
+  // ---------- Jahrespläne: Themenserien in einer Reihe ----------
+  api.get('/plans', (req, res) => res.json(store.listPlans()));
+  api.get('/plans/:id', (req, res) => { const P = store.getPlan(req.params.id); return P ? res.json(P) : fail(res, 404, 'Jahresplan nicht gefunden'); });
+  // Jahresplan aus der Antwort eines KI-Chats: erst prüfen (Vorschau), dann anlegen – die Themenserien entstehen dabei mit
+  const yearOf = (req) => parseYearPlan(String(req.body?.text || '').slice(0, 2e6), { subject: String(req.body?.subject || ''), grade: String(req.body?.grade || '') });
+  api.post('/plans/plan', (req, res) => { const r = yearOf(req); res.json({ plan: r.plan, hint: r.hint, errors: r.errors, notes: r.notes, series: r.series.map((x) => ({ title: x.series.title, span: x.span, curriculum: x.curriculum, topics: x.series.cards.map((c) => c.title) })) }); });
+  api.post('/plans/fromplan', (req, res) => {
+    const r = yearOf(req);
+    if (!r.plan) return fail(res, 400, r.errors[0] || 'Die Antwort konnte nicht gelesen werden.');
+    try {
+      const items = r.series.map((x) => ({ series: store.createSeries(x.series).id, span: x.span }));
+      res.json(store.createPlan({ ...r.plan, items }));
+    } catch (e) { fail(res, 400, e.message); }
+  });
+  api.post('/plans', (req, res) => { try { res.json(store.createPlan(isObj(req.body?.plan) ? req.body.plan : null)); } catch (e) { fail(res, 400, e.message); } });
+  api.put('/plans/:id', (req, res) => {
+    if (!isObj(req.body) || req.body.id !== req.params.id || !store.getPlan(req.params.id)) return fail(res, 400, 'Ungültiger Jahresplan');
+    try { res.json(store.savePlan(req.body)); } catch (e) { fail(res, 400, e.message); }
+  });
+  api.delete('/plans/:id', (req, res) => (store.removePlan(req.params.id) ? res.json({ ok: true }) : fail(res, 404, 'Jahresplan nicht gefunden')));
 
   // ---------- Themenserien ----------
   api.get('/series', (req, res) => res.json(store.listSeries()));
@@ -231,11 +259,16 @@ export async function startServer(opts) {
         return store.save(L);
       });
       if (withSeries) { // Themenserien: Karten auf die (eventuell als Kopie) angelegten Lektionen zeigen lassen
+        const sMap = {};
         const series = readySeries.map((S) => {
           S.cards.forEach((c) => { if (c.lesson && idMap[c.lesson]) c.lesson = idMap[c.lesson]; });
-          return store.createSeries(S);
+          const made = store.createSeries(S);
+          sMap[S.id] = made.id;
+          return made;
         });
-        return res.json({ lessons: saved.length, series });
+        // Jahrespläne einer Sicherung: auf die (eventuell als Kopie) angelegten Serien zeigen lassen
+        const plans = (Array.isArray(req.body.plans) ? req.body.plans : []).map(normalizePlan).filter(Boolean).map((P) => store.createPlan({ ...P, items: P.items.map((x) => ({ ...x, series: sMap[x.series] || x.series })) }));
+        return res.json({ lessons: saved.length, series, plans: plans.length });
       }
       res.json(saved.length === 1 ? saved[0] : saved);
     } catch (e) { fail(res, 400, e.message); }

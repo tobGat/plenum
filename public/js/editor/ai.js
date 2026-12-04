@@ -4,6 +4,7 @@
 // dass und welches Material dabei ist; der Prompt erklärt der KI, wie sie es nutzen soll.
 import { html, toast, copyText } from '../core/dom.js';
 import { ic } from '../core/icons.js';
+import { gradeOptions } from '../core/grades.js';
 import { overlay, closeOv } from '../core/overlay.js';
 import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
 import { normalizeLesson } from '/shared/schema.js';
@@ -102,7 +103,7 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
       <div class="aiform">
         <label class="fl span2"><span class="fl-l">Thema<i class="req">*</i><small class="muted">– oder unten Material ankreuzen bzw. einen Video-Link eintragen</small></span><input class="field" id="aiTopic" maxlength="200" value="${P.topic}" placeholder="z. B. Photosynthese, Bruchrechnen, Kommasetzung, Wiener Kongress"></label>
         <label class="fl"><span class="fl-l">Fach</span><input class="field" id="aiSubject" maxlength="40" value="${P.subject}" placeholder="z. B. Biologie"></label>
-        <label class="fl"><span class="fl-l">Schulstufe / Klasse</span><input class="field" id="aiGrade" maxlength="40" value="${P.grade}" placeholder="z. B. 7. Schulstufe"></label>
+        <label class="fl"><span class="fl-l">Schulstufe</span><select class="field" id="aiGrade">${gradeOptions(P.grade)}</select></label>
         <div class="fl span2"><span class="fl-l">Anzahl Folien</span><div class="aicount">
           <select class="field" id="aiCountMode" aria-label="Anzahl Folien festlegen">${[['exact', 'Genau'], ['range', 'Von – bis'], ['open', 'Offen lassen']].map(([v2, l]) => html`<option value="${v2}" ${P.countMode === v2 ? 'selected' : ''}>${l}</option>`)}</select>
           <span class="aic" data-m="exact"><input class="field" id="aiCount" type="number" min="3" max="40" value="${P.count}" aria-label="Anzahl Folien"><span>Folien</span></span>

@@ -277,3 +277,28 @@ html:has(#app.library){scrollbar-gutter:stable}
 .sepick{max-height:46vh;overflow:auto;gap:8px;margin-top:12px;padding:2px}.sepick .sitem{cursor:pointer}.sepick .si-b{padding:9px 12px}
 body.sdragging{user-select:none;cursor:grabbing}
 @media (max-width:760px){.so-pair{grid-column:auto;grid-template-columns:1fr}.so-form{grid-template-columns:1fr}.so-pair:not(:last-child)::after{display:none}}
+
+/* ---------- Jahresplan: Themenserien in einer Reihe ---------- */
+.popen{grid-column:1/-1;border-radius:calc(var(--r) + 10px);padding:18px 20px 24px;background:color-mix(in srgb,var(--lc) 5%,var(--surface));border:2px solid color-mix(in srgb,var(--lc) 35%,transparent);box-shadow:var(--sh)}
+.popen.editing{border-style:dashed}
+.library .lgrid+.popen,.library .popen+.lgrid,.library .popen+.sopen,.library .sopen+.popen,.library .popen+.popen{margin-top:36px}
+.po-ic{flex:none;display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:var(--lc);color:#fff;box-shadow:4px 4px 0 color-mix(in srgb,var(--lc) 35%,transparent)}
+.po-ic .ic{width:32px;height:32px}
+.po-grid{align-items:start}
+.po-item{flex-direction:column}.po-item>.sstack{flex:1;margin-right:12px}
+.po-span{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;margin:0 0 8px 26px;padding:3px 11px;border-radius:999px;background:color-mix(in srgb,var(--lc) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--lc) 35%,transparent);color:var(--ink);font-size:13px;font-weight:600}
+.po-span .ic{width:14px;height:14px;color:var(--lc)}
+.popen.editing .po-item{cursor:grab}
+.po-spanin{flex:1;min-width:0;padding:5px 9px;font-size:13px}
+.po-item.dragging{opacity:.35}
+.po-item.drop-before::before,.po-item.drop-after::before{content:"";position:absolute;z-index:4;top:0;bottom:0;width:6px;border-radius:3px;background:var(--lc)}
+.po-item.drop-before::before{left:-19px}.po-item.drop-after::before{right:-19px}
+.popen>.so-grid>.sopen{margin:0}
+.pstack .pcard .lc-band{background:var(--lc)}
+.library .libbtns.five .btn.big{min-width:0;padding-left:18px;padding-right:18px}
+.pstrip{display:flex;align-items:stretch;gap:5px;height:112px;padding:26px 16px 34px}
+.pstrip i{display:grid;place-items:center;min-width:22px;border-radius:9px;background:color-mix(in srgb,var(--pc) 22%,var(--surface));border:2px solid var(--pc);font-style:normal}
+.pstrip b{font-family:var(--head);font-size:13px;color:var(--pc)}
+.pstrip.empty{align-items:center;justify-content:center;gap:8px;color:var(--muted);font-size:14px}
+.po-span.none{visibility:hidden}
+.popen .sopen .lc-actions{flex-wrap:wrap}

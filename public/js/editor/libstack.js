@@ -2,6 +2,7 @@
 // (die Karten fliegen aus dem Stapel an ihre Plätze), „Zuklappen“ lässt sie zurückfliegen.
 import { html, whenStr } from '../core/dom.js';
 import { ic } from '../core/icons.js';
+import { gradeOptions } from '../core/grades.js';
 import { colorOf } from '../core/parts.js';
 import { rowsOf, rowLabel } from '/shared/series.js';
 import { AUTO_COLORS as AUTO } from './libutil.js';
@@ -61,7 +62,7 @@ export function openHtml(s, i, { by, cover, card, edit = null }) {
     ? html`<div class="so-tt so-form"><div class="lc-meta">${ic('puzzle')}Themenserie bearbeiten</div>
         <label class="fl so-f-title"><span class="fl-l">Titel</span><input class="field" data-se="title" maxlength="90" value="${s.title}" placeholder="Titel der Themenserie"></label>
         <label class="fl"><span class="fl-l">Fach</span><input class="field" data-se="subject" maxlength="40" value="${s.subject || ''}"></label>
-        <label class="fl"><span class="fl-l">Schulstufe</span><input class="field" data-se="grade" maxlength="40" value="${s.grade || ''}"></label>
+        <label class="fl"><span class="fl-l">Schulstufe</span><select class="field" data-se="grade">${gradeOptions(s.grade)}</select></label>
         <label class="fl so-f-desc"><span class="fl-l">Beschreibung <small class="muted">(für das Deckblatt)</small></span><textarea class="field" data-se="description" maxlength="400" rows="2">${s.description || ''}</textarea></label></div>
       <div class="so-btns"><span class="savestate${edit.error ? ' err' : ''}" id="sestatus" role="status">${edit.status}</span><button class="btn icon" data-action="seUndo" ${edit.canUndo ? '' : 'disabled'} title="Rückgängig (Strg+Z)" aria-label="Rückgängig">${ic('undo')}</button><button class="btn icon flipx" data-action="seRedo" ${edit.canRedo ? '' : 'disabled'} title="Wiederholen (Strg+Y)" aria-label="Wiederholen">${ic('undo')}</button>
         <button class="btn" data-action="seAdd">${ic('plus')}Thema hinzufügen</button><button class="btn primary" data-action="seDone">${ic('check')}Fertig</button></div>`

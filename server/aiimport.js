@@ -2,6 +2,8 @@
 import JSON5 from 'json5';
 import { normalizeLesson } from '../shared/schema.js';
 import { normalizeSeries, SERIES_FORMAT, orderedCards } from '../shared/series.js';
+import { normalizePlan } from '../shared/plan.js';
+import { yearFromPlan } from '../shared/yearplan.js';
 import { seriesFromPlan } from '../shared/seriesplan.js';
 import { isObj } from '../shared/util.js';
 
@@ -159,12 +161,20 @@ export function parseSeriesPlan(raw, opts = {}) {
   return { ...r, order: r.series ? orderedCards(r.series).map((c) => ({ title: c.title, note: c.note || '', scope: c.scope || '', lesson: !!c.lesson })) : [] };
 }
 
+// Antwort eines KI-Chats auf den Auftrag „Jahresplan“: Themenserien mit Platzhalter-Themen, Zeitraum und Lehrplanbezug
+export function parseYearPlan(raw, opts = {}) {
+  const { text } = extractJson(raw);
+  const data = text ? parseLoose(text) : undefined;
+  if (data === undefined || data === null) return { plan: null, series: [], hint: '', errors: ['In der Antwort wurde kein lesbarer JSON-Block gefunden.'], notes: [] };
+  return yearFromPlan(data, opts);
+}
+
 // Mehrere Lektionen (Sicherungsdatei) oder eine einzelne
 export function parseImport(raw, opts) {
   const { text } = extractJson(raw);
   const data = text ? parseLoose(text) : undefined;
   if (isObj(data) && data.format === 'plenum-sicherung' && Array.isArray(data.lessons)) {
-    return { bundle: data.lessons.map((l) => normalizeLesson(l, opts)).filter((x) => x.lesson), series: (Array.isArray(data.series) ? data.series : []).map(normalizeSeries).filter(Boolean) };
+    return { bundle: data.lessons.map((l) => normalizeLesson(l, opts)).filter((x) => x.lesson), series: (Array.isArray(data.series) ? data.series : []).map(normalizeSeries).filter(Boolean), plans: (Array.isArray(data.plans) ? data.plans : []).map(normalizePlan).filter(Boolean) };
   }
   // Themenserie mit ihren Lektionen (Exportdatei .plenumserie)
   if (isObj(data) && data.format === SERIES_FORMAT) {

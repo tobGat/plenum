@@ -128,7 +128,9 @@ async function start() {
         return { ok: true, path: sv.filePath, slides: res.slides };
       } catch (err) { log('PDF-Bericht', String(err && err.message)); return { ok: false, error: 'Das PDF konnte nicht erstellt werden.' }; } finally { if (!rw.isDestroyed()) rw.destroy(); }
     }
-    const isSeries = !!(o && o.series); // Themenserie: die Matrix als PDF oder Bild
+    const isYear = !!(o && o.yearplan); // Jahresplan: die Planung aller seiner Themenserien als Tabelle
+    if (isYear) o = { series: o.yearplan, plan: true, year: true, name: o.name };
+    const isSeries = !!(o && o.series); // Themenserie: Planung (Tabelle) oder Merkblätter
     if (!fromApp(e) || !o || !/^[\w-]{1,80}$/.test(String(isSeries ? o.series : o.lesson))) return { ok: false, error: 'Nicht erlaubt.' };
     const name = String(o.name || 'Plenum').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Plenum';
     const dir = lastPdf && fs.existsSync(path.dirname(lastPdf)) ? path.dirname(lastPdf) : app.getPath('documents');
@@ -136,7 +138,7 @@ async function start() {
     if (r.canceled || !r.filePath) return { ok: false, canceled: true };
     const asPng = isSeries && !o.plan && !o.handouts; // die Matrix als Bild; das PDF einer Serie ist die Tabelle (plan) oder ihre Merkblätter (handouts)
     if (asPng && !/\.png$/i.test(r.filePath)) r.filePath += '.png';
-    const qs = isSeries ? new URLSearchParams(o.plan ? { series: String(o.series), plan: '1' } : { series: String(o.series) }) : new URLSearchParams({ lesson: String(o.lesson), variant: ['solution', 'results'].includes(o.variant) ? o.variant : 'blank', format: ['handout', 'merkblatt'].includes(o.format) ? o.format : 'slides' });
+    const qs = isYear ? new URLSearchParams({ yearplan: String(o.series) }) : isSeries ? new URLSearchParams(o.plan ? { series: String(o.series), plan: '1' } : { series: String(o.series) }) : new URLSearchParams({ lesson: String(o.lesson), variant: ['solution', 'results'].includes(o.variant) ? o.variant : 'blank', format: ['handout', 'merkblatt'].includes(o.format) ? o.format : 'slides' });
     if (isSeries && o.handouts) { qs.delete('plan'); qs.set('handouts', '1'); }
     if (o.format === 'merkblatt' || o.handouts) { qs.set('size', o.size === 'a4' ? 'a4' : 'a5'); if (o.bw) qs.set('bw', '1'); if (['work', 'solution', 'mix', 'mixsolution'].includes(o.sheet)) qs.set('sheet', o.sheet); }
     if (o.variant === 'results' && /^[\w-]{1,40}$/.test(String(o.state))) qs.set('state', String(o.state));

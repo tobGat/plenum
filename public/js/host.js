@@ -42,7 +42,7 @@ async function boot() {
   }
   function showPresenter(state) {
     destroy(); setHash('#/present'); kind = 'present';
-    view = createPresenter({ root, socket, api, info, onExit: goBack, seriesId: fromSeries, onNext: (lessonId, sid, board) => present(lessonId, undefined, board, goBack) });
+    view = createPresenter({ root, socket, api, info, onExit: goBack, seriesId: fromSeries, onNext: (lessonId, sid, board) => { if (sid) fromSeries = sid; present(lessonId, undefined, board, goBack); } });
     view.show(state);
   }
   async function showModeration() {

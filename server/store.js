@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeLesson, newLesson, withNewIds, normCard, slideTodo } from '../shared/schema.js';
 import { slug, isObj } from '../shared/util.js';
+import { normalizePlan, newPlan } from '../shared/plan.js';
 import { normalizeSeries, newSeries, seriesWithNewIds, normLook, orderedCards, MAX_CARDS, MAX_ROW } from '../shared/series.js';
 import { hash, newId } from '../shared/util.js';
 
@@ -106,6 +107,24 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
         if (!S) continue;
         if (sIndex.has(S.id)) { S = seriesWithNewIds(S); writeAtomic(file, JSON.stringify(S, null, 2)); } // Konfliktkopie → eigene ID
         sIndex.set(S.id, { file, meta: sMeta(S) });
+      } catch { /* unlesbare Datei überspringen */ }
+    }
+  }
+
+  // Jahrespläne: *.plenumplan im selben Ordner – Themenserien in einer Reihe
+  const PEXT = '.plenumplan';
+  const pIndex = new Map(); // id -> { file, plan }
+  function scanPlans() {
+    ensureDir();
+    pIndex.clear();
+    for (const f of fs.readdirSync(dir)) {
+      if (!f.toLowerCase().endsWith(PEXT)) continue;
+      const file = path.join(dir, f);
+      try {
+        let P = normalizePlan(readJson(file));
+        if (!P) continue;
+        if (pIndex.has(P.id)) { P = { ...P, id: newId('J') }; writeAtomic(file, JSON.stringify(P, null, 2)); } // Konfliktkopie → eigene ID
+        pIndex.set(P.id, { file, plan: P });
       } catch { /* unlesbare Datei überspringen */ }
     }
   }
@@ -257,6 +276,44 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       if (!e) return false;
       fs.rmSync(e.file, { force: true });
       sIndex.delete(id);
+      // aus den Jahresplänen nehmen
+      try { for (const P of store.listPlans()) if (P.items.some((x) => x.series === id)) store.savePlan({ ...P, items: P.items.filter((x) => x.series !== id) }); } catch { /* der Plan überspringt die fehlende Serie auch so */ }
+      return true;
+    },
+
+    // ---------- Jahrespläne ----------
+    listPlans() { scanPlans(); return [...pIndex.values()].map((x) => x.plan).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)); },
+    getPlan(id) { if (!pIndex.has(id)) scanPlans(); const e = pIndex.get(id); return e ? normalizePlan(readJson(e.file)) : null; },
+    // Eine Themenserie liegt in höchstens einem Jahresplan: Beim Speichern wird sie aus den anderen genommen. Serien, die es nicht gibt, fallen weg.
+    savePlan(plan) {
+      const P = normalizePlan(plan);
+      if (!P) throw new Error('Ungültiger Jahresplan');
+      scanSeries(); scanPlans();
+      P.items = P.items.filter((x) => sIndex.has(x.series));
+      P.updatedAt = new Date().toISOString();
+      const mine = new Set(P.items.map((x) => x.series));
+      for (const [pid, e] of [...pIndex]) {
+        if (pid === P.id || !e.plan.items.some((x) => mine.has(x.series))) continue;
+        const other = { ...e.plan, items: e.plan.items.filter((x) => !mine.has(x.series)), updatedAt: P.updatedAt };
+        writeAtomic(e.file, JSON.stringify(other, null, 2)); pIndex.set(pid, { file: e.file, plan: other });
+      }
+      const file = pIndex.get(P.id)?.file || uniqueFile(P.title, PEXT);
+      writeAtomic(file, JSON.stringify(P, null, 2));
+      pIndex.set(P.id, { file, plan: P });
+      return P;
+    },
+    createPlan(plan) {
+      let P = plan ? normalizePlan(plan) : newPlan();
+      if (!P) throw new Error('Ungültiger Jahresplan');
+      scanPlans();
+      if (pIndex.has(P.id)) P = { ...P, id: newId('J') };
+      return store.savePlan(P);
+    },
+    removePlan(id) {
+      const e = pIndex.get(id) || (scanPlans(), pIndex.get(id));
+      if (!e) return false;
+      fs.rmSync(e.file, { force: true });
+      pIndex.delete(id);
       return true;
     },
 

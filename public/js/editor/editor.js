@@ -3,6 +3,7 @@
 // Der lokale Stand ist maßgeblich; der Server normalisiert beim Speichern, ohne das Formular zu überschreiben.
 import { html, raw, delegate, toast } from '../core/dom.js';
 import { ic, logo } from '../core/icons.js';
+import { gradeOptions } from '../core/grades.js';
 import { overlay, closeOv, ask, askKeep } from '../core/overlay.js';
 import { colorOf, gfxHtml, iconGfx, isPhoto } from '../core/parts.js';
 import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
@@ -321,7 +322,8 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     FDEF.set(path, f);
     const lab = html`<span class="fl-l">${f.label}${f.required ? html`<i class="req" title="Pflichtfeld">*</i>` : ''}</span>`;
     switch (f.kind) {
-      case 'text': return html`<label class="fl">${lab}<span class="fin"><input class="field" data-f="${path}" data-k="text" value="${v ?? ''}" maxlength="${f.max || 500}">${counter(f, v)}</span></label>`;
+      case 'text': if (path === 'grade') return html`<label class="fl">${lab}<select class="field" data-f="${path}" data-k="text">${gradeOptions(v)}</select></label>`; // Schulstufe der Lektion: Auswahl 1.–13.
+        return html`<label class="fl">${lab}<span class="fin"><input class="field" data-f="${path}" data-k="text" value="${v ?? ''}" maxlength="${f.max || 500}">${counter(f, v)}</span></label>`;
       case 'textarea': return html`<label class="fl">${lab}<span class="fin"><textarea class="field" data-f="${path}" data-k="textarea" rows="2" maxlength="${f.max || 2000}">${v ?? ''}</textarea>${counter(f, v)}</span></label>`;
       case 'int': return html`<label class="fl fl-inline">${lab}<input class="field num" type="number" data-f="${path}" data-k="int" value="${v ?? f.default ?? ''}" min="${f.min ?? ''}" max="${f.max ?? ''}"></label>`;
       case 'bool': return html`<label class="fl fl-check"><input type="checkbox" data-f="${path}" data-k="bool" ${v ? 'checked' : ''}><span class="sw"></span><span>${f.label}</span></label>`;
