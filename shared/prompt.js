@@ -64,7 +64,7 @@ export function seriesBlock(ctx, mode = 'create') {
   if (!ctx || !Array.isArray(ctx.topics) || !ctx.topics.length) return '';
   const one = (v, max) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, max);
   const lines = ctx.topics.flatMap((t) => {
-    const tag = t.current ? 'DIESES THEMA' : t.nr < ctx.index ? (t.lesson ? 'davor, Lektion vorhanden' : 'davor, geplant') : (t.lesson ? 'danach, Lektion vorhanden' : 'danach, geplant');
+    const tag = t.current ? 'DIESES THEMA' : t.alt ? `zur Wahl statt dieses Themas, ${t.lesson ? 'Lektion vorhanden' : 'geplant'} – nicht voraussetzen` : t.row < ctx.row ? (t.lesson ? 'davor, Lektion vorhanden' : 'davor, geplant') : (t.lesson ? 'danach, Lektion vorhanden' : 'danach, geplant');
     const head = `${t.current ? '→ ' : ''}${t.nr}. [${tag}] ${one(t.title, 90)}${t.note ? ` – ${one(t.note, 160)}` : ''}${t.scope ? ` | Inhalte: ${one(t.scope, 300)}` : ''}`;
     return t.outline && t.outline.length && !t.current ? [head, `     Aufbau der vorhandenen Lektion: ${t.outline.map((x, i) => `(${i + 1}) ${one(x, 160)}`).join(' ')}`] : [head];
   });

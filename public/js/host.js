@@ -24,24 +24,21 @@ async function boot() {
   const destroy = () => { if (view && view.destroy) view.destroy(); view = null; kind = ''; closeOv(); document.documentElement.removeAttribute('style'); };
   const setHash = (h) => { if (location.hash !== h) history.replaceState(null, '', h); };
 
-  async function showLibrary() {
+  // open: Themenserie, die aufgeklappt gezeigt wird (Rückkehr aus Editor oder Präsentation)
+  async function showLibrary(open) {
     destroy(); setHash('#/'); kind = 'library'; fromSeries = null;
-    view = createLibrary({ root, api, socket, info, onPresent: present, onEdit: showEditor, onResume: resume, onSeries: showSeries });
+    const lib = createLibrary({ root, api, socket, info, init: { open: typeof open === 'string' ? open : '' }, onResume: resume,
+      onPresent: (lessonId, stateId, board) => { fromSeries = lib.seriesOf(lessonId); present(lessonId, stateId, board); },
+      onEdit: (lessonId, fresh) => { fromSeries = lib.seriesOf(lessonId); showEditor(lessonId, true, fresh === true); } });
+    view = lib;
   }
   // Zurück aus Editor oder Präsentation: zur Themenserie, wenn man von dort kam
-  const goBack = () => (fromSeries ? showSeries(fromSeries) : showLibrary());
-  async function showSeries(id) {
-    destroy(); setHash(`#/serie/${id}`); kind = 'series'; fromSeries = null;
-    const { createSeriesEditor } = await import('./editor/series.js');
-    const v = await createSeriesEditor({ root, api, info, seriesId: id, onClose: showLibrary,
-      onPresent: (lessonId, stateId, board) => { fromSeries = id; present(lessonId, stateId, board); }, onEdit: (lessonId) => { fromSeries = id; showEditor(lessonId, true); } });
-    if (kind === 'series') view = v; else if (v && v.destroy) v.destroy();
-  }
-  async function showEditor(id, keep) {
+  const goBack = () => showLibrary(fromSeries || '');
+  async function showEditor(id, keep, fresh = false) {
     const back = keep === true ? fromSeries : null;
     destroy(); setHash(`#/edit/${id}`); kind = 'editor'; fromSeries = back;
     const { createEditor } = await import('./editor/editor.js');
-    view = createEditor({ root, api, socket, info, lessonId: id, onClose: goBack, onPresent: present, seriesId: fromSeries || '' });
+    view = createEditor({ root, api, socket, info, lessonId: id, onClose: goBack, onPresent: present, seriesId: fromSeries || '', fresh });
   }
   function showPresenter(state) {
     destroy(); setHash('#/present'); kind = 'present';
@@ -93,7 +90,7 @@ async function boot() {
     const m = h.match(/^#\/edit\/([\w-]+)$/);
     if (m) return showEditor(m[1]);
     const ms = h.match(/^#\/serie\/([\w-]+)$/);
-    if (ms) return showSeries(ms[1]);
+    if (ms) return showLibrary(ms[1]);
     return showLibrary();
   }
   let first = true;

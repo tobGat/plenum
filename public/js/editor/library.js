@@ -1,7 +1,7 @@
 // Bibliothek: Lektionen verwalten, präsentieren, importieren, mit KI erstellen
 import { html, raw, delegate, toast, whenStr } from '../core/dom.js';
 import { ic, logo } from '../core/icons.js';
-import { overlay, closeOv, ask } from '../core/overlay.js';
+import { overlay, closeOv, ask, askKeep } from '../core/overlay.js';
 import { download } from '../core/api.js';
 import { colorOf, iconGfx } from '../core/parts.js';
 import { LIBRARY, libSvg } from '/shared/graphics.js';
@@ -12,8 +12,11 @@ import { stackHtml, openHtml, flyOpen, flyClose } from './libstack.js';
 import { LOOK_IMAGE_MAX } from '/shared/series.js';
 import { CARD_IMAGE_MAX } from '/shared/schema.js';
 
-export function createLibrary({ root, api, socket, info, onPresent, onEdit, onResume, onSeries }) {
+export function createLibrary({ root, api, socket, info, onPresent, onEdit, onResume, init = {} }) {
   let lessons = [], series = [], presenting = null;
+  let edit = null, offDrag = null; // Themenserie, die gerade in der Übersicht bearbeitet wird (seriesedit.js)
+  let pendingOpen = init.open || '';
+  let freshSeries = ''; // eben neu angelegte Serie: Wird sie ohne Änderung geschlossen, fragt „Fertig“ nach
   // Ansicht der Bibliothek: Filter nach Fach und Schulstufe, Sortierung (wird am Gerät gemerkt)
   const VIEW_KEY = 'plenum.library';
   // kind: 'all' | 'series' | 'lessons' (was gezeigt wird); open: ID der aufgefächerten Themenserie
@@ -48,7 +51,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   function visible() {
     const ws = words(), q = ws.length > 0, by = lessonsById();
     HITS.clear();
-    const inSeries = new Set(series.flatMap((s) => s.cards.map((c) => c.lesson).filter(Boolean)));
+    const inSeries = new Set([...series.flatMap((s) => s.cards.map((c) => c.lesson).filter(Boolean)), ...(edit ? edit.meta().cards.map((c) => c.lesson).filter(Boolean) : [])]);
     const out = [];
     if (view.kind !== 'series') lessons.forEach((l) => {
       if (!q && inSeries.has(l.id)) return;
@@ -104,8 +107,8 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       ${L.todo ? html`<button type="button" class="lc-todo" data-action="edit" data-id="${L.id}" title="Im Editor öffnen – die betroffenen Folien sind dort markiert">${ic('alert')}<span><b>${L.todo === 1 ? '1 Folie ist' : `${L.todo} Folien sind`} noch unvollständig</b> – z. B. fehlt die Adresse eines Videos oder Hörbeispiels</span></button>` : ''}
       ${h && h.slides ? html`<div class="lc-hit">${ic('search')}<span><b>Folie ${h.slides.slice(0, 4).join(', ')}${h.slides.length > 4 ? ` und ${h.slides.length - 4} weitere` : ''}:</b> ${h.snippet}</span></div>` : ''}
       ${st ? html`<div class="lc-state">${ic('save')}Letzter Stand: <b>${st.name}</b> · ${whenStr(st.savedAt)}</div>` : ''}</div>
-      <div class="lc-actions"><button class="btn primary" data-action="present" data-id="${L.id}">${ic('play')}Präsentieren</button><button class="btn" data-action="presentBoard" data-id="${L.id}" title="An der Tafel präsentieren – ohne Geräte der Klasse, mit Glücksrad">${ic('monitor')}Tafel</button><button class="btn icon" data-action="edit" data-id="${L.id}" title="Bearbeiten" aria-label="„${L.title}“ bearbeiten">${ic('edit')}</button>
-        <button class="btn icon" data-action="more" data-id="${L.id}" data-series="${o.series || ''}" title="Weitere Aktionen" aria-label="Weitere Aktionen für ${L.title}">${ic('more')}</button></div></article>`;
+      ${o.bare ? '' : html`<div class="lc-actions"><button class="btn primary" data-action="present" data-id="${L.id}">${ic('play')}Präsentieren</button><button class="btn" data-action="presentBoard" data-id="${L.id}" title="An der Tafel präsentieren – ohne Geräte der Klasse, mit Glücksrad">${ic('monitor')}Tafel</button><button class="btn icon" data-action="edit" data-id="${L.id}" title="Bearbeiten" aria-label="„${L.title}“ bearbeiten">${ic('edit')}</button>
+        <button class="btn icon" data-action="more" data-id="${L.id}" data-series="${o.series || ''}" title="Weitere Aktionen" aria-label="Weitere Aktionen für ${L.title}">${ic('more')}</button></div>`}</article>`;
   }
   function toolbar() {
     const subjects = distinct('subject', de), grades = distinct('grade', byGrade);
@@ -128,7 +131,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const ctx = stackCtx();
     let i = 0;
     // Lektion aus einer Serie (nur bei der Suche sichtbar): Marke mit dem Namen der Serie
-    const one = (x) => { const n = i++; if (x.kind === 'series') return x.S.id === view.open ? openHtml(x.S, n, ctx) : stackHtml(x.S, n, ctx); const ss = seriesOf(x.L.id); return card(x.L, n, { chip: ss[0] || null, drag: !ss.length }); };
+    const one = (x) => { const n = i++; if (x.kind === 'series') { const ed = edit && edit.id === x.S.id; return x.S.id === view.open ? openHtml(ed ? edit.meta() : x.S, n, { ...ctx, edit: ed ? edit.state() : null }) : stackHtml(x.S, n, ctx); } const ss = seriesOf(x.L.id); return card(x.L, n, { chip: ss[0] || null, drag: !ss.length }); };
     const key = view.sort === 'subject' ? 'subject' : view.sort === 'grade' ? 'grade' : '';
     const grid = (items) => { const out = []; let row = []; const flush = () => { if (row.length) { out.push(html`<div class="lgrid">${row}</div>`); row = []; } }; items.forEach((x) => { if (x.kind === 'series' && x.S.id === view.open) { flush(); out.push(one(x)); } else row.push(one(x)); }); flush(); return out; };
     if (!key) return html`${count}${grid(list)}`;
@@ -157,11 +160,42 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   }
   function closeStack() {
     const id = view.open, panel = root.querySelector('.sopen');
-    if (!id) return;
+    if (!id || edit) return;
     const done = () => { if (view.open !== id) return; view.open = ''; saveView(); redrawResults(); const st = root.querySelector(`.sstack[data-stack="${id}"]`); if (st) { st.classList.add('pop'); const b = st.querySelector('[data-action="openStack"]'); if (b) b.focus({ preventScroll: true }); } };
     if (panel) flyClose(panel, done); else done();
   }
-  // Kopf der Serienkarte: eigenes Bild, Grafik (Illustration/Symbol) oder – ohne Auswahl – die kleine Vorschau der Matrix
+  // ---------- Themenserie in der Übersicht bearbeiten ----------
+  const paintStatus = () => {
+    if (!edit) return;
+    const st = edit.state(), el = root.querySelector('#sestatus'), u = root.querySelector('[data-action="seUndo"]'), r = root.querySelector('[data-action="seRedo"]');
+    if (el) { el.textContent = st.status; el.classList.toggle('err', st.error); }
+    if (u) u.disabled = !st.canUndo; if (r) r.disabled = !st.canRedo;
+  };
+  async function stopEdit(reload = true) {
+    if (!edit) return;
+    const e = edit; edit = null;
+    if (offDrag) { offDrag(); offDrag = null; }
+    try { await e.flush(); } catch { /* wird beim nächsten Öffnen sichtbar */ }
+    e.destroy();
+    if (reload) await load();
+  }
+  async function startEdit(id) {
+    if (edit && edit.id === id) return;
+    await stopEdit(false);
+    const base = series.find((s) => s.id === id);
+    if (!base) return;
+    try { const { createSeriesEdit } = await import('./seriesedit.js'); edit = await createSeriesEdit({ api, base, lessons: () => lessons, onChange: redrawResults, onStatus: paintStatus }); }
+    catch (e) { toast(e.message, 'err'); return; }
+    offDrag = edit.attach(root);
+    query = ''; view.open = id; if (view.kind === 'lessons') view.kind = 'all';
+    saveView(); render();
+    const panel = root.querySelector('.sopen.editing');
+    if (panel) { const r = panel.getBoundingClientRect(); if (r.top < 70 || r.top > innerHeight * 0.4) panel.scrollIntoView({ block: 'start' }); const f = panel.querySelector('[data-se="title"]'); if (f && /^Neue Themenserie$/.test(f.value)) { f.focus(); f.select(); } }
+  }
+  const onSeInput = (e) => { const k = e.target && e.target.dataset ? e.target.dataset.se : ''; if (k && edit) edit.ops.setMeta(k, e.target.value); };
+  root.addEventListener('input', onSeInput);
+  undel.push(() => root.removeEventListener('input', onSeInput));
+  // Kopf der Serienkarte: eigenes Bild, Grafik (Illustration/Symbol) oder – ohne Auswahl – die kleine Vorschau der Abfolge
   const coverHtml = (s, k, c, by, imgSrc) => (imgSrc || k.imgv ? html`<div class="scover photo"><img src="${imgSrc || `/api/host/series/${s.id}/image?v=${k.imgv}`}" alt="" draggable="false" style="object-position:${k.pos ? k.pos.x : 50}% ${k.pos ? k.pos.y : 50}%"></div>`
     : k.graphic ? html`<div class="scover gfxc" style="${colVars(c)}">${raw(gfx(k.graphic))}</div>` : miniMap(s, by));
   // Bild für die Übersicht verkleinern (höchstens 720 px breit) und als WebP einbetten
@@ -210,7 +244,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     let tab = st.image !== null ? 'own' : st.graphic.startsWith('icon:') ? 'icon' : 'lib';
     const groups = [...new Set(LIBRARY.map((g) => g.group))], by = lessonsById();
     const hasImg = () => st.image !== null;
-    const none = () => html`<button type="button" class="gopt gnone${st.graphic || hasImg() ? '' : ' on'}" data-gsel="" title="Ohne Bild – die Karte zeigt die Vorschau der Matrix">${ic('x')}<small>Ohne Bild</small></button>`;
+    const none = () => html`<button type="button" class="gopt gnone${st.graphic || hasImg() ? '' : ' on'}" data-gsel="" title="Ohne Bild – die Karte zeigt die Vorschau der Abfolge">${ic('x')}<small>Ohne Bild</small></button>`;
     const pane = () => (tab === 'own'
       ? html`<div class="gown"><button type="button" class="matdrop" data-gpick="1">${ic('upload')}<span><b>${hasImg() ? 'Anderes Bild auswählen' : 'Bild auswählen'}</b><small>Klicken, hierher ziehen oder mit Strg+V einfügen (PNG, JPG, GIF, WebP). Es wird verkleinert in der Serie gespeichert.</small></span></button>
           <button type="button" class="matdrop web" data-gweb="1">${ic('globe')}<span><b>Im Internet suchen</b><small>Freie Bilder aus Wikimedia Commons und Openverse – Urheber und Lizenz werden mit übernommen.</small></span></button>
@@ -263,6 +297,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     document.addEventListener('paste', onPaste);
   }
   function render() {
+    if (pendingOpen) { if (series.some((s) => s.id === pendingOpen)) { view.open = pendingOpen; if (view.kind === 'lessons') view.kind = 'all'; } pendingOpen = ''; }
     if (view.open && !series.some((s) => s.id === view.open)) view.open = '';
     const none = !lessons.length && !series.length;
     root.innerHTML = String(html`<div id="app" class="library"><header class="libhead"><div class="brand">${raw(logo())}<span class="chap">Plenum</span></div><div class="hspace"></div>
@@ -278,9 +313,10 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const inp = root.querySelector('#libsearch');
     if (inp) inp.addEventListener('input', () => searchNow(inp.value));
   }
-  // Strg+F springt ins Suchfeld; Esc klappt die geöffnete Serie zu
+  // Strg+F springt ins Suchfeld; Esc klappt die geöffnete Serie zu; beim Bearbeiten einer Serie: Strg+Z / Strg+Y
   const onKey = (e) => {
     const ovOpen = !!document.getElementById('ov').innerHTML;
+    if (edit && !ovOpen && (e.ctrlKey || e.metaKey) && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && ['z', 'y'].includes(e.key.toLowerCase())) { e.preventDefault(); if (e.key.toLowerCase() === 'y' || e.shiftKey) edit.redo(); else edit.undo(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') { const inp = root.querySelector('#libsearch'); if (inp && !ovOpen) { e.preventDefault(); inp.focus(); inp.select(); } }
     else if (e.key === 'Escape' && view.open && !ovOpen && !e.defaultPrevented && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) closeStack();
   };
@@ -303,8 +339,8 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     const A = lessons.find((x) => x.id === t.dataset.lesson), B = lessons.find((x) => x.id === id);
     if (!A || !B || !(await ask('Neue Themenserie aus diesen beiden Lektionen?', `„${A.title}“ und danach „${B.title}“ werden zu einer Themenserie. Weitere Lektionen kannst du danach auf den Stapel ziehen.`, { ok: 'Serie anlegen' }))) return;
     try {
-      const S = await api('/series', { method: 'POST', body: { series: { title: 'Neue Themenserie', subject: A.subject || '', grade: A.grade || '', cards: [{ id: 'k-eins', col: 0, row: 0, title: A.title, lesson: A.id }, { id: 'k-zwei', col: 1, row: 0, title: B.title, lesson: B.id }], links: [{ from: 'k-eins', to: 'k-zwei' }] } } });
-      view.open = S.id; saveView(); toast('Themenserie angelegt – über „Matrix bearbeiten“ bekommt sie einen Namen'); load();
+      const S = await api('/series', { method: 'POST', body: { series: { title: 'Neue Themenserie', subject: A.subject || '', grade: A.grade || '', layout: 'rows', cards: [{ id: 'k-eins', col: 0, row: 0, title: A.title, lesson: A.id }, { id: 'k-zwei', col: 0, row: 1, title: B.title, lesson: B.id }] } } });
+      toast('Themenserie angelegt – gib ihr jetzt einen Namen'); await load(); startEdit(S.id);
     } catch (err) { toast(err.message, 'err'); }
   };
   root.addEventListener('dragstart', onDragStart); root.addEventListener('dragover', onDragOver); root.addEventListener('drop', onDrop); root.addEventListener('dragend', onDragEnd);
@@ -428,7 +464,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     resume: () => onResume(),
     clearFilter: () => { view.subject = ''; view.grade = ''; view.kind = 'all'; saveView(); render(); },
     kind: (el) => { const v = ['series', 'lessons'].includes(el.dataset.v) ? el.dataset.v : 'all'; if (view.kind === v) return; view.kind = v; saveView(); render(); },
-    openStack: (el) => { closeOv(); openStack(el.dataset.id, el.closest('.sstack')); },
+    openStack: async (el) => { closeOv(); const from = el.closest('.sstack'); if (edit) await stopEdit(); openStack(el.dataset.id, from && root.contains(from) ? from : root.querySelector(`.sstack[data-stack="${el.dataset.id}"]`)); },
     closeStack: () => closeStack(),
     fillCard: async (el) => { const { chooseFill } = await import('./seriesfill.js'); chooseFill({ api, seriesId: el.dataset.id, cardId: el.dataset.card, onDone: (lessonId) => onEdit(lessonId) }); },
     aiMenu: () => overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>Mit KI erstellen</h2><p class="ov-sub">Plenum schreibt den Auftrag für einen KI-Chat deiner Wahl und sendet selbst nichts ins Internet.</p>
@@ -436,26 +472,53 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`),
     toSeries: (el) => {
       const L = lessons.find((x) => x.id === el.dataset.id), list = series.filter((s) => !s.cards.some((c) => c.lesson === L.id));
-      overlay(html`<h2>Zu Themenserie hinzufügen</h2><p class="ov-sub">„${L.title}“ wird hinten an die Serie angehängt. In der Matrix lässt sie sich danach verschieben.</p><div class="menu">${list.map((s) => html`<button class="btn" data-action="toSeriesGo" data-id="${L.id}" data-series="${s.id}">${ic('puzzle')}${s.title}</button>`)}</div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`);
+      overlay(html`<h2>Zu Themenserie hinzufügen</h2><p class="ov-sub">„${L.title}“ wird hinten an die Serie angehängt. Über „Reihenfolge bearbeiten“ lässt sie sich danach verschieben.</p><div class="menu">${list.map((s) => html`<button class="btn" data-action="toSeriesGo" data-id="${L.id}" data-series="${s.id}">${ic('puzzle')}${s.title}</button>`)}</div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`);
     },
     toSeriesGo: (el) => { closeOv(); addToSeries(el.dataset.id, el.dataset.series); },
     detach: (el) => {
       const L = lessons.find((x) => x.id === el.dataset.id), S = series.find((x) => x.id === el.dataset.series);
-      overlay(html`<h2>Aus der Serie lösen</h2><p class="ov-sub">„${L.title}“ bleibt als Lektion erhalten und steht danach wieder einzeln in der Übersicht. Was soll mit ihrem Platz in „${S.title}“ geschehen?</p><div class="menu nextmenu"><button class="btn primary" data-action="detachGo" data-id="${L.id}" data-series="${S.id}" data-keep="1">${ic('clock')}<span>Als Platzhalter behalten<small>Das Thema bleibt in der Serie und kann neu gefüllt werden</small></span></button><button class="btn" data-action="detachGo" data-id="${L.id}" data-series="${S.id}">${ic('x')}<span>Thema entfernen<small>Die Karte fällt weg, die Nachbarn werden verbunden</small></span></button></div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`);
+      overlay(html`<h2>Aus der Serie lösen</h2><p class="ov-sub">„${L.title}“ bleibt als Lektion erhalten und steht danach wieder einzeln in der Übersicht. Was soll mit ihrem Platz in „${S.title}“ geschehen?</p><div class="menu nextmenu"><button class="btn primary" data-action="detachGo" data-id="${L.id}" data-series="${S.id}" data-keep="1">${ic('clock')}<span>Als Platzhalter behalten<small>Das Thema bleibt in der Serie und kann neu gefüllt werden</small></span></button><button class="btn" data-action="detachGo" data-id="${L.id}" data-series="${S.id}">${ic('x')}<span>Thema entfernen<small>Die Karte fällt weg, die folgenden Themen rücken auf</small></span></button></div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`);
     },
     detachGo: async (el) => { closeOv(); try { await api(`/series/${el.dataset.series}/detach`, { method: 'POST', body: { lesson: el.dataset.id, keep: el.dataset.keep === '1' } }); toast('Aus der Serie gelöst'); load(); } catch (e) { toast(e.message, 'err'); } },
-    newSeries: async () => { try { const S = await api('/series', { method: 'POST', body: {} }); onSeries(S.id); } catch (e) { toast(e.message, 'err'); } },
-    openSeries: (el) => { closeOv(); onSeries(el.dataset.id); },
-    aiSeries: async () => { closeOv(); const { showAiSeries } = await import('./aiseries.js'); showAiSeries({ api, lessons, onCreated: (S) => { toast(`„${S.title}“ angelegt – Karten jetzt mit Präsentationen füllen`); onSeries(S.id); } }); },
+    newSeries: async () => { try { const S = await api('/series', { method: 'POST', body: {} }); await stopEdit(false); await load(); await startEdit(S.id); freshSeries = S.id; } catch (e) { toast(e.message, 'err'); } },
+    openSeries: (el) => { closeOv(); startEdit(el.dataset.id); },
+    // Planungsansicht (seriesedit.js)
+    // Eben neu angelegt und nichts verändert: speichern oder verwerfen?
+    seDone: async () => {
+      if (edit && freshSeries === edit.id && !edit.touched()) {
+        const id = edit.id, k = await askKeep('Neue Themenserie', edit.meta().title);
+        if (!k) return;
+        if (k === 'drop') { await stopEdit(false); try { await api(`/series/${id}`, { method: 'DELETE' }); } catch (e) { toast(e.message, 'err'); } if (view.open === id) { view.open = ''; saveView(); } freshSeries = ''; return load(); }
+      }
+      freshSeries = '';
+      return stopEdit();
+    },
+    seUndo: () => edit && edit.undo(),
+    seRedo: () => edit && edit.redo(),
+    seAdd: () => { if (!edit) return; overlay(html`<div class="ov-ic">${ic('plus')}</div><h2>Thema hinzufügen</h2><p class="ov-sub">Das Thema kommt ans Ende der Abfolge – danach ziehst du es an die richtige Stelle.</p>
+      <div class="menu nextmenu"><button class="btn primary" data-action="seAddLesson">${ic('book')}<span>Vorhandene Lektion<small>Eine oder mehrere Lektionen auswählen, die noch in keiner Themenserie liegen</small></span></button>
+        <button class="btn" data-action="seAddFree">${ic('clock')}<span>Platzhalter<small>Hält den Platz für ein Thema frei – die Präsentation entsteht später, selbst oder mit KI</small></span></button></div>
+      <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`); },
+    seAddFree: () => { closeOv(); if (edit) edit.editFree(''); },
+    seAddLesson: () => { closeOv(); if (edit) edit.pickLessons(new Set(series.filter((s) => s.id !== edit.id).flatMap((s) => s.cards.map((c) => c.lesson).filter(Boolean)))); },
+    seFree: (el) => edit && edit.editFree(el.dataset.card),
+    seStep: (el) => { if (edit) { edit.ops.step(el.dataset.card, +el.dataset.d); const b = root.querySelector(`[data-action="seStep"][data-card="${el.dataset.card}"][data-d="${el.dataset.d}"]`); if (b) b.focus({ preventScroll: true }); } },
+    sePair: (el) => edit && edit.ops.pairPrev(el.dataset.card),
+    seUnpair: (el) => edit && edit.ops.unpair(el.dataset.card),
+    seRemove: (el) => edit && edit.ops.remove(el.dataset.card),
+    // „Weiter“ bei zwei Themen zur Wahl: erst fragen, welchen Weg die Klasse geht
+    presentChoice: (el) => { const a = lessons.find((x) => x.id === el.dataset.id), b = lessons.find((x) => x.id === el.dataset.alt); if (!a || !b) return;
+      overlay(html`<div class="ov-ic">${ic('play')}</div><h2>Welchen Weg geht ihr?</h2><p class="ov-sub">An dieser Stelle der Themenserie stehen zwei Themen zur Wahl.</p>
+        <div class="menu nextmenu">${[a, b].map((x) => html`<button class="btn primary" data-action="present" data-id="${x.id}">${ic('play')}<span>${x.title}<small>${x.slides} ${x.slides === 1 ? 'Folie' : 'Folien'}</small></span></button>`)}</div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`); },
+    aiSeries: async () => { closeOv(); const { showAiSeries } = await import('./aiseries.js'); showAiSeries({ api, lessons, onCreated: async (S) => { toast(`„${S.title}“ angelegt – Karten jetzt mit Präsentationen füllen`); await stopEdit(false); pendingOpen = S.id; query = ''; await load(); const p = root.querySelector(`.sopen[data-open="${S.id}"]`); if (p) p.scrollIntoView({ block: 'start' }); } }); },
     moreSeries: (el) => {
       const S = series.find((x) => x.id === el.dataset.id);
-      overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="openSeries" data-id="${S.id}">${ic('edit')}Matrix bearbeiten</button><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button><button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="merkSeries" data-id="${S.id}">${ic('notebook')}Merkblätter der Serie (PDF) …</button><button class="btn" data-action="imageSeries" data-id="${S.id}">${ic('monitor')}Matrix als Bild speichern …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);
+      overlay(html`<h2>${S.title}</h2><div class="menu"><button class="btn" data-action="openSeries" data-id="${S.id}">${ic('edit')}Reihenfolge bearbeiten</button><button class="btn" data-action="lookSeries" data-id="${S.id}">${ic('star')}Bild und Farbe …</button><button class="btn" data-action="dupSeries" data-id="${S.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="exportSeries" data-id="${S.id}">${ic('download')}Exportieren (mit allen Lektionen)</button><button class="btn" data-action="planSeries" data-id="${S.id}">${ic('file')}Als PDF exportieren (Tabelle) …</button><button class="btn" data-action="merkSeries" data-id="${S.id}">${ic('notebook')}Merkblätter der Serie (PDF) …</button><button class="btn danger" data-action="delSeries" data-id="${S.id}">${ic('trash')}Löschen</button></div>`);
     },
     lookSeries: (el) => showSeriesLook(series.find((x) => x.id === el.dataset.id)),
     dupSeries: async (el) => { closeOv(); try { await api(`/series/${el.dataset.id}/duplicate`, { method: 'POST' }); toast('Kopie angelegt'); load(); } catch (e) { toast(e.message, 'err'); } },
     exportSeries: (el) => { closeOv(); download(`/series/${el.dataset.id}/export`); },
-    planSeries: async (el) => { const S = series.find((x) => x.id === el.dataset.id); closeOv(); if (!S.cards.length) return toast('Die Serie hat noch keine Karten.'); const { exportSeriesImage } = await import('./series.js'); exportSeriesImage({ id: S.id, title: S.title, plan: true }); },
-    imageSeries: async (el) => { const S = series.find((x) => x.id === el.dataset.id); closeOv(); if (!S.cards.length) return toast('Die Serie hat noch keine Karten.'); const { exportSeriesImage } = await import('./series.js'); exportSeriesImage({ id: S.id, title: S.title }); },
+    planSeries: async (el) => { const S = series.find((x) => x.id === el.dataset.id); closeOv(); if (!S.cards.length) return toast('Die Serie hat noch keine Karten.'); if (edit) await edit.flush(); const { exportSeriesPlan } = await import('./series.js'); exportSeriesPlan({ id: S.id, title: S.title }); },
     delSeries: async (el) => {
       const S = series.find((x) => x.id === el.dataset.id);
       if (!(await ask(`Themenserie „${S.title}“ löschen?`, 'Nur die Serie wird gelöscht. Die Lektionen darin bleiben erhalten.', { ok: 'Löschen', danger: true }))) return;
@@ -483,7 +546,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       if (L && states.length) stateDialog(L, states); else closeOv();
     },
     edit: (el) => { closeOv(); onEdit(el.dataset.id); },
-    new: async () => { try { const L = await api('/lessons', { method: 'POST', body: {} }); onEdit(L.id); } catch (e) { toast(e.message, 'err'); } },
+    new: async () => { try { const L = await api('/lessons', { method: 'POST', body: {} }); onEdit(L.id, true); } catch (e) { toast(e.message, 'err'); } },
     more: (el) => {
       const L = lessons.find((x) => x.id === el.dataset.id), sid = el.dataset.series || '', free = series.some((s) => !s.cards.some((c) => c.lesson === L.id));
       overlay(html`<h2>${L.title}</h2><div class="menu">${sid ? html`<button class="btn" data-action="detach" data-id="${L.id}" data-series="${sid}">${ic('x')}Aus der Serie lösen …</button>` : ''}${free ? html`<button class="btn" data-action="toSeries" data-id="${L.id}">${ic('puzzle')}Zu Themenserie hinzufügen …</button>` : ''}<button class="btn" data-action="look" data-id="${L.id}">${ic('star')}Farbe und Bild …</button><button class="btn" data-action="dup" data-id="${L.id}">${ic('copy')}Duplizieren</button><button class="btn" data-action="export" data-id="${L.id}">${ic('download')}Exportieren (.plenum)</button><button class="btn" data-action="pdf" data-id="${L.id}">${ic('file')}Als PDF exportieren …</button><button class="btn" data-action="merk" data-id="${L.id}">${ic('notebook')}Merkblatt für Schüler:innen (PDF) …</button>
@@ -532,5 +595,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
   undel.push(delegate(document.body, 'click', actions), delegate(document.body, 'change', change, 'change'));
   load();
   undel.push(() => window.removeEventListener('resize', onResize));
-  return { destroy() { undel.forEach((f) => f()); }, reload: load };
+  // seriesOf: Liegt die Lektion in der aufgeklappten Serie? Dann führt „Zurück“ aus Editor und Präsentation wieder dorthin.
+  return { destroy() { if (offDrag) offDrag(); if (edit) { edit.destroy(); edit = null; } undel.forEach((f) => f()); }, reload: load,
+    seriesOf: (lessonId) => { const s = view.open ? series.find((x) => x.id === view.open) : null; return s && s.cards.some((c) => c.lesson === lessonId) ? s.id : null; } };
 }

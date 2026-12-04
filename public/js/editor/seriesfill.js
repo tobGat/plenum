@@ -1,5 +1,4 @@
 // Aus der Übersicht: zu einem Platzhalter einer Themenserie eine Lektion erstellen – selbst oder mit KI.
-// (Die Matrix hat dafür ihre eigene Fassung mit „Rückgängig“; hier wird die Serie direkt gespeichert.)
 import { html, toast } from '../core/dom.js';
 import { ic } from '../core/icons.js';
 import { overlay, closeOv } from '../core/overlay.js';
@@ -9,7 +8,7 @@ export async function chooseFill({ api, seriesId, cardId, onDone }) {
   try { S = await api(`/series/${seriesId}`); } catch (e) { return toast(e.message, 'err'); }
   const c = S.cards.find((x) => x.id === cardId);
   if (!c) return toast('Die Karte gibt es nicht mehr.', 'err');
-  // Lektion in die Karte setzen: Position, Pfeile, Notiz und Inhalte bleiben
+  // Lektion in die Karte setzen: Stelle, Notiz und Inhalte bleiben
   const put = async (L) => {
     c.lesson = L.id; c.title = L.title; delete c.color; delete c.icon;
     await api(`/series/${S.id}`, { method: 'PUT', body: S });

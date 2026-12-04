@@ -248,3 +248,32 @@ html:has(#app.library){scrollbar-gutter:stable}
 .lc-more[hidden]{display:none}
 .lc-desc:has(+.lc-more[hidden]){margin-bottom:10px}
 .descfull{margin:6px 0 0;font-size:16px;line-height:1.55;text-align:left;white-space:pre-line}
+
+/* ---------- Themenserie in der Übersicht bearbeiten (Planungsansicht) und zwei Themen zur Wahl ---------- */
+.so-pair{grid-column:span 2;position:relative;display:grid;grid-template-columns:1fr 1fr;align-items:stretch;gap:32px;padding:10px;margin:-10px;border-radius:calc(var(--r) + 6px);background:color-mix(in srgb,var(--lc) 9%,transparent);border:1.5px dashed color-mix(in srgb,var(--lc) 45%,transparent)}
+.so-pair>.so-item::after,.library .so-pair>.so-item::after{display:none}
+.so-pair:not(:last-child)::after{content:"";position:absolute;right:-13px;top:50%;margin-top:-7px;border:7px solid transparent;border-left-color:color-mix(in srgb,var(--lc) 70%,transparent)}
+.so-pair .so-nr{left:-4px;top:-4px}
+.so-or{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);padding:3px 8px;border-radius:999px;background:var(--lc);color:#fff;font-family:var(--head);font-weight:700;font-size:12.5px}
+.sopen.editing{border:2px dashed color-mix(in srgb,var(--lc) 55%,transparent)}
+.so-cover.static{cursor:default}
+.so-form{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px 12px}
+.so-form .lc-meta,.so-f-desc{grid-column:1/-1}
+.so-form .fl{margin:0}.so-form .fl-l{font-size:12.5px;margin-bottom:3px}.so-form textarea{resize:vertical;min-height:54px}
+.so-btns .savestate{font-size:13.5px;color:var(--muted)}.so-btns .savestate.err{color:var(--no)}
+.so-hint{display:flex;gap:8px;align-items:flex-start;margin:0 0 20px;font-size:14px;line-height:1.45;color:var(--muted)}.so-hint .ic{flex:none;width:17px;height:17px;margin-top:2px;color:var(--lc)}
+.editing .so-item{flex-direction:column;cursor:grab}.editing .so-item>.lcard{flex:1}.editing .so-item>.lcard:hover{transform:none}
+.so-tools{display:flex;align-items:center;gap:4px;margin-bottom:6px;padding:3px 4px 3px 24px;border-radius:11px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--sh)}
+.so-tools .btn{min-height:0;padding:5px 9px;font-size:12.5px;box-shadow:none}.so-tools .btn.icon{width:30px;height:30px;padding:0}
+.so-grip{display:grid;place-items:center;flex:none;width:28px;height:30px;color:var(--muted);cursor:grab;touch-action:none}.so-grip .ic{width:17px;height:17px}
+.so-item.dragging{opacity:.35}
+.so-item.drop-before::before,.so-item.drop-after::before{content:"";position:absolute;z-index:4;top:0;bottom:0;width:6px;border-radius:3px;background:var(--lc)}
+.so-item.drop-before::before{left:-19px}.so-item.drop-after::before{right:-19px}
+.so-item.drop-pair>.lcard{outline:3px solid var(--lc);outline-offset:3px}
+.so-item.drop-pair::before{content:"oder – zur Wahl";position:absolute;z-index:4;right:10px;bottom:10px;padding:4px 11px;border-radius:999px;background:var(--lc);color:#fff;font-family:var(--head);font-weight:700;font-size:12.5px}
+.so-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:170px;padding:16px;border:2px dashed color-mix(in srgb,var(--lc) 45%,var(--line2,#cbd5e1));border-radius:var(--r);background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.so-add .ic{width:28px;height:28px;color:var(--lc)}.so-add small{color:var(--muted);font-size:13px}
+.so-add:hover,.so-add.drop-pair{background:color-mix(in srgb,var(--lc) 10%,transparent)}
+.sepick{max-height:46vh;overflow:auto;gap:8px;margin-top:12px;padding:2px}.sepick .sitem{cursor:pointer}.sepick .si-b{padding:9px 12px}
+body.sdragging{user-select:none;cursor:grabbing}
+@media (max-width:760px){.so-pair{grid-column:auto;grid-template-columns:1fr}.so-form{grid-template-columns:1fr}.so-pair:not(:last-child)::after{display:none}}

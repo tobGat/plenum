@@ -94,7 +94,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
   const sMeta = (S) => ({ id: S.id, title: S.title, subject: S.subject, grade: S.grade, description: S.description, updatedAt: S.updatedAt, links: S.links.length,
     // Aussehen ohne Bilddaten; imgv ändert sich mit dem Bild (für die Adresse /series/<id>/image)
     look: S.look ? { color: S.look.color || '', graphic: S.look.graphic || '', imgv: S.look.image ? imgV(S.look.image) : '', pos: S.look.pos || null } : null,
-    cards: S.cards.map((c) => ({ id: c.id, col: c.col, row: c.row, title: c.title, lesson: c.lesson || '', color: c.color || '' })), arrows: S.links });
+    cards: S.cards.map((c) => ({ id: c.id, col: c.col, row: c.row, title: c.title, lesson: c.lesson || '', color: c.color || '', note: c.note || '' })), arrows: S.links });
   function scanSeries() {
     ensureDir();
     sIndex.clear();
@@ -223,13 +223,8 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       if (!e) throw new Error('Lektion nicht gefunden');
       if (S.cards.some((c) => c.lesson === lessonId)) throw new Error('Diese Lektion ist schon in der Serie.');
       if (S.cards.length >= MAX_CARDS) throw new Error(`Eine Serie fasst höchstens ${MAX_CARDS} Karten.`);
-      const order = orderedCards(S), last = order[order.length - 1], used = new Set(S.cards.map((c) => `${c.col}|${c.row}`));
-      const W = Math.max(4, ...S.cards.map((c) => c.col + 1));
-      let col = last ? last.col + 1 : 0, row = last ? last.row : 0;
-      for (;;) { if (col >= W) { col = 0; row++; } if (row > MAX_ROW) throw new Error('In der Matrix ist kein Platz mehr.'); if (!used.has(`${col}|${row}`)) break; col++; }
-      const card = { id: newId('k'), col, row, title: e.meta.title, lesson: lessonId };
-      S.cards.push(card);
-      if (last) S.links.push({ from: last.id, to: card.id });
+      // neue Stelle am Ende der Abfolge; die Verbindungen bildet normalizeSeries beim Speichern
+      S.cards.push({ id: newId('k'), col: 0, row: Math.max(-1, ...S.cards.map((c) => c.row)) + 1, title: e.meta.title, lesson: lessonId });
       return store.saveSeries(S);
     },
     // Lektion aus der Serie lösen: keep = Karte bleibt als Platzhalter; sonst fällt sie weg und ihre Nachbarn werden direkt verbunden
@@ -240,10 +235,7 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
       if (!card) throw new Error('Diese Lektion ist nicht in der Serie.');
       if (keep) delete card.lesson;
       else {
-        const before = S.links.filter((l) => l.to === card.id).map((l) => l.from), after = S.links.filter((l) => l.from === card.id).map((l) => l.to);
-        S.cards = S.cards.filter((c) => c.id !== card.id);
-        S.links = S.links.filter((l) => l.from !== card.id && l.to !== card.id);
-        before.forEach((a) => after.forEach((b) => { if (a !== b && !S.links.some((l) => (l.from === a && l.to === b) || (l.from === b && l.to === a))) S.links.push({ from: a, to: b }); }));
+        S.cards = S.cards.filter((c) => c.id !== card.id); // die Lücke schließt sich beim Speichern (normalizeSeries)
       }
       return store.saveSeries(S);
     },

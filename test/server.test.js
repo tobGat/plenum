@@ -347,7 +347,7 @@ test('Themenserien: anlegen, speichern, duplizieren, exportieren, importieren, l
   let S = await (await api('/series', { method: 'POST', body: '{}' })).json();
   assert.equal(S.format, 'plenum-serie'); assert.equal(S.cards.length, 0);
   S.title = 'Wasser-Reihe';
-  S.cards = [{ id: 'k1', col: 0, row: 0, lesson: lid, title: lessons[0].title }, { id: 'k2', col: 1, row: 0, title: 'Schularbeit', color: 'rose' }, { id: 'k3', col: 1, row: 0, title: 'belegt' }];
+  S.cards = [{ id: 'k1', col: 0, row: 0, lesson: lid, title: lessons[0].title }, { id: 'k2', col: 0, row: 1, title: 'Schularbeit', color: 'rose' }, { id: 'k3', col: 0, row: 1, title: 'belegt' }];
   S.links = [{ from: 'k1', to: 'k2' }, { from: 'k2', to: 'k1' }];
   S = await (await api(`/series/${S.id}`, { method: 'PUT', body: JSON.stringify(S) })).json();
   assert.equal(S.cards.length, 2); assert.equal(S.links.length, 1);
@@ -545,7 +545,7 @@ test('Gelöschte Lektion: ihre Karte in der Themenserie wird wieder zum Platzhal
   const A = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title: 'Bleibt', slides: [{ type: 'title', title: 'Bleibt' }] } }) })).json();
   const B = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson: { title: 'Geht', slides: [{ type: 'title', title: 'Geht' }] } }) })).json();
   const N = await (await api('/series', { method: 'POST', body: JSON.stringify({}) })).json();
-  const put = await api(`/series/${N.id}`, { method: 'PUT', body: JSON.stringify({ ...N, title: 'Reihe', cards: [{ id: 'k-eins1', col: 0, row: 0, title: 'Bleibt', lesson: A.id }, { id: 'k-zwei2', col: 1, row: 0, title: 'Geht', lesson: B.id }], links: [{ from: 'k-eins1', to: 'k-zwei2' }] }) });
+  const put = await api(`/series/${N.id}`, { method: 'PUT', body: JSON.stringify({ ...N, title: 'Reihe', cards: [{ id: 'k-eins1', col: 0, row: 0, title: 'Bleibt', lesson: A.id }, { id: 'k-zwei2', col: 0, row: 1, title: 'Geht', lesson: B.id }] }) });
   assert.equal(put.status, 200);
   assert.equal((await (await api(`/lessons/${B.id}`, { method: 'DELETE' })).json()).ok, true);
   const S2 = await (await api(`/series/${N.id}`)).json();
@@ -555,12 +555,12 @@ test('Gelöschte Lektion: ihre Karte in der Themenserie wird wieder zum Platzhal
   // Platz in der Serie für den KI-Auftrag – nur für die Lehrkraft
   assert.equal((await fetch(`${base}/api/host/series/${N.id}/context?card=k-zwei2`)).status, 403);
   const ctx = await (await api(`/series/${N.id}/context?card=k-zwei2`)).json();
-  assert.equal(ctx.index, 2); assert.equal(ctx.total, 2); assert.equal(ctx.title, 'Reihe');
+  assert.equal(ctx.index, '2'); assert.equal(ctx.total, 2); assert.equal(ctx.title, 'Reihe');
   assert.equal(ctx.topics[0].lesson, true); assert.ok(ctx.topics[0].outline.length >= 1 && /Bleibt/.test(ctx.topics[0].outline[0]));
   assert.equal(ctx.topics[1].current, true);
   assert.equal((await api(`/series/${N.id}/context?card=nix`)).status, 404);
   assert.deepEqual(await (await api(`/lessons/${A.id}/series`)).json(), [{ id: N.id, title: 'Reihe' }]);
-  assert.equal((await (await api(`/series/${N.id}/context?lesson=${A.id}`)).json()).index, 1);
+  assert.equal((await (await api(`/series/${N.id}/context?lesson=${A.id}`)).json()).index, '1');
   assert.equal(S2.cards.find((c) => c.title === 'Bleibt').lesson, A.id);
   await api(`/series/${N.id}`, { method: 'DELETE' }); await api(`/lessons/${A.id}`, { method: 'DELETE' });
 });
@@ -585,9 +585,9 @@ test('Themenserie: Lektion anhängen und wieder lösen (Übersicht mit Stapeln)'
   assert.equal((await api(`/series/${N.id}/append`, { method: 'POST', body: JSON.stringify({ lesson: A.id }) })).status, 400, 'doppelt abgelehnt');
   assert.equal((await api(`/series/${N.id}/append`, { method: 'POST', body: JSON.stringify({ lesson: 'gibt-es-nicht' }) })).status, 400);
   let S = await (await api(`/series/${N.id}`)).json();
-  assert.deepEqual(S.cards.map((c) => [c.title, c.col, c.row]), [['Eins', 0, 0], ['Zwei', 1, 0], ['Drei', 2, 0]]);
+  assert.deepEqual(S.cards.map((c) => [c.title, c.col, c.row]), [['Eins', 0, 0], ['Zwei', 0, 1], ['Drei', 0, 2]]);
   assert.equal(S.links.length, 2);
-  // Mitte herauslösen: Karte weg, Nachbarn verbunden
+  // Mitte herauslösen: Karte weg, die Lücke schließt sich
   assert.equal((await (await api(`/series/${N.id}/detach`, { method: 'POST', body: JSON.stringify({ lesson: B.id }) })).json()).cards, 2);
   S = await (await api(`/series/${N.id}`)).json();
   assert.deepEqual(S.links.map((l) => [S.cards.find((c) => c.id === l.from).title, S.cards.find((c) => c.id === l.to).title]), [['Eins', 'Drei']]);

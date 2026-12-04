@@ -3,24 +3,29 @@
 import { html, whenStr } from '../core/dom.js';
 import { ic } from '../core/icons.js';
 import { colorOf } from '../core/parts.js';
-import { orderedCards } from '/shared/series.js';
+import { rowsOf, rowLabel } from '/shared/series.js';
 import { AUTO_COLORS as AUTO } from './libutil.js';
 
 // Themen der Serie in Unterrichts-Reihenfolge, Fortschritt und das Thema, mit dem es weitergeht
-// (nach der zuletzt präsentierten Lektion der Serie – erkennbar am jüngsten gespeicherten Stand).
+// (die Stelle nach der zuletzt präsentierten Lektion der Serie – erkennbar am jüngsten gespeicherten Stand).
+// rows: Stellen der Abfolge mit ein oder zwei Karten; items: alle Karten in Reihenfolge; n: Nummer („3“, „3a“, „3b“).
 export function seriesInfo(s, by) {
-  const items = orderedCards({ cards: s.cards || [], links: s.arrows || [] }).map((c, n) => ({ c, n: n + 1, L: c.lesson ? by[c.lesson] || null : null }));
-  const have = items.filter((x) => x.L);
-  let last = -1, when = '';
-  have.forEach((x, k) => { const t = (x.L.lastState && x.L.lastState.savedAt) || ''; if (t && t > when) { when = t; last = k; } });
-  const next = have.length ? (last < 0 ? have[0] : have[last + 1] || null) : null;
-  return { items, total: items.length, have: have.length, todo: have.reduce((n, x) => n + (x.L.todo || 0), 0), next: next ? next.L : null, started: last >= 0 };
+  const cards = s.cards || [];
+  const rows = rowsOf(cards).map((r) => r.map((c) => ({ c, n: rowLabel(c, cards), L: c.lesson ? by[c.lesson] || null : null })));
+  const items = rows.flat(), have = items.filter((x) => x.L);
+  let last = null, when = '';
+  have.forEach((x) => { const t = (x.L.lastState && x.L.lastState.savedAt) || ''; if (t && t > when) { when = t; last = x; } });
+  const after = last ? have.filter((x) => x.c.row > last.c.row) : have;
+  const next = after[0] || null, alt = next ? after.find((x) => x !== next && x.c.row === next.c.row) || null : null; // alt: zweites Thema zur Wahl an derselben Stelle
+  return { rows, items, total: items.length, have: have.length, todo: have.reduce((n, x) => n + (x.L.todo || 0), 0), next: next ? next.L : null, alt: alt ? alt.L : null, started: !!last };
 }
 const lookOf = (s, i) => { const k = s.look || {}; return { k, c: colorOf(k.color || AUTO[i % AUTO.length]) }; };
-const nextBtn = (info) => (info.next ? html`<button class="btn primary st-next" data-action="present" data-id="${info.next.id}" title="${info.started ? 'Das Thema nach der zuletzt präsentierten Lektion dieser Serie' : 'Das erste Thema der Serie'}: „${info.next.title}“">${ic('play')}<span>${info.started ? 'Weiter mit' : 'Starten mit'} „${info.next.title}“</span></button>` : '');
+const nextBtn = (info) => (!info.next ? '' : info.alt
+  ? html`<button class="btn primary st-next" data-action="presentChoice" data-id="${info.next.id}" data-alt="${info.alt.id}" title="Zwei Themen stehen zur Wahl: „${info.next.title}“ oder „${info.alt.title}“">${ic('play')}<span>${info.started ? 'Weiter' : 'Starten'}: „${info.next.title}“ oder „${info.alt.title}“</span></button>`
+  : html`<button class="btn primary st-next" data-action="present" data-id="${info.next.id}" title="${info.started ? 'Das Thema nach der zuletzt präsentierten Lektion dieser Serie' : 'Das erste Thema der Serie'}: „${info.next.title}“">${ic('play')}<span>${info.started ? 'Weiter mit' : 'Starten mit'} „${info.next.title}“</span></button>`);
 const progress = (info) => (info.total ? `${info.have} von ${info.total} ${info.total === 1 ? 'Thema' : 'Themen'} mit Präsentation` : 'Noch keine Themen');
 
-// Geschlossener Stapel. cover(s, k, c) zeichnet das Deckblatt (Bild, Grafik oder Mini-Matrix).
+// Geschlossener Stapel. cover(s, k, c) zeichnet das Deckblatt (Bild, Grafik oder kleine Vorschau der Abfolge).
 export function stackHtml(s, i, { by, cover }) {
   const { k, c } = lookOf(s, i), info = seriesInfo(s, by);
   const tint = (x) => (x ? colorOf(x.L ? (x.L.card && x.L.card.color) || 'indigo' : x.c.color || 'slate').c : c.c);
@@ -37,18 +42,39 @@ export function stackHtml(s, i, { by, cover }) {
 }
 
 // Aufgefächerte Serie (volle Breite): Kopf mit Deckblatt und Aktionen, darunter die Themen nummeriert in Reihenfolge.
-// card(L, n, opts) zeichnet eine Lektionskarte.
-export function openHtml(s, i, { by, cover, card }) {
-  const { k, c } = lookOf(s, i), info = seriesInfo(s, by);
-  const free = (x) => html`<article class="lcard sfree"><div class="lc-body"><div class="lc-meta">Platzhalter</div><h3>${x.c.title}</h3><div class="lc-info">${ic('clock')}noch ohne Präsentation</div></div>
-    <div class="lc-actions"><button class="btn primary" data-action="fillCard" data-id="${s.id}" data-card="${x.c.id}" title="Präsentation für dieses Thema – selbst oder mit KI erstellen">${ic('plus')}Thema erstellen</button></div></article>`;
-  return html`<section class="sopen${k.color ? ' tint' : ''}" data-open="${s.id}" style="--lc:${c.c};--lcs:${c.s}" aria-label="Themenserie „${s.title}“">
-    <div class="so-head"><button type="button" class="so-cover" data-action="closeStack" title="Zuklappen" aria-label="Themenserie zuklappen" aria-expanded="true">${cover(s, k, c)}</button>
-      <div class="so-tt"><div class="lc-meta">${ic('puzzle')}Themenserie${[s.subject, s.grade].filter(Boolean).length ? ` · ${[s.subject, s.grade].filter(Boolean).join(' · ')}` : ''}</div><h2>${s.title}</h2>
+// card(L, n, opts) zeichnet eine Lektionskarte. edit = { canUndo, canRedo, status, error }: Planungsansicht (seriesedit.js) –
+// Karten lassen sich ziehen, Stellen teilen („oder“), Themen hinzufügen und entfernen.
+export function openHtml(s, i, { by, cover, card, edit = null }) {
+  const { k, c } = lookOf(s, i), info = seriesInfo(s, by), n = info.rows.length;
+  const free = (x) => html`<article class="lcard sfree"${x.c.color ? html` style="--lc:${colorOf(x.c.color).c}"` : ''}><div class="lc-body"><div class="lc-meta">Platzhalter</div><h3>${x.c.title}</h3><div class="lc-info">${ic('clock')}${x.c.note || 'noch ohne Präsentation'}</div></div>
+    <div class="lc-actions">${edit ? html`<button class="btn" data-action="seFree" data-card="${x.c.id}" title="Titel, Notiz, Inhalte, Farbe und Symbol ändern">${ic('edit')}Bearbeiten</button>`
+      : html`<button class="btn primary" data-action="fillCard" data-id="${s.id}" data-card="${x.c.id}" title="Präsentation für dieses Thema – selbst oder mit KI erstellen">${ic('plus')}Thema erstellen</button>`}</div></article>`;
+  // Werkzeuge einer Karte in der Planungsansicht
+  const tools = (x, r, pair) => html`<div class="so-tools"><span class="so-grip" title="Ziehen, um die Reihenfolge zu ändern">${ic('grip')}</span>
+    <button type="button" class="btn icon" data-action="seStep" data-card="${x.c.id}" data-d="-1" ${r === 0 ? 'disabled' : ''} title="Eine Stelle nach vorne" aria-label="„${x.c.title}“ eine Stelle nach vorne">${ic('arrowl')}</button>
+    <button type="button" class="btn icon" data-action="seStep" data-card="${x.c.id}" data-d="1" ${r === n - 1 ? 'disabled' : ''} title="Eine Stelle nach hinten" aria-label="„${x.c.title}“ eine Stelle nach hinten">${ic('arrow')}</button>
+    ${pair ? html`<button type="button" class="btn sm" data-action="seUnpair" data-card="${x.c.id}" title="Die beiden Themen wieder hintereinander stellen">Wahl auflösen</button>`
+      : html`<button type="button" class="btn sm" data-action="sePair" data-card="${x.c.id}" ${r === 0 || info.rows[r - 1].length > 1 ? 'disabled' : ''} title="Dieses Thema und das davor stehen dann zur Wahl („oder“)">Zur Wahl mit ${r === 0 ? 'davor' : info.rows[r - 1][0].n}</button>`}
+    <span class="hspace"></span><button type="button" class="btn icon danger" data-action="seRemove" data-card="${x.c.id}" title="${x.L ? 'Aus der Serie nehmen – die Lektion bleibt erhalten' : 'Platzhalter löschen'}" aria-label="„${x.c.title}“ aus der Serie nehmen">${ic('x')}</button></div>`;
+  const item = (x, r, pair) => html`<div class="so-item" data-card="${x.c.id}"><span class="so-nr">${x.n}</span>${edit ? tools(x, r, pair) : ''}${x.L ? card(x.L, r, { plain: true, series: s.id, bare: !!edit }) : free(x)}</div>`;
+  const head = edit
+    ? html`<div class="so-tt so-form"><div class="lc-meta">${ic('puzzle')}Themenserie bearbeiten</div>
+        <label class="fl so-f-title"><span class="fl-l">Titel</span><input class="field" data-se="title" maxlength="90" value="${s.title}" placeholder="Titel der Themenserie"></label>
+        <label class="fl"><span class="fl-l">Fach</span><input class="field" data-se="subject" maxlength="40" value="${s.subject || ''}"></label>
+        <label class="fl"><span class="fl-l">Schulstufe</span><input class="field" data-se="grade" maxlength="40" value="${s.grade || ''}"></label>
+        <label class="fl so-f-desc"><span class="fl-l">Beschreibung <small class="muted">(für das Deckblatt)</small></span><textarea class="field" data-se="description" maxlength="400" rows="2">${s.description || ''}</textarea></label></div>
+      <div class="so-btns"><span class="savestate${edit.error ? ' err' : ''}" id="sestatus" role="status">${edit.status}</span><button class="btn icon" data-action="seUndo" ${edit.canUndo ? '' : 'disabled'} title="Rückgängig (Strg+Z)" aria-label="Rückgängig">${ic('undo')}</button><button class="btn icon flipx" data-action="seRedo" ${edit.canRedo ? '' : 'disabled'} title="Wiederholen (Strg+Y)" aria-label="Wiederholen">${ic('undo')}</button>
+        <button class="btn" data-action="seAdd">${ic('plus')}Thema hinzufügen</button><button class="btn primary" data-action="seDone">${ic('check')}Fertig</button></div>`
+    : html`<div class="so-tt"><div class="lc-meta">${ic('puzzle')}Themenserie${[s.subject, s.grade].filter(Boolean).length ? ` · ${[s.subject, s.grade].filter(Boolean).join(' · ')}` : ''}</div><h2>${s.title}</h2>
         <p>${s.description ? html`${s.description}<br>` : ''}<span class="muted">${progress(info)}${info.todo ? ` · ⚠ ${info.todo} ${info.todo === 1 ? 'Folie' : 'Folien'} unvollständig` : ''}</span></p></div>
-      <div class="so-btns">${nextBtn(info)}<button class="btn" data-action="openSeries" data-id="${s.id}" title="Themen auf der Matrix anordnen, verbinden und ergänzen">${ic('edit')}Matrix bearbeiten</button><button class="btn" data-action="planSeries" data-id="${s.id}" title="Planung als Tabelle (PDF)">${ic('file')}Planung (PDF)</button><button class="btn icon" data-action="moreSeries" data-id="${s.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen für ${s.title}">${ic('more')}</button><button class="btn" data-action="closeStack">${ic('up')}Zuklappen</button></div></div>
-    ${info.total ? html`<div class="lgrid so-grid">${info.items.map((x) => html`<div class="so-item"><span class="so-nr">${x.n}</span>${x.L ? card(x.L, x.n - 1, { plain: true, series: s.id }) : free(x)}</div>`)}</div>`
-    : html`<p class="so-empty">${ic('puzzle')}Diese Serie hat noch keine Themen. Öffne die Matrix, um Themen anzulegen – oder klappe sie zu und ziehe Lektionen auf den Stapel.</p>`}
+      <div class="so-btns">${nextBtn(info)}<button class="btn" data-action="openSeries" data-id="${s.id}" title="Reihenfolge ändern, Themen hinzufügen, zwei Themen zur Wahl stellen">${ic('edit')}Reihenfolge bearbeiten</button><button class="btn" data-action="planSeries" data-id="${s.id}" title="Planung als Tabelle (PDF)">${ic('file')}Planung (PDF)</button><button class="btn icon" data-action="moreSeries" data-id="${s.id}" title="Weitere Aktionen" aria-label="Weitere Aktionen für ${s.title}">${ic('more')}</button><button class="btn" data-action="closeStack">${ic('up')}Zuklappen</button></div>`;
+  return html`<section class="sopen${k.color ? ' tint' : ''}${edit ? ' editing' : ''}" data-open="${s.id}" style="--lc:${c.c};--lcs:${c.s}" aria-label="Themenserie „${s.title}“">
+    <div class="so-head">${edit ? html`<div class="so-cover static">${cover(s, k, c)}</div>` : html`<button type="button" class="so-cover" data-action="closeStack" title="Zuklappen" aria-label="Themenserie zuklappen" aria-expanded="true">${cover(s, k, c)}</button>`}${head}</div>
+    ${edit ? html`<p class="so-hint">${ic('info')}<span>Karte an eine andere Stelle ziehen, um die Reihenfolge zu ändern. Auf die <b>Mitte</b> einer anderen Karte gezogen, stehen beide Themen zur Wahl („oder“) – so kann die Klasse mitbestimmen, welchen Weg ihr geht.</span></p>` : ''}
+    ${n || edit ? html`<div class="lgrid so-grid">${info.rows.map((row, r) => (row.length > 1
+      ? html`<div class="so-pair">${item(row[0], r, true)}<span class="so-or">oder</span>${item(row[1], r, true)}</div>` : item(row[0], r, false)))}
+      ${edit ? html`<button type="button" class="so-add" data-action="seAdd">${ic('plus')}<b>Thema hinzufügen</b><small>Platzhalter oder vorhandene Lektion</small></button>` : ''}</div>`
+    : html`<p class="so-empty">${ic('puzzle')}Diese Serie hat noch keine Themen. Über „Reihenfolge bearbeiten“ legst du Themen an – oder klappe sie zu und ziehe Lektionen auf den Stapel.</p>`}
   </section>`;
 }
 

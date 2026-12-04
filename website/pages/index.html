@@ -204,26 +204,27 @@
     <div class="series" data-reveal>
       <div>
         <h3>Themenserien: der Plan für ein ganzes Kapitel</h3>
-        <p>Ordne Lektionen zu einer Abfolge – für ein Kapitel oder ein Semester. Pfeile zeigen, was worauf aufbaut. In der nächsten Stunde startet „Weiter mit …“ das nächste Thema.</p>
+        <p>Ordne Lektionen zu einer Abfolge – für ein Kapitel oder ein Semester. Geplant wird direkt in der Übersicht: Karte ziehen, fertig. In der nächsten Stunde startet „Weiter mit …“ das nächste Thema.</p>
         <ul class="checks">
-          <li><b>Frei anordnen:</b> Lektionen, Platzhalter und eigene Karten wie „Schularbeit“</li>
+          <li><b>Zwei Themen zur Wahl:</b> An einer Stelle können zwei Themen stehen – die Klasse bestimmt mit, welchen Weg ihr geht.</li>
+          <li><b>Platzhalter</b> halten Themen frei, die es noch nicht gibt – oder stehen für die „Schularbeit“.</li>
           <li><b>Mit KI planen:</b> Die Abfolge der Themen vorschlagen lassen – ohne dass sich die Lektionen überschneiden</li>
-          <li><b>Als PDF oder Bild:</b> der Plan mit Spalten für Datum und Notizen</li>
+          <li><b>Als PDF:</b> der Plan als Tabelle mit Spalten für Datum und Notizen</li>
         </ul>
       </div>
-      <svg class="matrix" viewBox="0 0 520 330" role="img" aria-label="Beispiel einer Themenserie: fünf Themen, ein Platzhalter und eine Schularbeit, mit Pfeilen verbunden">
+      <svg class="matrix" viewBox="0 0 520 330" role="img" aria-label="Beispiel einer Themenserie: vier Stellen in einer Abfolge, an der zweiten stehen zwei Themen zur Wahl, am Ende eine Schularbeit">
         <defs><marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0l10 5-10 5z" fill="#94a3b8"/></marker></defs>
         <g class="mx-arrows">
-          <path d="M150 62h46" pathLength="1"/><path d="M346 62h46" pathLength="1"/><path d="M456 100v46" pathLength="1"/>
-          <path d="M392 184h-46" pathLength="1"/><path d="M196 184h-46" pathLength="1"/><path d="M86 222v46" pathLength="1"/>
+          <path d="M140 76h30" pathLength="1"/><path d="M335 128C335 176 98 158 98 204" pathLength="1"/><path d="M158 250h34" pathLength="1"/><path d="M328 250h34" pathLength="1"/>
         </g>
-        <g class="mx-card c0"><rect x="22" y="24" width="128" height="76" rx="14" fill="#eef2ff" stroke="#c7d2fe"/><circle cx="46" cy="48" r="12" fill="#4f46e5"/><text x="46" y="53" class="mx-n">1</text><text x="34" y="82" class="mx-t">Wasserkreislauf</text></g>
-        <g class="mx-card c1"><rect x="196" y="24" width="150" height="76" rx="14" fill="#f0fdfa" stroke="#99f6e4"/><circle cx="220" cy="48" r="12" fill="#0d9488"/><text x="220" y="53" class="mx-n">2</text><text x="208" y="82" class="mx-t">Wasser im Alltag</text></g>
-        <g class="mx-card c2"><rect x="392" y="24" width="110" height="76" rx="14" fill="#fff1f2" stroke="#fecdd3"/><circle cx="416" cy="48" r="12" fill="#e11d48"/><text x="416" y="53" class="mx-n">3</text><text x="404" y="82" class="mx-t">Gewässer</text></g>
-        <g class="mx-card c3"><rect x="392" y="146" width="110" height="76" rx="14" fill="#fffbeb" stroke="#fde68a"/><circle cx="416" cy="170" r="12" fill="#d97706"/><text x="416" y="175" class="mx-n">4</text><text x="404" y="204" class="mx-t">Trinkwasser</text></g>
-        <g class="mx-card c4"><rect x="196" y="146" width="150" height="76" rx="14" fill="#fff" stroke="#94a3b8" stroke-dasharray="6 5"/><text x="271" y="180" class="mx-p">Platzhalter</text><text x="271" y="200" class="mx-s">Thema erstellen</text></g>
-        <g class="mx-card c5"><rect x="22" y="146" width="128" height="76" rx="14" fill="#f5f3ff" stroke="#ddd6fe"/><circle cx="46" cy="170" r="12" fill="#7c3aed"/><text x="46" y="175" class="mx-n">6</text><text x="34" y="204" class="mx-t">Wasser sparen</text></g>
-        <g class="mx-card c6"><rect x="22" y="268" width="128" height="46" rx="14" fill="#0b1220"/><text x="86" y="297" class="mx-f">Schularbeit</text></g>
+        <g class="mx-card c0"><rect x="20" y="38" width="120" height="76" rx="14" fill="#eef2ff" stroke="#c7d2fe"/><circle cx="44" cy="62" r="12" fill="#4f46e5"/><text x="44" y="67" class="mx-n">1</text><text x="32" y="96" class="mx-t">Wasserkreislauf</text></g>
+        <g class="mx-card c1"><rect x="170" y="24" width="330" height="104" rx="18" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 5"/>
+          <rect x="182" y="38" width="130" height="76" rx="14" fill="#f0fdfa" stroke="#99f6e4"/><circle cx="208" cy="62" r="13" fill="#0d9488"/><text x="208" y="66" class="mx-n">2a</text><text x="194" y="96" class="mx-t">Wasser im Alltag</text></g>
+        <g class="mx-card c2"><rect x="358" y="38" width="130" height="76" rx="14" fill="#fff1f2" stroke="#fecdd3"/><circle cx="384" cy="62" r="13" fill="#e11d48"/><text x="384" y="66" class="mx-n">2b</text><text x="370" y="96" class="mx-t">Gewässer</text>
+          <rect x="315" y="65" width="40" height="22" rx="11" fill="#0b1220"/><text x="335" y="80" class="mx-f mx-or">oder</text></g>
+        <g class="mx-card c3"><rect x="38" y="212" width="120" height="76" rx="14" fill="#fffbeb" stroke="#fde68a"/><circle cx="62" cy="236" r="12" fill="#d97706"/><text x="62" y="241" class="mx-n">3</text><text x="50" y="270" class="mx-t">Trinkwasser</text></g>
+        <g class="mx-card c4"><rect x="192" y="212" width="136" height="76" rx="14" fill="#fff" stroke="#94a3b8" stroke-dasharray="6 5"/><text x="260" y="246" class="mx-p">Platzhalter</text><text x="260" y="266" class="mx-s">Thema erstellen</text></g>
+        <g class="mx-card c5"><rect x="362" y="227" width="128" height="46" rx="14" fill="#0b1220"/><text x="426" y="256" class="mx-f">Schularbeit</text></g>
       </svg>
     </div>
   </div>

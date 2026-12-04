@@ -32,6 +32,15 @@ export function ask(title, text, { ok = 'OK', cancel = 'Abbrechen', danger = fal
     box.querySelector('[data-r="1"]').focus();
   });
 }
+// Neu angelegt und noch nichts verändert: speichern oder verwerfen? Liefert 'keep', 'drop' oder '' (weiter bearbeiten).
+export function askKeep(what, title) {
+  return new Promise((resolve) => {
+    const box = overlay(html`<h2>${what} speichern?</h2><p class="ov-sub">„${title}“ ist neu und wurde noch nicht verändert. Speichern – oder verwerfen, damit nichts Leeres in der Übersicht liegen bleibt?</p>
+      <div class="ov-actions"><button class="btn" data-k="">Weiter bearbeiten</button><button class="btn danger" data-k="drop">Verwerfen</button><button class="btn primary" data-k="keep">Speichern</button></div>`, { onclose: () => resolve('') });
+    box.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; onClose = null; closeOv(); resolve(b.dataset.k); });
+    box.querySelector('[data-k="drop"]').focus();
+  });
+}
 export function prompt(title, text, value = '', { ok = 'OK', max = 60, placeholder = '' } = {}) {
   return new Promise((resolve) => {
     const box = overlay(html`<h2>${title}</h2>${text ? html`<p class="ov-sub">${text}</p>` : ''}<form class="saveform"><input class="field" value="${value}" maxlength="${max}" placeholder="${placeholder}" required><button class="btn primary">${ok}</button></form>`, { onclose: () => resolve(null) });

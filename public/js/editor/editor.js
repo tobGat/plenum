@@ -3,7 +3,7 @@
 // Der lokale Stand ist maßgeblich; der Server normalisiert beim Speichern, ohne das Formular zu überschreiben.
 import { html, raw, delegate, toast } from '../core/dom.js';
 import { ic, logo } from '../core/icons.js';
-import { overlay, closeOv, ask } from '../core/overlay.js';
+import { overlay, closeOv, ask, askKeep } from '../core/overlay.js';
 import { colorOf, gfxHtml, iconGfx, isPhoto } from '../core/parts.js';
 import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
 import { LESSON_FIELDS, MAX_SLIDES, THEMES, GRAPHIC_POS, GRAPHIC_SIZES, MEDIA_MAX_CHARS, CARD_IMAGE_MAX, checkSlide, newSlide, slideTodo } from '/shared/schema.js';
@@ -72,7 +72,9 @@ function blankValue(f) {
 }
 const newChart = () => ({ type: 'bar', title: '', labels: ['A', 'B', 'C'], series: [{ name: 'Werte', values: [3, 5, 2] }], unit: '', source: '' });
 
-export function createEditor({ root, api, socket, info, lessonId, onClose, onPresent, seriesId = '' }) {
+// fresh: eben neu angelegt – wird die Lektion ohne jede Änderung geschlossen, fragt der Editor, ob sie gespeichert oder verworfen werden soll
+export function createEditor({ root, api, socket, info, lessonId, onClose, onPresent, seriesId = '', fresh = false }) {
+  let touched = false;
   let L = null, sel = 'lesson', mode = 'host', demoOn = false;
   let dirty = false, saving = false, again = false, saveTimer = null, saveErr = '';
   let presenting = info.presenting === lessonId;
@@ -164,7 +166,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
 
   // ---------- Änderungen ----------
   function changed(structural = false) {
-    dirty = true; setSave();
+    dirty = true; touched = true; setSave();
     clearTimeout(saveTimer); saveTimer = setTimeout(save, 800);
     clearTimeout(checkTimer);
     checkTimer = setTimeout(() => { runChecks(); renderList(); renderIssues(); }, structural ? 0 : 350);
@@ -678,6 +680,12 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   const actions = {
     close: () => closeOv(),
     back: async () => {
+      if (fresh && !touched) {
+        const k = await askKeep('Neue Lektion', L.title);
+        if (!k) return;
+        if (k === 'drop') { try { await api(`/lessons/${L.id}`, { method: 'DELETE' }); } catch (e) { toast(e.message, 'err'); } onClose(); return; }
+        fresh = false;
+      }
       await flush();
       if (dirty && saveErr && !(await ask('Nicht gespeichert', `Die letzten Änderungen konnten nicht gespeichert werden (${saveErr}). Trotzdem schließen?`, { ok: 'Schließen', danger: true }))) return;
       onClose();

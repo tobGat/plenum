@@ -1,4 +1,6 @@
-// Themenserie (.plenumserie): Themenkarten auf einem Raster, mit Pfeilen verbunden („danach kommt“).
+// Themenserie (.plenumserie): Themenkarten in einer Abfolge. Jede Stelle (row) trägt ein Thema – oder zwei zur Wahl (col 0 und 1,
+// „3a / 3b“). Die Verbindungen (links, „danach kommt“) ergeben sich aus der Abfolge: jede Karte einer Stelle → jede der nächsten.
+// Ältere Dateien (freie Matrix mit selbst gezogenen Pfeilen) werden beim Einlesen in diese Form gebracht.
 // Eine Karte verweist auf eine Lektion (lesson = Lektions-ID) oder ist eine freie Karte mit eigenem Text.
 // Ohne DOM – wird von Server (Prüfung, Ablage) und Browser (Editor) genutzt.
 import { COLOR_NAMES, ICON_NAMES } from './palette.js';
@@ -8,7 +10,8 @@ import { newId, isObj, asArr, str } from './util.js';
 export const SERIES_FORMAT = 'plenum-serie';
 export const SERIES_VERSION = 1;
 export const MAX_CARDS = 200;
-export const MAX_COL = 59, MAX_ROW = 59;
+export const MAX_COL = 59, MAX_ROW = MAX_CARDS - 1; // MAX_COL nur noch zum Einlesen älterer Dateien
+export const LAYOUT = 'rows'; // Kennzeichen der neuen Form: Positionen sind die Abfolge
 export const SCOPE_MAX = 300; // „Inhalte“ einer Karte: Stichworte, was in dieses Thema gehört
 
 // Aussehen der Serie in der Übersicht: Farbe und entweder eine Grafik (Illustration/Symbol) oder ein eigenes Bild (eingebettet)
@@ -71,12 +74,53 @@ export function normalizeSeries(input) {
     seen.add(`${l.from}>${l.to}`);
     out.links.push({ from: l.from, to: l.to });
   }
+  // Abfolge herstellen: neue Form nach Position, ältere Dateien entlang ihrer Pfeile
+  const rows = toRows(out.cards, out.links, S.layout === LAYOUT);
+  out.layout = LAYOUT; out.cards = rows.cards; out.links = rows.links;
   return out;
+}
+
+// Stellen der Abfolge: [[Karte], [Karte a, Karte b], …] in Reihenfolge
+export function rowsOf(cards) {
+  const by = new Map();
+  [...cards].sort((a, b) => a.row - b.row || a.col - b.col).forEach((c) => { if (!by.has(c.row)) by.set(c.row, []); by.get(c.row).push(c); });
+  return [...by.values()];
+}
+// Karten und Verbindungen aus einer Liste von Stellen (je ein oder zwei Karten)
+export function fromRows(rows) {
+  const list = rows.filter((r) => r && r.length), cards = [], links = [];
+  list.forEach((r, i) => {
+    r.slice(0, 2).forEach((c, k) => { c.row = i; c.col = k; cards.push(c); });
+    if (list[i + 1]) r.slice(0, 2).forEach((a) => list[i + 1].slice(0, 2).forEach((b) => links.push({ from: a.id, to: b.id })));
+  });
+  return { cards, links };
+}
+// byPos = true (neue Form): Die Position entscheidet; mehr als zwei Karten an einer Stelle rücken dahinter.
+// Sonst (ältere Dateien): Reihenfolge entlang der Pfeile; zwei aufeinanderfolgende Karten mit gemeinsamem Vorgänger,
+// die nicht miteinander verbunden sind, waren eine Verzweigung und werden zu einem Paar.
+export function toRows(cards, links, byPos = false) {
+  const rows = [];
+  if (byPos) rowsOf(cards).forEach((r) => { rows.push(r.slice(0, 2)); r.slice(2).forEach((c) => rows.push([c])); });
+  else {
+    const order = orderedCards({ cards, links }), pre = {};
+    links.forEach((l) => { (pre[l.to] || (pre[l.to] = new Set())).add(l.from); });
+    const linked = (a, b) => links.some((l) => (l.from === a.id && l.to === b.id) || (l.from === b.id && l.to === a.id));
+    const share = (a, b) => !!pre[a.id] && !!pre[b.id] && [...pre[a.id]].some((x) => pre[b.id].has(x));
+    for (let i = 0; i < order.length; i++) {
+      const a = order[i], b = order[i + 1];
+      if (b && share(a, b) && !linked(a, b)) { rows.push([a, b]); i++; } else rows.push([a]);
+    }
+  }
+  return fromRows(rows);
+}
+// Nummer einer Karte in der Abfolge: „3“ – oder „3a“ / „3b“, wenn zwei Themen zur Wahl stehen
+export function rowLabel(card, cards) {
+  return `${card.row + 1}${cards.filter((c) => c.row === card.row).length > 1 ? 'ab'[card.col] || '' : ''}`;
 }
 
 export function newSeries(title = 'Neue Themenserie') {
   const now = new Date().toISOString();
-  return { format: SERIES_FORMAT, version: SERIES_VERSION, id: newId('T'), title, subject: '', grade: '', description: '', createdAt: now, updatedAt: now, cards: [], links: [] };
+  return { format: SERIES_FORMAT, version: SERIES_VERSION, id: newId('T'), title, subject: '', grade: '', description: '', createdAt: now, updatedAt: now, layout: LAYOUT, cards: [], links: [] };
 }
 
 // Kopie mit neuen IDs (Duplizieren, Import als Kopie); lessonMap schreibt Lektions-IDs um (alte ID → neue ID)
@@ -102,14 +146,16 @@ export function orderedCards(series) {
     const c = queue.shift();
     if (done.has(c.id)) continue;
     done.add(c.id); out.push(c);
-    next[c.id].forEach((id) => { if (--indeg[id] <= 0 && !done.has(id)) queue.push(byId[id]); });
+    // Nachfolger gleich anschließend (nicht erst nach allen anderen Anfängen) – so bleibt ein Strang beisammen
+    queue.unshift(...next[c.id].filter((id) => --indeg[id] <= 0 && !done.has(id)).map((id) => byId[id]));
   }
   return out;
 }
 
 // Platz einer Karte in ihrer Serie – für den KI-Auftrag einer Lektion, damit sich die Themen nicht überschneiden.
 // which: { cardId } oder { lessonId }. info(lessonId) liefert zu einer vorhandenen Lektion { title, desc, texts: [Text je Folie] } oder null.
-// Ergebnis: { id, title, description, subject, grade, index (ab 1), total, topics: [{ nr, title, note, scope, current, lesson, outline: [Auszug je Folie] }] }.
+// Ergebnis: { id, title, description, subject, grade, index (Nummer, z. B. „3“ oder „3a“), row (Stelle ab 1), total (Stellen),
+// topics: [{ nr (Nummer), row, title, note, scope, current, alt (steht an derselben Stelle zur Wahl), lesson, outline: [Auszug je Folie] }] }.
 // Der Aufbau vorhandener Lektionen ist gedeckelt (insgesamt etwa CONTEXT_BUDGET Zeichen), damit der Auftrag handlich bleibt.
 export const CONTEXT_BUDGET = 12000;
 export function seriesContext(series, which = {}, info = () => null) {
@@ -121,10 +167,10 @@ export function seriesContext(series, which = {}, info = () => null) {
   const per = Math.max(50, Math.min(160, Math.floor(CONTEXT_BUDGET / Math.max(1, slides))));
   const topics = cards.map((c, i) => {
     const L = found[i];
-    return { nr: i + 1, title: L ? text(L.title, 90) || c.title : c.title, note: c.note || '', scope: c.scope || (L && L.desc ? text(L.desc, SCOPE_MAX) : ''), current: i === at, lesson: !!L,
+    return { nr: rowLabel(c, cards), row: c.row + 1, title: L ? text(L.title, 90) || c.title : c.title, note: c.note || '', scope: c.scope || (L && L.desc ? text(L.desc, SCOPE_MAX) : ''), current: i === at, alt: i !== at && c.row === cards[at].row, lesson: !!L,
       outline: L ? (L.texts || []).slice(0, 30).map((t) => text(t, per)).filter(Boolean) : [] };
   });
-  return { id: series.id, title: series.title, description: series.description || '', subject: series.subject || '', grade: series.grade || '', index: at + 1, total: cards.length, topics };
+  return { id: series.id, title: series.title, description: series.description || '', subject: series.subject || '', grade: series.grade || '', index: rowLabel(cards[at], cards), row: cards[at].row + 1, total: new Set(cards.map((c) => c.row)).size, topics };
 }
 
 // Nächste Themen nach einer Lektion: den Pfeilen folgen. Platzhalter (freie Karten ohne Lektion) und Karten, deren

@@ -203,8 +203,8 @@ test('Themenserie: Lektionen kennen ihren Platz – Kontext im Auftrag, Inhalte 
   assert.equal(S.cards[0].scope, 'Zähler und Nenner'); assert.equal(S.cards[0].note, 'Einstieg');
   const info = (id) => (id === 'L-a' ? { title: 'Was ist ein Bruch?', desc: 'Grundbegriffe', texts: ['Titel · Brüche im Alltag', 'Zähler und Nenner · Der Nenner sagt, in wie viele Teile geteilt wird', 'x'.repeat(900)] } : null);
   const ctx = seriesContext(S, { cardId: 'k-b' }, info);
-  assert.equal(ctx.index, 2); assert.equal(ctx.total, 3);
-  assert.deepEqual(ctx.topics.map((t) => [t.nr, t.current, t.lesson]), [[1, false, true], [2, true, false], [3, false, false]]);
+  assert.equal(ctx.index, '2'); assert.equal(ctx.total, 3);
+  assert.deepEqual(ctx.topics.map((t) => [t.nr, t.current, t.lesson]), [['1', false, true], ['2', true, false], ['3', false, false]]);
   assert.equal(ctx.topics[0].outline.length, 3); assert.ok(ctx.topics[0].outline[2].length <= 160, 'Auszug je Folie gekürzt');
   assert.equal(seriesContext(S, { cardId: 'gibt-es-nicht' }, info), null);
   assert.equal(seriesContext(S, { lessonId: 'L-a' }, info).topics[0].outline.length, 0, 'die eigene Lektion steht ohnehin im Auftrag');

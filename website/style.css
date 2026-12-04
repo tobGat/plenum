@@ -278,7 +278,7 @@ html:not(.js) .story-step{min-height:0;padding:18px 0}
 .mx-t{font-size:14px;font-weight:600;fill:#0b1220}
 .mx-p{font-size:14px;font-weight:600;fill:#64748b;text-anchor:middle}
 .mx-s{font-size:12.5px;font-weight:600;fill:#4f46e5;text-anchor:middle}
-.mx-f{font-size:14px;font-weight:600;fill:#fff;text-anchor:middle}
+.mx-f{font-size:14px;font-weight:600;fill:#fff;text-anchor:middle}.mx-or{font-size:12px}
 .mx-arrows path{fill:none;stroke:#94a3b8;stroke-width:2.5;marker-end:url(#arr);stroke-dasharray:1;stroke-dashoffset:0}
 .js .mx-card{opacity:0;transform:translateY(14px) scale(.94);transform-box:fill-box;transform-origin:center;transition:opacity .5s var(--ease),transform .5s var(--ease)}
 .js .mx-arrows path{stroke-dashoffset:1;marker-end:none;transition:stroke-dashoffset .5s ease}
