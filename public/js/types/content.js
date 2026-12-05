@@ -1,7 +1,7 @@
 // Darstellung: Titel, Info, Lückentext, Labor, Zusammenfassung, Quellen
 import { html, raw, md, richLines, fmt } from '../core/dom.js';
 import { ic } from '../core/icons.js';
-import { chartBox, withChart, srcLine, colorOf, themeCols, gfxHtml, isPhoto } from '../core/parts.js';
+import { chartBox, withChart, srcLine, colorOf, themeCols, gfxHtml, isPhoto, timerHtml, timerBar } from '../core/parts.js';
 import { svgBar, svgLine } from '../charts.js';
 import { CHART_COLORS } from '/shared/palette.js';
 import { gapAlts, videoInfo, webInfo, fmtTime, cardIcon, cardColor } from '/shared/types/content.js';
@@ -110,15 +110,15 @@ export const web = {
       ${c.print ? '' : html`<div class="vp-s">Auf den Geräten der Klasse öffnet ein Knopf die Seite${s.embed ? ' – oder sie erscheint direkt in der Folie' : ' in einem neuen Tab'}.</div>${s.embed ? html`<button class="btn primary big" data-action="t:show">${ic('monitor')}Hier anzeigen</button>` : html`<a class="btn primary big" href="${w.url}" target="_blank" rel="noopener">${ic('link')}Im Browser öffnen</a>`}`}</div>`;
     const bar = c.print || !w ? '' : html`<div class="vbar">${showing ? html`<button class="btn" data-action="t:hide">${ic('stop')}Website schließen</button>` : ''}${showing || s.embed ? open : ''}</div>`;
     const has = !showing && !!(s.intro || (s.tasks || []).length || s.discussion);
-    return html`<div class="${has ? 'grid2 vgrid' : `vsolo${showing ? ' wide' : ''}`}"><div class="vstage anim">${stage}${bar}</div>${has ? html`<div>${webSide(s)}</div>` : ''}</div>`;
+    return html`${timerBar(s, c)}<div class="${has ? 'grid2 vgrid' : `vsolo${showing ? ' wide' : ''}`}"><div class="vstage anim">${stage}${bar}</div>${has ? html`<div>${webSide(s)}</div>` : ''}</div>`;
   },
   hostActions: { show(el, c) { c.local.show = true; c.render(); }, hide(el, c) { c.local.show = false; c.render(); } },
   // Die eingebettete Seite bleibt stehen, solange sich nichts ändert – ein neues Zeichnen würde sie neu laden (und die Arbeit darin verwerfen)
-  keepHost: (el, s, local) => !!(local && local.show) && !!el.querySelector('iframe.wframe'),
-  keep: (el, d) => { const f = el.querySelector('iframe.wframe'); return !!f && !!d.embed && f.dataset.u === d.url; },
+  keepHost(el, s, local, c) { if (!(local && local.show) || !el.querySelector('iframe.wframe')) return false; const box = el.querySelector('.wtimer'); if (box && c) box.outerHTML = String(timerBar(s, c)); return true; },
+  keep(el, d) { const f = el.querySelector('iframe.wframe'); if (!f || !d.embed || f.dataset.u !== d.url) return false; const box = el.querySelector('.wtimer'); if (box) box.innerHTML = String(timerHtml(d.timer)); return true; },
   student(d, c) {
     if (!d.url) return html`<div class="card anim lookfront">${ic('globe')}<div><h3>Die Website fehlt noch</h3><p>Deine Lehrkraft hat noch keine Adresse eingetragen.</p></div></div>${webSide(d, 1)}`;
-    const text = d.label || `${d.host} öffnen`, top = webSide({ ...d, discussion: '' }, 0), talk = d.discussion ? html`<div class="hint anim" style="--i:3">${ic('chat')}<span>${md(d.discussion)}</span></div>` : '';
+    const text = d.label || `${d.host} öffnen`, top = html`<div class="wtimer">${timerHtml(d.timer)}</div>${webSide({ ...d, discussion: '' }, 0)}`, talk = d.discussion ? html`<div class="hint anim" style="--i:3">${ic('chat')}<span>${md(d.discussion)}</span></div>` : '';
     if (d.embed) return html`${top}<div class="wembed anim" style="--i:2">${webFrame(c.p.id, d.url, d.title)}<div class="vbar"><span class="muted">Wird die Seite nicht angezeigt?</span><a class="vopen" href="${d.url}" target="_blank" rel="noopener noreferrer">${ic('link')}In eigenem Tab öffnen</a></div></div>${talk}`;
     return html`${top}<div class="card anim wcard" style="--i:2">${ic('globe')}<div><h3>${d.host}</h3><p>Die Seite öffnet sich in einem neuen Tab. Lass diesen Tab offen – hier geht es danach weiter.</p><a class="btn primary big wopen" href="${d.url}" target="_blank" rel="noopener noreferrer">${ic('link')}${text}</a></div></div>${talk}`;
   },

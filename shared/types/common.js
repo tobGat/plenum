@@ -23,6 +23,12 @@ export function shuffled(arr, seed) {
 }
 
 export const fp = (...parts) => hash(JSON.stringify(parts));
+// Timer einer Folie (Arbeitsauftrag, Website): meta.timer = { endsAt, total } → für die Anzeige { left, total } in Millisekunden.
+// Lange abgelaufene Timer (z. B. aus einem alten Stand) werden nicht mehr gezeigt.
+export const timerOf = (ctx) => { const t = ctx && ctx.meta && ctx.meta.timer, now = (ctx && ctx.now) || Date.now(); return t && Number.isFinite(t.endsAt) && now - t.endsAt < 10 * 60000 ? { left: Math.max(0, t.endsAt - now), total: t.total || 0 } : null; };
+export const TIMER_FIELD = { key: 'minutes', kind: 'int', label: 'Timer in Minuten (0 = ohne Timer)', min: 0, max: 90, default: 0 };
+// Gültige Anordnung von n Einträgen
+export const isPerm = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => Number.isInteger(x) && x >= 0 && x < n) && new Set(v).size === n;
 export const okInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 export const countBy = (vals) => vals.reduce((m, v) => { m[v] = (m[v] || 0) + 1; return m; }, {});
 

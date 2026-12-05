@@ -1,5 +1,5 @@
 // Live-Typen: Umfrage (inkl. Split-Experiment), Skala, Wortwolke, offene Antworten
-import { F, fp, okInt, changedAny, changedSlot } from './common.js';
+import { F, fp, okInt, changedAny, changedSlot, shuffled, isPerm } from './common.js';
 import { isFlagged } from '../filter.js';
 import { str } from '../util.js';
 
@@ -41,6 +41,34 @@ export const poll = {
   },
   changes: (prev, v) => changedAny([...prev.c].sort(), [...v.c].sort()),
   fingerprint: (s) => fp(s.options, s.multi, s.splitA, s.splitB),
+};
+
+// Rangfolge-Abstimmung: Jede:r bringt die Möglichkeiten in die eigene Reihenfolge (Antwort = Anordnung der Nummern, Platz 1 zuerst).
+// Auswertung: Platz k von n bringt n − k Punkte; die Rangfolge der Klasse folgt der Punktesumme (bei Gleichstand: öfter auf Platz 1).
+export const rank = {
+  type: 'rank', label: 'Rangfolge', icon: 'hbars', group: 'Live', live: true,
+  desc: 'Die Klasse bringt 3–8 Möglichkeiten in ihre eigene Reihenfolge (z. B. nach Wichtigkeit oder Beliebtheit); vorne entsteht die Rangfolge der Klasse. Es gibt kein Richtig oder Falsch – für Meinungen, Prioritäten, Klassenrat, Projektwahl.',
+  fields: [F.title, F.question,
+    { key: 'options', kind: 'strlist', label: 'Möglichkeiten', min: 3, max: 8, itemMax: 80 },
+    { key: 'topLabel', kind: 'text', label: 'Was bedeutet Platz 1? (z. B. „am wichtigsten“)', max: 30, optional: true },
+    F.discussion, F.notes],
+  sample: { type: 'rank', title: 'Was ist dir am wichtigsten?', question: 'Bringe die Vorschläge für unseren Wandertag in deine Reihenfolge.', options: ['Wandern am See', 'Tierpark', 'Museum', 'Klettergarten'], topLabel: 'am liebsten', discussion: 'Was spricht für den ersten Platz, was dagegen?' },
+  // die Reihenfolge der Auswahl ist je Gerät anders gemischt – so bevorzugt die Liste keine Möglichkeit
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, options: shuffled(s.options.map((text, i) => ({ i, text })), (ctx.cid || '') + s.id), topLabel: s.topLabel, mine: ctx.mine ?? null }),
+  accept: (s, d) => (d && isPerm(d.order, s.options.length) ? d.order.slice() : null),
+  aggregate(s, subs) {
+    const n = s.options.length, items = s.options.map((_, i) => ({ i, points: 0, sum: 0, first: 0, n: 0 }));
+    let students = 0;
+    for (const v of Object.values(subs)) {
+      if (!isPerm(v, n)) continue;
+      students++;
+      v.forEach((opt, place) => { const it = items[opt]; it.points += n - place; it.sum += place + 1; it.n++; if (place === 0) it.first++; });
+    }
+    const order = items.map((it) => ({ ...it, mean: it.n ? it.sum / it.n : null })).sort((a, b) => b.points - a.points || b.first - a.first || a.i - b.i);
+    return { order, students, done: students, max: students * n };
+  },
+  changes: changedAny,
+  fingerprint: (s) => fp(s.options),
 };
 
 // Vorher/Nachher: die letzte frühere Skala-Folie derselben Lektion, die (bei gleicher Stufenzahl) mindestens eine
@@ -113,6 +141,47 @@ export const wordcloud = {
   changes: (prev, v) => changedAny(prev.map((w) => w.toLowerCase()), v.map((w) => w.toLowerCase())),
   fingerprint: () => 'wordcloud',
 };
+
+// Fragen der Klasse: Jede:r kann Fragen stellen und die (freigegebenen) Fragen der anderen unterstützen. Antwort je Gerät:
+// { q: [{ id, text, at }], up: [IDs unterstützter Fragen] }. Die Geräte bekommen die sichtbaren Fragen mit (shared).
+export const ask = {
+  type: 'ask', label: 'Fragen der Klasse', icon: 'mic', group: 'Live', live: true, shared: true,
+  desc: 'Die Klasse stellt Fragen (z. B. vor einer Schularbeit, nach einem Video oder zu einem neuen Thema) und unterstützt die Fragen der anderen mit einem Tipp; vorne stehen die meistunterstützten oben. Fragen erscheinen standardmäßig erst nach Freigabe durch die Lehrkraft.',
+  fields: [F.title, F.question,
+    { key: 'maxLength', kind: 'int', label: 'Zeichen pro Frage', min: 40, max: 200, default: 140 },
+    { key: 'maxAnswers', kind: 'int', label: 'Fragen pro Person', min: 1, max: 5, default: 3 },
+    { key: 'approval', kind: 'bool', label: 'Fragen erst nach Freigabe zeigen', default: true },
+    F.discussion, F.notes],
+  sample: { type: 'ask', title: 'Eure Fragen', question: 'Was möchtest du zum Wasserkreislauf noch wissen?', maxLength: 140, maxAnswers: 3, approval: true },
+  toStudent(s, ctx) {
+    const mine = ctx.mine || { q: [], up: [] }, own = new Set(mine.q.map((a) => a.id)), vis = ((ctx.agg && ctx.agg.items) || []).filter((x) => x.visible);
+    return { title: s.title, question: s.question, maxLength: s.maxLength, maxAnswers: s.maxAnswers, mine: ctx.mine ? true : null,
+      own: mine.q.map((a) => ({ text: a.text, shown: vis.some((x) => x.id === a.id) })),
+      list: vis.map((x) => ({ id: x.id, text: x.text, votes: x.votes, own: own.has(x.id), up: mine.up.includes(x.id) })) };
+  },
+  accept(s, d, ctx) {
+    const prev = isAsk(ctx.prev) ? ctx.prev : { q: [], up: [] };
+    if (d && typeof d.up === 'string') { // unterstützen oder zurücknehmen – nicht die eigene Frage
+      const id = d.up.slice(0, 40);
+      if (!id || prev.q.some((a) => a.id === id)) return null;
+      const up = prev.up.includes(id) ? prev.up.filter((x) => x !== id) : [...prev.up, id].slice(-60);
+      return { q: prev.q, up };
+    }
+    const text = str(d && d.text).replace(/\s+/g, ' ').trim().slice(0, s.maxLength);
+    if (!text || prev.q.length >= s.maxAnswers) return null;
+    return { q: prev.q.concat({ id: ctx.newId(), text, at: ctx.now }), up: prev.up };
+  },
+  aggregate(s, subs, ctx = {}) {
+    const meta = ctx.meta || {}, all = Object.values(subs).filter(isAsk), votes = {};
+    all.forEach((v) => v.up.forEach((id) => { votes[id] = (votes[id] || 0) + 1; }));
+    const items = all.flatMap((v) => v.q).map((a) => { const flagged = isFlagged(a.text, ctx.extraWords); return { id: a.id, text: a.text, at: a.at, votes: votes[a.id] || 0, flagged, hidden: !!meta.hidden?.includes(a.id), approved: !!meta.approved?.includes(a.id), visible: visibleBy(meta, a.id, flagged, s.approval) }; });
+    items.sort((a, b) => b.votes - a.votes || a.at - b.at);
+    const students = all.filter((v) => v.q.length).length;
+    return { items, students, done: students, showAll: !!meta.showAll };
+  },
+  fingerprint: () => 'ask',
+};
+export const isAsk = (v) => !!v && typeof v === 'object' && Array.isArray(v.q) && Array.isArray(v.up) && v.q.every((a) => a && typeof a.text === 'string' && typeof a.id === 'string') && v.up.every((x) => typeof x === 'string');
 
 export const open = {
   type: 'open', label: 'Offene Antworten', icon: 'chat', group: 'Live', live: true,

@@ -3,7 +3,7 @@ import { html, raw, esc, delegate, fmt, toast, whenStr, copyText } from '../core
 import { ic, logo } from '../core/icons.js';
 import { fit, autoFit } from '../core/fit.js';
 import { overlay, closeOv, ask, ovOpen } from '../core/overlay.js';
-import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, themeCols, withGraphic, awayBadge, lockBadge } from '../core/parts.js';
+import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, themeCols, withGraphic, awayBadge, lockBadge, stampTimer, tickTimers } from '../core/parts.js';
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
 import { TYPES, SELF_TYPES, CHECK_TYPES } from '/shared/types/index.js';
@@ -12,7 +12,8 @@ import { BOARD } from '../types/board.js';
 
 const SELF = SELF_TYPES;
 // Tafelmodus: Diese Aufgaben werden direkt an der Tafel gelöst (mit der Darstellung der Schülergeräte)
-const BOARD_TASKS = ['mc', 'truefalse', 'sort', 'order', 'match', 'short', 'puzzle', 'gap', 'task'];
+const boardView = (s) => (BOARD[s.type] && !(s.type === 'mc' && s.options.filter((o) => o.correct).length > 1) ? BOARD[s.type] : null);
+const BOARD_TASKS = ['mc', 'truefalse', 'sort', 'order', 'match', 'short', 'puzzle', 'gap', 'task', 'rank', 'label'];
 
 export function createPresenter({ root, socket, api, info, onExit: leave, onNext, seriesId }) {
   let alive = true;
@@ -105,9 +106,9 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
       return html`<div class="bcount card anim"><div class="bc-h">${ic('users')}<b>Handzeichen zählen</b><small>Je Aussage: Wie viele wählen welche Stufe? (${s.minLabel} = 1 … ${s.maxLabel} = ${s.steps})</small></div>
         ${s.statements.map((st, i) => { const cnt = ((a.items || [])[i] || {}).counts || {}; return html`<div class="bc-scale"><span class="bc-l">${st}</span><div class="bc-steps">${Array.from({ length: s.steps }, (_, k) => html`<span class="bc-cell"><small>${k + 1}</small>${stepper(`data-i="${i}" data-k="${k}"`, cnt[k + 1] || 0, `${st}, Stufe ${k + 1}`)}</span>`)}</div></div>`; })}</div>`;
     }
-    if (s.type === 'wordcloud' || s.type === 'open') {
-      const wc = s.type === 'wordcloud';
-      return html`<form class="badd card anim" data-action="badd"><label for="baddIn">${ic(wc ? 'cloud' : 'chat')}<b>${wc ? 'Begriff hinzufügen' : 'Antwort hinzufügen'}</b></label><input class="field" id="baddIn" maxlength="${wc ? 25 : s.maxLength}" autocomplete="off" placeholder="${wc ? 'Begriff eintippen …' : 'Antwort eintippen …'}"><button class="btn primary">${ic('plus')}Hinzufügen</button></form>`;
+    if (s.type === 'wordcloud' || s.type === 'open' || s.type === 'ask') {
+      const wc = s.type === 'wordcloud', qs = s.type === 'ask';
+      return html`<form class="badd card anim" data-action="badd"><label for="baddIn">${ic(wc ? 'cloud' : qs ? 'mic' : 'chat')}<b>${wc ? 'Begriff hinzufügen' : qs ? 'Frage hinzufügen' : 'Antwort hinzufügen'}</b></label><input class="field" id="baddIn" maxlength="${wc ? 25 : s.maxLength}" autocomplete="off" placeholder="${wc ? 'Begriff eintippen …' : qs ? 'Frage eintippen …' : 'Antwort eintippen …'}"><button class="btn primary">${ic('plus')}Hinzufügen</button></form>`;
     }
     return '';
   }
@@ -139,7 +140,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   }
 
   function statsStrip(s) {
-    const own = SELF.includes(s.type) || ['task', 'gap', 'scale', 'wordcloud', 'open'].includes(s.type);
+    const own = SELF.includes(s.type) || ['task', 'gap', 'scale', 'wordcloud', 'open', 'rank', 'ask'].includes(s.type);
     // Tafelmodus: bei jeder Aufgabe das Glücksrad und wer gerade dran ist; keine Zählung „n von m Geräten“
     if (isBoard()) {
       if (!TYPES[s.type].accept) return '';
@@ -158,17 +159,17 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     const s = cur(), R = RENDER[s.type], sec = secOf(s);
     if (fresh) { chartReset(s.id); resetSegs(`${s.id}|`); resetRings(`:${s.id}`); }
     CH.ctx = s.id; CH.seq = 0;
-    if (!fresh && R.keepHost && R.keepHost(content, s, local[s.id])) return; // eingebettete Website nicht neu laden
+    if (!fresh && R.keepHost && R.keepHost(content, s, local[s.id], ctxFor(s))) return; // eingebettete Website nicht neu laden
     const snap = !fresh && R.snap ? R.snap(content) : null;
     const changed = (S.changed || []).includes(s.id);
     let body;
     const board = isBoard();
-    try { if (board && BOARD_TASKS.includes(s.type)) { const bc = boardCtx(s); body = html`<div class="boardtask">${BOARD[s.type] ? BOARD[s.type].view(s, bc) : R.student(bc.p.data, bc)}</div>`; } else if (board && s.type === 'scale' && !(prefs[s.id] || {}).bresult) body = boardInput(s); // Skala: erst zählen (eine Aussage nach der anderen), dann die Auswertung
+    try { if (board && BOARD_TASKS.includes(s.type)) { const bc = boardCtx(s); body = html`<div class="boardtask">${boardView(s) ? boardView(s).view(s, bc) : R.student(bc.p.data, bc)}</div>`; } else if (board && s.type === 'scale' && !(prefs[s.id] || {}).bresult) body = boardInput(s); // Skala: erst zählen (eine Aussage nach der anderen), dann die Auswertung
       else body = html`${R.host(s, ctxFor(s))}${board ? boardInput(s) : ''}`; } catch (e) { console.error(e); body = html`<div class="warn">${ic('alert')}<span>Diese Folie konnte nicht angezeigt werden. Bitte im Editor prüfen.</span></div>`; }
     content.classList.toggle('enter', fresh);
     const head = s.type === 'title' ? '' : shead(s.title, secCol(sec));
     const rest = html`${changed ? html`<div class="warn anim">${ic('alert')}<span>Diese Folie wurde seit dem gespeicherten Stand geändert – die alten Ergebnisse passen eventuell nicht mehr.</span><button class="btn" data-action="reset">Ergebnisse verwerfen</button></div>` : ''}${statsStrip(s)}${body}`;
-    content.innerHTML = String(withGraphic(head, rest, s.type === 'title' ? null : s.graphic, mediaUrl));
+    content.innerHTML = String(withGraphic(head, rest, s.type === 'title' || s.type === 'label' ? null : s.graphic, mediaUrl));
     if (R.flip && snap) R.flip(content, snap);
     fit(content);
     animWidths(content);
@@ -270,7 +271,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
         <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() ? (boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : '') : S.lesson.slides.some((x) => CHECK_TYPES.includes(x.type)) ? html`<button class="btn" data-action="childPdf" title="Aufgaben und Quizfragen: richtig oder falsch je Spitzname. Umfragen, Skalen, Wortwolken und offene Antworten bleiben anonym.">${ic('users')}Ergebnisse je Spitzname (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
     });
   }
-  const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); } };
+  const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; Object.values(S.aggs || {}).forEach(stampTimer); for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); } };
 
   const actions = {
     prev: () => go(-1), next: () => go(1),
@@ -324,6 +325,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     reset: async () => { if (await ask('Ergebnisse zurücksetzen?', 'Die Antworten zu dieser Folie werden gelöscht. Die Klasse kann sie noch einmal beantworten.', { ok: 'Zurücksetzen', danger: true })) { const s = cur(); delete blocal[s.id]; if (prefs[s.id]) { delete prefs[s.id].bidx; delete prefs[s.id].bresult; delete prefs[s.id].boardResult; } socket.emit('host:reset', s.id); if (isBoard()) renderBody(true); S.changed = (S.changed || []).filter((x) => x !== s.id); } },
     quiz: (el) => { if (el.dataset.q === 'start' && prefs[cur().id]) delete prefs[cur().id].boardResult; socket.emit('host:quiz', { slideId: cur().id, action: el.dataset.q }); },
     moderate: (el) => socket.emit('host:moderate', { slideId: cur().id, action: el.dataset.mod, key: el.dataset.key }),
+    timer: (el) => socket.emit('host:timer', { slideId: cur().id, action: el.dataset.t }),
     loadState: (el) => socket.emit('host:loadState', el.dataset.id, (r) => { if (r && r.ok) { closeOv(); applyState(r); toast('Stand geladen'); } else toast('Der Stand konnte nicht geladen werden.', 'err'); }),
     delState: async (el) => { if (await ask(`Stand „${el.dataset.name}“ löschen?`, 'Das lässt sich nicht rückgängig machen.', { ok: 'Löschen', danger: true })) socket.emit('host:deleteState', el.dataset.id, (r) => { if (r && r.ok) { S.slot = r.slot; renderRoom(); } showStates(); }); else showStates(); },
     saveState: (el) => socket.emit('host:saveAs', el.querySelector('input').value, (r) => { if (r && r.ok) { S.slot = r.slot; savedAt = Date.now(); renderRoom(); showStates(); toast(`Gespeichert als „${r.slot.name}“`); } else toast(r?.error || 'Speichern nicht möglich', 'err'); }),
@@ -356,7 +358,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   const typeAction = (el, e, kind) => {
     const name = el.dataset[kind].slice(2), s = cur();
     // Tafelmodus: Aufgaben reagieren wie am Schülergerät
-    if (isBoard() && BOARD_TASKS.includes(s.type)) { const f = ((BOARD[s.type] ? BOARD[s.type].actions : RENDER[s.type].studentActions) || {})[name]; if (f) f(el, boardCtx(s), e); return; }
+    if (isBoard() && BOARD_TASKS.includes(s.type)) { const f = ((boardView(s) ? boardView(s).actions : RENDER[s.type].studentActions) || {})[name]; if (f) f(el, boardCtx(s), e); return; }
     const fn = (RENDER[s.type].hostActions || {})[name];
     if (fn) fn(el, ctxFor(s), e);
   };
@@ -408,12 +410,13 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   document.addEventListener('keydown', onKey);
 
   // Countdown-Anzeigen (Quiz) laufen lokal weiter
+  const timerTick = setInterval(tickTimers, 500);
   const ticker = setInterval(() => document.querySelectorAll('[data-countdown]').forEach((el) => { const ms = Math.max(0, +el.dataset.countdown - Date.now()); const b = el.querySelector('b'); if (b) b.textContent = Math.ceil(ms / 1000); }), 250);
 
   // ---------- Live-Ereignisse ----------
   const on = (ev, fn) => { socket.on(ev, fn); return () => socket.off(ev, fn); };
   const offs = [
-    on('agg', (d) => { if (!S) return; S.aggs[d.slideId] = d.data; if (d.slideId === S.slideId) refresh(); }),
+    on('agg', (d) => { if (!S) return; S.aggs[d.slideId] = stampTimer(d.data); if (d.slideId === S.slideId) refresh(); }),
     on('online', (n) => { if (!S) return; S.online = n; renderRoom(); const s = cur(); if (TYPES[s.type].live) refresh(); }),
     on('away', (n) => { if (S && S.away !== n) { S.away = n; renderRoom(); } }),
     on('locked', (d) => { if (S && d.slideId === S.slideId && S.locked !== d.n) { S.locked = d.n; renderRoom(); } }),
@@ -428,9 +431,9 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
 
   window.plenumApp?.setPresenting?.(true);
   return {
-    show(state) { S = state; lastId = null; if (state.board) boardTopic(state.lesson.id); render(); if (!state.board && !(state.online > 0)) showJoin(); loadNext(); },
+    show(state) { S = state; Object.values(S.aggs || {}).forEach(stampTimer); lastId = null; if (state.board) boardTopic(state.lesson.id); render(); if (!state.board && !(state.online > 0)) showJoin(); loadNext(); },
     update(state) { applyState(state); },
-    destroy() { alive = false; offFit(); offBoardDrag(); offs.forEach((f) => f()); undel.forEach((f) => f()); clearInterval(ticker); document.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onDocFull); if (offFull) offFull(); leaveFull(); window.plenumApp?.setPresenting?.(false); },
+    destroy() { alive = false; offFit(); offBoardDrag(); offs.forEach((f) => f()); undel.forEach((f) => f()); clearInterval(ticker); clearInterval(timerTick); document.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onDocFull); if (offFull) offFull(); leaveFull(); window.plenumApp?.setPresenting?.(false); },
     get state() { return S; },
   };
 }

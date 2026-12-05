@@ -1,11 +1,12 @@
 // Darstellung: Multiple Choice, Richtig/Falsch, Zuordnen, Reihenfolge, Paare verbinden, Kurzantwort (mit Auswertung) und Arbeitsauftrag
-import { html, md, richLines, fmt, pct } from '../core/dom.js';
+import { html, raw, md, richLines, fmt, pct } from '../core/dom.js';
 import { ic } from '../core/icons.js';
-import { withChart, fb, ring, seg, eRow, OKC, NOCS, srcLine } from '../core/parts.js';
+import { withChart, fb, ring, seg, eRow, OKC, NOCS, srcLine, timerHtml, timerBar, gfxHtml } from '../core/parts.js';
 import { shuffled } from '/shared/types/common.js';
-import { mixed, shortOk } from '/shared/types/exercises.js';
+import { mixed, shortOk, mcRight, mcMulti, mcOk } from '/shared/types/exercises.js';
 
 const L6 = 'ABCDEF';
+const MULTI_TIP = html`<div class="tip anim">${ic('check')}<span>Mehrere Antworten sind richtig – wähle alle aus.</span></div>`;
 // Auswertung als Balkenzeilen (nur Lehrkraft)
 function evalBox(s, c, rows, legend) {
   const a = c.agg || {}, students = a.students ?? a.n ?? 0, avg = a.total ? fmt((a.ok / a.total) * 100) : null;
@@ -18,24 +19,41 @@ const lg = (a, b) => html`<span><i style="background:${OKC}"></i>${a}</span><spa
 
 export const mc = {
   host(s, c) {
-    const q = html`<div class="qbox anim">${md(s.question)}</div>`;
+    const q = html`<div class="qbox anim">${md(s.question)}</div>${mcMulti(s) ? MULTI_TIP : ''}`;
     if (c.prefs.eval) {
       const a = c.agg || { counts: {}, n: 0 }, K = (i) => `${s.id}|${i}`;
       const rows = s.options.map((o, i) => { const v = a.counts[i] || 0; return eRow(html`<b>${L6[i]}</b> ${o.text}`, o.correct ? '✓ richtig' : '', seg(K(i), v, a.n, o.correct ? OKC : NOCS[0], ''), `${v} von ${a.n}`); });
-      return withChart(s.chart, c.key, html`${q}${evalBox(s, c, rows, lg('richtige Antwort', 'falsche Antworten'))}${s.explanation ? fb(true, s.explanation) : ''}`, s.source);
+      return withChart(s.chart, c.key, html`${q}${evalBox(s, c, rows, lg(mcMulti(s) ? 'richtige Antworten' : 'richtige Antwort', 'falsche Antworten'))}${s.explanation ? fb(true, s.explanation) : ''}`, s.source);
     }
     // c.solution (PDF „Mit Lösungen“): richtige Antwort markiert, Erklärung darunter
     const sol = !!c.solution;
     return withChart(s.chart, c.key, html`${q}<div class="opts">${s.options.map((o, i) => html`<div class="opt static anim${sol && o.correct ? ' ok' : ''}" style="--i:${i + 1}"><span class="bd">${L6[i]}</span><span class="ot">${o.text}</span>${sol && o.correct ? ic('check', 'mk') : ''}</div>`)}</div>${sol && s.explanation ? fb(true, s.explanation) : ''}`, s.source);
   },
   student(d, c) {
+    if (d.multi) { // mehrere richtige Antworten: auswählen, dann prüfen
+      const done = c.local.mcDone ?? d.mine != null, sel = c.local.mcSel || (c.local.mcSel = Array.isArray(d.mine) ? d.mine.slice() : []), all = done && d.right.length === sel.length && d.right.every((i) => sel.includes(i));
+      return withChart(d.chart, c.key, html`<div class="qbox anim">${md(d.question)}</div>${MULTI_TIP}<div class="opts">${d.options.map((o, i) => {
+        const on = sel.includes(i), right = d.right.includes(i), cl = done ? (right ? (on ? 'ok' : 'ok miss') : on ? 'no' : '') : on ? 'sel' : '';
+        return html`<button class="opt anim ${cl}" style="--i:${i + 1}" ${done ? 'disabled' : ''} data-action="t:toggle" data-i="${i}" aria-pressed="${String(on)}"><span class="bd${on ? ' on' : ''}">${L6[i]}</span><span class="ot">${o}</span>${done && right ? ic('check', 'mk') : done && on ? ic('x', 'mk') : ''}</button>`;
+      })}</div>${done ? fb(all, `${all ? 'Richtig! ' : 'Noch nicht ganz – grün sind die richtigen Antworten. '}${d.explanation || ''}`)
+        : html`<div class="taprow"><small class="muted">${sel.length ? `${sel.length} gewählt` : 'Wähle alle richtigen Antworten.'}</small><button type="button" class="btn primary big" data-action="t:check" ${sel.length ? '' : 'disabled'}>${ic('check')}Prüfen</button></div>`}`, d.source);
+    }
     const st = c.local.mc ?? d.mine, done = st != null;
     return withChart(d.chart, c.key, html`<div class="qbox anim">${md(d.question)}</div><div class="opts">${d.options.map((o, i) => {
       const cl = done ? (i === d.correct ? 'ok' : i === st ? 'no' : '') : '';
       return html`<button class="opt anim ${cl}" style="--i:${i + 1}" ${done ? 'disabled' : ''} data-action="t:pick" data-i="${i}"><span class="bd">${L6[i]}</span><span class="ot">${o}</span>${cl === 'ok' ? ic('check', 'mk') : cl === 'no' ? ic('x', 'mk') : ''}</button>`;
     })}</div>${done ? fb(st === d.correct, `${st === d.correct ? 'Richtig! ' : 'Leider nicht. '}${d.explanation || ''}`) : ''}`, d.source);
   },
-  studentActions: { pick(el, c) { if ((c.local.mc ?? c.p.data.mine) != null) return; c.local.mc = +el.dataset.i; c.render(); c.submit({ choice: +el.dataset.i }); } },
+  studentActions: {
+    pick(el, c) { if ((c.local.mc ?? c.p.data.mine) != null) return; c.local.mc = +el.dataset.i; c.render(); c.submit({ choice: +el.dataset.i }); },
+    toggle(el, c) { const sel = c.local.mcSel, i = +el.dataset.i; if (!sel || (c.local.mcDone ?? c.p.data.mine != null)) return; const k = sel.indexOf(i); if (k >= 0) sel.splice(k, 1); else sel.push(i); c.render(); },
+    check(el, c) {
+      const d = c.p.data, sel = c.local.mcSel || [];
+      if (!sel.length || (c.local.mcDone ?? d.mine != null)) return;
+      c.local.mcDone = true; c.render(); c.submit({ choices: sel });
+      if (c.log) c.log(d.question, sel.slice().sort((a, b) => a - b).map((i) => d.options[i]).join(' · '), d.right.length === sel.length && d.right.every((i) => sel.includes(i)));
+    },
+  },
 };
 
 function scoreBox(ok, n) { return html`<div class="score">${ring(ok / n, null, 48, ok === n ? 'ok' : '')}<div><b>${ok} von ${n}</b> richtig</div></div>`; }
@@ -100,6 +118,9 @@ export const sort = {
 };
 
 // ---------- Reihenfolge ----------
+// Zeitstrahl: Stellen in einer Reihe (auf schmalen Geräten untereinander), jede mit ihrer Beschriftung (Jahreszahl) oder Nummer.
+// slot(k) liefert den Inhalt der Stelle k.
+const tline = (n, dates, slot) => html`<div class="tline anim" style="--n:${n}">${Array.from({ length: n }, (_, k) => html`<div class="tl-slot"><span class="tl-date">${dates && dates[k] ? dates[k] : k + 1}</span>${slot(k)}</div>`)}</div>`;
 const evalPerm = (s, c, labels, legend) => {
   const a = c.agg || { items: [] };
   return evalBox(s, c, labels.map((l, i) => { const x = a.items[i] || { right: 0, n: 0 }; return eRow(l[0], l[1], html`${seg(`${s.id}|${i}|r`, x.right, x.n, OKC, '✓')}${seg(`${s.id}|${i}|w`, x.n - x.right, x.n, NOCS[0], '✗')}`, `n = ${x.n}`); }), legend);
@@ -110,10 +131,20 @@ export const order = {
     if (c.prefs.eval) return html`${q}${evalPerm(s, c, s.items.map((t, i) => [html`<b>${i + 1}.</b> ${t}`, '']), lg('an der richtigen Stelle', 'an einer falschen Stelle'))}${s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
     // c.solution (PDF „Mit Lösungen“): richtige Reihenfolge – sonst gemischt mit leeren Nummernfeldern
     const sol = !!c.solution, list = sol ? s.items.map((text, i) => ({ text, i })) : mixed(s.items.map((text, i) => ({ text, i })), `beamer${s.id}`);
+    if (s.timeline) return html`${q}${tline(s.items.length, s.dates, (k) => (sol ? html`<div class="tl-card ok">${s.items[k]}</div>` : html`<div class="tl-card empty"></div>`))}${sol ? '' : html`<div class="sortpool tl-pool">${list.map((it, j) => html`<span class="sortcard anim" style="--i:${j}">${it.text}</span>`)}</div>`}${sol && s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
     return html`${q}<div class="items${list.length >= 6 ? ' two' : ''}">${list.map((it, j) => html`<div class="item anim${sol ? ' ok' : ''}" style="--i:${j + 1}"><span class="inr${sol ? '' : ' blank'}">${sol ? it.i + 1 : ''}</span><div class="tx">${it.text}</div></div>`)}</div>${sol && s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
   },
   student(d, c) {
     const n = d.items.length, st = c.local.order || (c.local.order = d.mine ? { seq: d.mine.slice(), done: true } : { seq: [], done: false });
+    if (d.timeline) { // Ereignisse antippen – sie rücken der Reihe nach auf den Zeitstrahl; eine Stelle antippen nimmt sie wieder herunter
+      const byI = new Map(d.items.map((it) => [it.i, it.text])), ok = st.seq.filter((x, i) => x === i).length, rest = d.items.filter((it) => !st.seq.includes(it.i));
+      const head = html`<div class="qbox anim">${md(d.question)}</div>`;
+      if (st.done) return html`${head}${tline(n, d.dates, (k) => html`<div class="tl-card ${st.seq[k] === k ? 'ok' : 'no'}">${byI.get(st.seq[k])}${st.seq[k] === k ? '' : html`<small>${ic('arrow')}richtig: <b>${byI.get(k)}</b></small>`}</div>`)}${scoreBox(ok, n)}${d.explanation ? fb(ok === n, `${ok === n ? 'Richtig! ' : 'Noch nicht ganz. '}${d.explanation}`) : ''}${srcLine(d.source)}`;
+      return html`${head}<p class="taphint anim">${ic('info')}Tippe die Ereignisse der Reihe nach an – zuerst, was am frühesten war.</p>
+        ${tline(n, d.dates, (k) => (st.seq[k] !== undefined ? html`<button type="button" class="tl-card set" data-action="t:slot" data-k="${k}" title="Antippen nimmt den Eintrag wieder herunter">${byI.get(st.seq[k])}</button>` : html`<div class="tl-card empty${k === st.seq.length ? ' next' : ''}"></div>`))}
+        <div class="sortpool tl-pool">${rest.map((it, j) => html`<button type="button" class="sortcard tap anim" style="--i:${j}" data-action="t:tap" data-i="${it.i}">${it.text}</button>`)}</div>
+        <div class="taprow">${st.seq.length ? html`<button type="button" class="btn" data-action="t:clear">${ic('refresh')}Zurücksetzen</button>` : ''}${st.seq.length === n ? html`<button type="button" class="btn primary big" data-action="t:check">${ic('check')}Prüfen</button>` : html`<small class="muted">${st.seq.length} von ${n} gesetzt</small>`}</div>${srcLine(d.source)}`;
+    }
     if (st.done) {
       const byI = new Map(d.items.map((it) => [it.i, it.text])), ok = st.seq.filter((x, i) => x === i).length;
       return html`<div class="qbox anim">${md(d.question)}</div><div class="items">${st.seq.map((x, i) => html`<div class="item anim ${x === i ? 'ok' : 'no'}" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx">${byI.get(x)}</div><span class="imk">${ic(x === i ? 'check' : 'x')}</span>${x === i ? '' : html`<div class="ex">${ic('arrow')}<span>Richtig an dieser Stelle: <b>${byI.get(i)}</b></span></div>`}</div>`)}</div>
@@ -127,6 +158,7 @@ export const order = {
   studentActions: {
     tap(el, c) { const st = c.local.order, i = +el.dataset.i, at = st.seq.indexOf(i); if (st.done) return; if (at >= 0) st.seq.splice(at, 1); else st.seq.push(i); c.render(); },
     clear(el, c) { const st = c.local.order; if (st.done) return; st.seq = []; c.render(); },
+    slot(el, c) { const st = c.local.order; if (st.done) return; st.seq.splice(+el.dataset.k, 1); c.render(); },
     check(el, c) {
       const st = c.local.order, d = c.p.data;
       if (st.done || st.seq.length !== d.items.length) return;
@@ -182,6 +214,58 @@ export const match = {
   },
 };
 
+// ---------- Bild beschriften ----------
+// Bild der Folie mit nummerierten Punkten. src: Adresse des Bildes (oder fertige Grafik als HTML); pin(i) liefert Klasse und Inhalt des Punkts.
+const pinImage = (g, mediaUrl, pins, pin) => {
+  if (!g || !g.src) return html`<div class="lblimg none">${ic('pin')}<span>Noch kein Bild gewählt</span></div>`;
+  const isSvg = g.src.startsWith('lib:') || g.src.startsWith('icon:');
+  return html`<div class="lblimg${isSvg ? ' svg' : ''}"><div class="lblbox">${isSvg ? gfxHtml({ src: g.src }, mediaUrl) : html`<img src="${g.src.startsWith('media:') ? (mediaUrl ? mediaUrl(g.src.slice(6)) : '') : g.src}" alt="" draggable="false">`}
+    ${pins.map((p, i) => { const x = pin(i); return html`<${x.tag || 'span'} class="lpin ${x.cls || ''}" style="left:${p.x}%;top:${p.y}%" ${raw(x.attrs || '')}>${x.text ?? i + 1}</${x.tag || 'span'}>`; })}</div>${g.caption ? html`<div class="lblcap">${g.caption}</div>` : ''}</div>`;
+};
+export const label = {
+  host(s, c) {
+    const q = html`<div class="qbox anim">${md(s.question)}</div>`, sol = !!c.solution;
+    if (c.prefs.eval) return html`${q}<div class="lblgrid"><div>${pinImage(s.graphic, c.mediaUrl, s.labels, () => ({}))}</div><div>${evalPerm(s, c, s.labels.map((l, i) => [html`<b>${i + 1}</b> ${l.text}`, '']), lg('richtig zugeordnet', 'falsch zugeordnet'))}</div></div>${srcLine(s.source)}`;
+    const words = sol ? s.labels.map((l, i) => ({ i, text: l.text })) : mixed(s.labels.map((l, i) => ({ i, text: l.text })), `beamer${s.id}`);
+    return html`${q}<div class="lblgrid anim"><div>${pinImage(s.graphic, c.mediaUrl, s.labels, () => ({ cls: sol ? 'ok' : '' }))}</div>
+      <div class="lblside">${sol ? html`<div class="items">${words.map((w) => html`<div class="item ok"><span class="inr">${w.i + 1}</span><div class="tx">${w.text}</div></div>`)}</div>`
+        : html`<div class="lblwords">${words.map((w, j) => html`<span class="sortcard anim" style="--i:${j}">${w.text}</span>`)}</div><div class="lbllines">${s.labels.map((_, i) => html`<div class="lblline"><span class="inr">${i + 1}</span><i></i></div>`)}</div>`}</div></div>${srcLine(s.source)}`;
+  },
+  student(d, c) {
+    const n = d.pins.length, g = c.p.graphic, st = c.local.label || (c.local.label = d.mine ? { ans: d.mine.slice(), pick: null, done: true } : { ans: Array(n).fill(null), pick: null, done: false });
+    const byI = new Map(d.words.map((w) => [w.i, w.text])), q = html`<div class="qbox anim">${md(d.question)}</div>`;
+    if (st.done) {
+      const ok = st.ans.filter((x, i) => x === i).length;
+      return html`${q}<div class="lblgrid"><div>${pinImage(g, null, d.pins, (i) => ({ cls: st.ans[i] === i ? 'ok' : 'no' }))}</div>
+        <div class="items">${st.ans.map((x, i) => html`<div class="item anim ${x === i ? 'ok' : 'no'}" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx">${byI.get(x)}</div><span class="imk">${ic(x === i ? 'check' : 'x')}</span>${x === i ? '' : html`<div class="ex">${ic('arrow')}<span>Richtig: <b>${byI.get(i)}</b></span></div>`}</div>`)}</div></div>${scoreBox(ok, n)}${srcLine(d.source)}`;
+    }
+    const used = new Set(st.ans.filter((x) => x !== null)), cnt = used.size;
+    return html`${q}<p class="taphint anim">${ic('info')}${st.pick !== null ? html`<b>„${byI.get(st.pick)}“</b> – tippe jetzt den passenden Punkt im Bild an.` : 'Tippe einen Begriff an, dann den passenden Punkt im Bild.'}</p>
+      <div class="lblgrid"><div>${pinImage(g, null, d.pins, (i) => ({ tag: 'button', cls: `tap${st.ans[i] !== null ? ' set' : ''}${st.pick !== null ? ' target' : ''}`, attrs: `type="button" data-action="t:pin" data-i="${i}" aria-label="Punkt ${i + 1}"` }))}</div>
+        <div class="lblside"><div class="lblwords">${d.words.map((w) => html`<button type="button" class="sortcard tap${st.pick === w.i ? ' on' : ''}${used.has(w.i) ? ' used' : ''}" data-action="t:word" data-i="${w.i}">${w.text}</button>`)}</div>
+          <div class="lbllines">${st.ans.map((x, i) => html`<button type="button" class="lblline tap${x !== null ? ' set' : ''}" data-action="t:pin" data-i="${i}"><span class="inr">${i + 1}</span><span class="tx">${x !== null ? byI.get(x) : ''}</span></button>`)}</div></div></div>
+      <div class="taprow">${cnt ? html`<button type="button" class="btn" data-action="t:clear">${ic('refresh')}Zurücksetzen</button>` : ''}${cnt === n ? html`<button type="button" class="btn primary big" data-action="t:check">${ic('check')}Prüfen</button>` : html`<small class="muted">${cnt} von ${n} beschriftet</small>`}</div>${srcLine(d.source)}`;
+  },
+  studentActions: {
+    // Begriff wählen (ein schon gesetzter wird dabei wieder frei)
+    word(el, c) { const st = c.local.label, w = +el.dataset.i; if (st.done) return; const at = st.ans.indexOf(w); if (at >= 0) st.ans[at] = null; st.pick = st.pick === w ? null : w; c.render(); },
+    // Punkt (im Bild oder in der Liste): gewählten Begriff setzen – ohne Auswahl den Punkt wieder leeren
+    pin(el, c) {
+      const st = c.local.label, i = +el.dataset.i;
+      if (st.done) return;
+      if (st.pick === null) { if (st.ans[i] !== null) { st.ans[i] = null; c.render(); } return; }
+      st.ans[i] = st.pick; st.pick = null; c.render();
+    },
+    clear(el, c) { const st = c.local.label; if (st.done) return; st.ans.fill(null); st.pick = null; c.render(); },
+    check(el, c) {
+      const st = c.local.label, d = c.p.data;
+      if (st.done || st.ans.includes(null)) return;
+      st.done = true; st.pick = null; c.render(); c.submit({ answers: st.ans });
+      if (c.log) { const byI = new Map(d.words.map((w) => [w.i, w.text])); st.ans.forEach((x, i) => c.log(`Punkt ${i + 1}`, byI.get(x), x === i)); }
+    },
+  },
+};
+
 // ---------- Kurzantwort ----------
 export const short = {
   host(s, c) {
@@ -229,10 +313,10 @@ function taskBody(s, c) {
     ${nx ? html`<div class="next anim" style="--i:${n + 2}">${ic('arrow')}<span>${nx.type === 'gap' ? 'Danach vergleicht ihr eure Lösungen auf der nächsten Folie' : 'Danach geht es hier weiter'}: <b>${nx.title}</b></span></div>` : ''}`;
 }
 export const task = {
-  host: taskBody,
+  host: (s, c) => html`${timerBar(s, c)}${taskBody(s, c)}`,
   student(d, c) {
     const done = c.local.done ?? d.mine;
-    return html`${taskBody(d, c)}${done ? fb(true, c.board ? 'Erledigt.' : `Erledigt. ${c.p.sync ? 'Warte, bis es vorne weitergeht.' : 'Weiter geht es mit „Weiter“.'}`) : html`<button class="btn primary big" data-action="t:done">${ic('check')}Ich bin fertig</button>`}`;
+    return html`${timerHtml(d.timer)}${taskBody(d, c)}${done ? fb(true, c.board ? 'Erledigt.' : `Erledigt. ${c.p.sync ? 'Warte, bis es vorne weitergeht.' : 'Weiter geht es mit „Weiter“.'}`) : html`<button class="btn primary big" data-action="t:done">${ic('check')}Ich bin fertig</button>`}`;
   },
   studentActions: { done(el, c) { c.local.done = true; c.render(); c.submit({ done: true }); } },
 };

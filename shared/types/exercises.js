@@ -1,19 +1,28 @@
 // Aufgaben mit Selbstkontrolle (mc, truefalse, sort, order, match, short) und Arbeitsauftrag (task)
-import { F, shuffled, fp, okInt, changedAny, changedSlot } from './common.js';
+import { F, shuffled, fp, okInt, changedAny, changedSlot, timerOf, TIMER_FIELD, isPerm } from './common.js';
 import { puzzleOf, puzzleWord, PUZZLE_MIN, PUZZLE_MAX } from '../puzzle.js';
 
+// Multiple Choice: eine richtige Antwort (antippen = abgeben, Antwort ist die Nummer) oder mehrere richtige
+// (auswählen und prüfen, Antwort ist die Liste der gewählten Nummern – richtig ist nur genau die richtige Auswahl).
+export const mcRight = (s) => s.options.map((o, i) => (o.correct ? i : -1)).filter((i) => i >= 0);
+export const mcMulti = (s) => mcRight(s).length > 1;
+export const mcOk = (s, v) => { const r = mcRight(s); return Array.isArray(v) ? v.length === r.length && r.every((i) => v.includes(i)) : r.includes(v); };
 export const mc = {
   type: 'mc', label: 'Multiple Choice', icon: 'vote', group: 'Aufgaben', selfCheck: true, live: true,
-  desc: 'Frage mit 2–6 Antworten, genau eine richtig. Die Klasse bekommt sofort Rückmeldung; vorne gibt es eine Auswertung. Optional mit Diagramm daneben.',
-  fields: [F.title, F.question, { key: 'options', kind: 'choices', label: 'Antworten', min: 2, max: 6, correct: 'one', itemMax: 140 },
+  desc: 'Frage mit 2–6 Antworten; eine oder mehrere sind richtig ("correct": true). Bei mehreren richtigen wählt die Klasse alle passenden aus und prüft dann. Sofort Rückmeldung; vorne gibt es eine Auswertung. Optional mit Diagramm daneben.',
+  fields: [F.title, F.question, { key: 'options', kind: 'choices', label: 'Antworten', min: 2, max: 6, correct: 'any', itemMax: 140 },
     F.explanation, F.chart, F.source, F.notes],
   sample: { type: 'mc', title: 'Wasser-Quiz', question: 'Wie viel Prozent der Erde sind mit Wasser bedeckt?', options: [{ text: 'etwa 30 %', correct: false }, { text: 'etwa 70 %', correct: true }, { text: 'etwa 90 %', correct: false }], explanation: 'Rund 71 % der Erdoberfläche sind von Wasser bedeckt.' },
-  toStudent: (s, ctx) => ({ title: s.title, question: s.question, options: s.options.map((o) => o.text), correct: s.options.findIndex((o) => o.correct), explanation: s.explanation, chart: s.chart, source: s.source, mine: ctx.mine ?? null }),
-  accept: (s, d) => (d && okInt(d.choice, 0, s.options.length - 1) ? d.choice : null),
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, options: s.options.map((o) => o.text), correct: s.options.findIndex((o) => o.correct), right: mcRight(s), multi: mcMulti(s), explanation: s.explanation, chart: s.chart, source: s.source, mine: ctx.mine ?? null }),
+  accept(s, d) {
+    if (!mcMulti(s)) return d && okInt(d.choice, 0, s.options.length - 1) ? d.choice : null;
+    const c = d && Array.isArray(d.choices) && d.choices.length <= 24 && d.choices.every((i) => okInt(i, 0, s.options.length - 1)) ? [...new Set(d.choices)].sort((a, b) => a - b) : [];
+    return c.length ? c : null;
+  },
   aggregate(s, subs) {
-    const v = Object.values(subs), counts = {}, ci = s.options.findIndex((o) => o.correct);
-    v.forEach((c) => { counts[c] = (counts[c] || 0) + 1; });
-    return { counts, n: v.length, done: v.length, ok: v.filter((c) => c === ci).length, total: v.length };
+    const v = Object.values(subs), counts = {};
+    v.forEach((c) => (Array.isArray(c) ? c : [c]).forEach((i) => { counts[i] = (counts[i] || 0) + 1; }));
+    return { counts, n: v.length, done: v.length, ok: v.filter((c) => mcOk(s, c)).length, total: v.length };
   },
   changes: changedAny,
   fingerprint: (s) => fp(s.options),
@@ -91,7 +100,6 @@ export function mixed(arr, seed) {
   const a = shuffled(arr, seed);
   return arr.length > 1 && a.every((x, i) => x === arr[i]) ? [...a.slice(1), a[0]] : a;
 }
-const isPerm = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => okInt(x, 0, n - 1)) && new Set(v).size === n;
 // Antwort = Anordnung [Index …]; richtig ist jede Stelle i mit v[i] === i
 function permAgg(n, subs) {
   const items = Array.from({ length: n }, () => ({ right: 0, n: 0 }));
@@ -106,12 +114,15 @@ function permAgg(n, subs) {
 
 export const order = {
   type: 'order', label: 'Reihenfolge', icon: 'list', group: 'Aufgaben', selfCheck: true, live: true,
-  desc: '3–8 Einträge (Schritte, Ereignisse, Sätze) in die richtige Reihenfolge bringen. "items" steht in der RICHTIGEN Reihenfolge; die App mischt sie für die Klasse. Passt zu Abläufen, Zeitleisten, Versuchsschritten, Größenvergleichen.',
+  desc: '3–8 Einträge (Schritte, Ereignisse, Sätze) in die richtige Reihenfolge bringen. "items" steht in der RICHTIGEN Reihenfolge; die App mischt sie für die Klasse. Passt zu Abläufen, Versuchsschritten, Größenvergleichen. Mit "timeline": true erscheint die Aufgabe als Zeitstrahl (z. B. Geschichte); "dates" nennt dann je Eintrag die Beschriftung der Stelle (Jahreszahl, Epoche), in derselben Reihenfolge wie "items".',
   fields: [F.title, F.question,
     { key: 'items', kind: 'strlist', label: 'Einträge in der richtigen Reihenfolge', min: 3, max: 8, itemMax: 120 },
+    { key: 'timeline', kind: 'bool', label: 'Als Zeitstrahl darstellen', default: false },
+    { key: 'dates', kind: 'strlist', label: 'Zeitstrahl: Beschriftung je Stelle (z. B. Jahreszahlen – in derselben Reihenfolge wie die Einträge)', max: 8, itemMax: 24, optional: true },
     F.explanation, F.source, F.notes],
   sample: { type: 'order', title: 'Der Weg des Wassers', question: 'Bringe die Schritte in die richtige Reihenfolge.', items: ['Die Sonne erwärmt das Wasser.', 'Das Wasser verdunstet.', 'Es bilden sich Wolken.', 'Es regnet.'], explanation: 'Wärme lässt Wasser verdunsten; in der Höhe kühlt der Dampf ab und wird zu Tropfen.' },
-  toStudent: (s, ctx) => ({ title: s.title, question: s.question, items: mixed(s.items.map((text, i) => ({ i, text })), (ctx.cid || '') + s.id), explanation: s.explanation, source: s.source, mine: ctx.mine ?? null }),
+  repair(s, r, p) { if (s.dates && s.dates.length !== s.items.length) { r.note(`${p}: Die Beschriftungen des Zeitstrahls passen nicht zur Anzahl der Einträge – entfernt`); delete s.dates; } if (!s.timeline) delete s.dates; },
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, items: mixed(s.items.map((text, i) => ({ i, text })), (ctx.cid || '') + s.id), timeline: !!s.timeline, dates: s.dates || null, explanation: s.explanation, source: s.source, mine: ctx.mine ?? null }),
   accept: (s, d) => (d && isPerm(d.order, s.items.length) ? d.order.slice() : null),
   aggregate: (s, subs) => permAgg(s.items.length, subs),
   fingerprint: (s) => fp(s.items),
@@ -131,6 +142,25 @@ export const match = {
   accept: (s, d) => (d && isPerm(d.answers, s.pairs.length) ? d.answers.slice() : null),
   aggregate: (s, subs) => permAgg(s.pairs.length, subs),
   fingerprint: (s) => fp(s.pairs),
+};
+
+// ---------- Bild beschriften ----------
+// Das Bild ist die Grafik der Folie (graphic); darauf liegen nummerierte Punkte. Antwort wie bei „Paare verbinden“:
+// answers[Punkt] = Nummer des gewählten Begriffs; richtig ist answers[i] === i.
+export const label = {
+  type: 'label', label: 'Bild beschriften', icon: 'pin', group: 'Aufgaben', selfCheck: true, live: true, ownGraphic: true,
+  desc: 'Ein Bild (Abbildung, Karte, Skizze, Foto) mit 2–12 nummerierten Punkten; die Klasse ordnet jedem Punkt den richtigen Begriff zu. "labels": die Begriffe ({"text": …}). Bild und Position der Punkte legt die Lehrkraft im Editor fest – die Folie ist bis dahin ein Platzhalter. Nur verwenden, wenn die Lehrkraft ein passendes Bild hat oder sucht.',
+  fields: [F.title, F.question,
+    { key: 'labels', kind: 'pins', label: 'Begriffe und ihre Punkte im Bild', min: 2, max: 12, itemMax: 40 },
+    F.source, F.notes],
+  sample: { type: 'label', title: 'Der Wasserkreislauf im Bild', question: 'Ordne die Begriffe den Punkten im Bild zu.', labels: [{ text: 'Verdunstung', x: 30, y: 62 }, { text: 'Wolken', x: 55, y: 20 }, { text: 'Niederschlag', x: 78, y: 45 }] },
+  fresh: { title: 'Bild beschriften', question: 'Ordne die Begriffe den Punkten im Bild zu.', labels: [{ text: 'Begriff 1', x: 35, y: 45 }, { text: 'Begriff 2', x: 65, y: 55 }] },
+  todo: (s) => (!s.graphic || !s.graphic.src ? 'Bild fehlt' : ''),
+  repair(s, r, p) { if (!s.graphic || !s.graphic.src) r.note(`${p}: Platzhalter für „Bild beschriften“ – bitte im Editor ein Bild wählen und die Punkte setzen`); },
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, pins: s.labels.map((l) => ({ x: l.x, y: l.y })), words: mixed(s.labels.map((l, i) => ({ i, text: l.text })), (ctx.cid || '') + s.id), source: s.source, mine: ctx.mine ?? null }),
+  accept: (s, d) => (d && isPerm(d.answers, s.labels.length) ? d.answers.slice() : null),
+  aggregate: (s, subs) => permAgg(s.labels.length, subs),
+  fingerprint: (s) => fp(s.labels.map((l) => l.text)),
 };
 
 // Kurzantwort vergleichen: Groß-/Kleinschreibung, Leerzeichen, Schlusspunkt und Komma/Punkt in Zahlen sind egal
@@ -220,10 +250,10 @@ export const task = {
       { key: 'page', kind: 'text', label: 'Seite', max: 20, optional: true },
       { key: 'form', kind: 'text', label: 'Sozialform (allein, zu zweit, in der Gruppe, ins Heft …)', max: 40, optional: true },
       { key: 'text', kind: 'textarea', label: 'Auftrag (Zeilen mit „a) …“ werden Schritte)', max: 500, required: true }] },
-    { key: 'note', kind: 'textarea', label: 'Hinweis', max: 240, optional: true }, F.notes],
+    { key: 'note', kind: 'textarea', label: 'Hinweis', max: 240, optional: true }, TIMER_FIELD, F.notes],
   sample: { type: 'task', title: 'Zuerst im Heft', pages: 'Heft', tasks: [{ label: 'A1', form: 'allein, dann zu zweit', text: 'a) Notiere drei Orte, an denen du Wasser verbrauchst.\nb) Vergleicht zu zweit.' }] },
-  toStudent: (s, ctx) => ({ title: s.title, pages: s.pages, tasks: s.tasks, note: s.note, mine: ctx.mine ?? null }),
+  toStudent: (s, ctx) => ({ title: s.title, pages: s.pages, tasks: s.tasks, note: s.note, timer: timerOf(ctx), mine: ctx.mine ?? null }),
   accept: (s, d) => (d && d.done === true ? true : null),
-  aggregate: (s, subs) => ({ done: Object.keys(subs).length }),
+  aggregate: (s, subs, ctx) => ({ done: Object.keys(subs).length, timer: timerOf(ctx) }),
   fingerprint: () => 'task',
 };

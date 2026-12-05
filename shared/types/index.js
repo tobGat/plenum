@@ -1,10 +1,10 @@
 // Registry aller Folientypen (Datenteil; Darstellung in public/js/types/)
 import { title, info, video, web, gap, lab, summary, sources } from './content.js';
-import { mc, truefalse, sort, order, match, short, puzzle, task } from './exercises.js';
-import { poll, scale, wordcloud, open } from './live.js';
+import { mc, truefalse, sort, order, match, label, short, puzzle, task } from './exercises.js';
+import { poll, rank, scale, wordcloud, open, ask } from './live.js';
 import { quiz, leaderboard } from './quiz.js';
 
-export const TYPE_LIST = [title, info, video, mc, truefalse, sort, order, match, short, gap, puzzle, task, web, poll, scale, wordcloud, open, quiz, leaderboard, lab, summary, sources];
+export const TYPE_LIST = [title, info, video, mc, truefalse, sort, order, match, label, short, gap, puzzle, task, web, poll, rank, scale, wordcloud, open, ask, quiz, leaderboard, lab, summary, sources];
 export const TYPES = Object.fromEntries(TYPE_LIST.map((t) => [t.type, t]));
 export const GROUPS = ['Inhalt', 'Aufgaben', 'Live'];
 // Aufgaben mit richtig/falsch: SELF_TYPES haben vorne eine Auswertung zum Umschalten; CHECK_TYPES zählen für die Ergebnisse je Kind
@@ -27,6 +27,9 @@ export const SYNONYMS = {
   lueckentext: 'gap', lückentext: 'gap', fill: 'gap', cloze: 'gap', fill_in: 'gap',
   arbeitsauftrag: 'task', auftrag: 'task', book: 'task', buch: 'task', assignment: 'task',
   umfrage: 'poll', abstimmung: 'poll', vote: 'poll', survey: 'poll',
+  bild_beschriften: 'label', beschriften: 'label', beschriftung: 'label', hotspot: 'label', hotspots: 'label', labeling: 'label',
+  fragen: 'ask', fragen_der_klasse: 'ask', fragerunde: 'ask', questions: 'ask', qa: 'ask', q_and_a: 'ask',
+  rangfolge: 'rank', ranking_umfrage: 'rank', priorisieren: 'rank', prioritaeten: 'rank', reihung: 'rank', zeitstrahl: 'order', zeitleiste: 'order', timeline: 'order',
   skala: 'scale', bewertung: 'scale', rating: 'scale', likert: 'scale',
   wortwolke: 'wordcloud', word_cloud: 'wordcloud', wordcloud: 'wordcloud', woerterwolke: 'wordcloud',
   offen: 'open', offene_frage: 'open', open_ended: 'open', freitext: 'open', openended: 'open',

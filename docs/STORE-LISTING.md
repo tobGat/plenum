@@ -28,7 +28,8 @@ Jede Antwort zählt, auch die der Stillen. Eine Abstimmung zeigt, wie die Klasse
 EINE STUNDE MIT PLENUM
 • Einstieg: Wortwolke oder Umfrage holt das Vorwissen ab
 • Erarbeitung: Info-Folien, Arbeitsaufträge mit „Ich bin fertig“, Aufgaben zur Selbstkontrolle – oder die Klasse arbeitet auf einer Website wie Scratch, die du auf einer Folie verlinkst
-• Sicherung: Multiple Choice, Richtig/Falsch, Zuordnen und Lückentext mit Ziehen und Ablegen
+• Sicherung: Multiple Choice (auch mit mehreren richtigen Antworten), Richtig/Falsch, Zuordnen, Zeitstrahl, Bild beschriften und Lückentext mit Ziehen und Ablegen
+• Fragen der Klasse sammeln und gewichten, Rangfolgen abstimmen, Timer für Arbeitsphasen
 • Austausch: Skalen und offene Antworten, die erst nach deiner Freigabe erscheinen
 • Abschluss: Quiz mit Countdown und Rangliste, Zusammenfassung
 
@@ -46,7 +47,7 @@ LIVE-ERGEBNISSE
 Umfragen erscheinen als animierte Säulen-, Balken- oder Kreisdiagramme, auf Wunsch mit Vergleichswerten (zum Beispiel „Österreich“) oder als Experiment mit zwei Fassungen derselben Frage. Wortwolken bauen sich live auf, Skalen zeigen Mittelwert und Verteilung. Ein Diagramm-Labor macht sichtbar, wie Darstellungen täuschen können.
 
 IN WENIGEN MINUTEN VORBEREITET
-Im Editor baust du Lektionen aus 22 Folientypen – mit Live-Vorschau, Abschnitten, Diagrammdaten als Tabelle und Rückgängig. Oder du lässt einen KI-Chat deiner Wahl die Stunde vorbereiten, auf Wunsch passend zu eigenen Arbeitsblättern oder Unterlagen, die du im Chat anhängst: Plenum schreibt den Auftrag (Prompt), prüft und repariert die Antwort und zeigt dir vor dem Übernehmen, was neu ist. Plenum selbst sendet dabei nichts ins Internet.
+Im Editor baust du Lektionen aus 25 Folientypen – mit Live-Vorschau, Abschnitten, Diagrammdaten als Tabelle und Rückgängig. Oder du lässt einen KI-Chat deiner Wahl die Stunde vorbereiten, auf Wunsch passend zu eigenen Arbeitsblättern oder Unterlagen, die du im Chat anhängst: Plenum schreibt den Auftrag (Prompt), prüft und repariert die Antwort und zeigt dir vor dem Übernehmen, was neu ist. Plenum selbst sendet dabei nichts ins Internet.
 
 DESIGNS UND GRAFIKEN
 Neun Präsentationsdesigns – Standard, Klar, Nacht, Aurora, Tafel, Papier, Bunt, Blaupause und Kontrast – gelten am Beamer und auf den Geräten der Klasse. Die Titelfolie bekommt Motiv und Aufbau nach Wahl. Jede Folie kann eine Grafik tragen: eine der rund 40 mitgelieferten Illustrationen, ein Symbol, ein eigenes Bild – oder ein freies Bild aus Wikimedia Commons oder Openverse, das du direkt in Plenum suchst; Urheber und Lizenz stehen automatisch darunter.
@@ -79,7 +80,7 @@ Erste Veröffentlichung.
 8. Lückentext mit Ziehen und Ablegen aus einem Wortkasten
 9. Arbeitsaufträge mit „Ich bin fertig“ – du siehst, wie weit die Klasse ist
 10. Alle folgen der Folie vorne – oder arbeiten im eigenen Tempo
-11. Editor mit 22 Folientypen und Live-Vorschau
+11. Editor mit 25 Folientypen und Live-Vorschau
 12. Lektionen mit einem KI-Chat deiner Wahl erstellen und überarbeiten – auch passend zu eigenen Arbeitsblättern
 13. Neun Designs, rund 40 Illustrationen, eigene Bilder und Bildsuche in Wikimedia Commons und Openverse – mit Quellenangabe
 14. Stände speichern und in der nächsten Stunde weitermachen
@@ -120,7 +121,7 @@ Empfohlene Reihenfolge mit Bildunterschriften (je ≤ 200 Zeichen):
 5. Lückentext mit Wortkasten – „Wörter in die Lücken ziehen und selbst prüfen.“
 6. Quiz mit Auflösung und Rangliste – „Wiederholen mit Spannung.“
 7. Beitreten: Link und QR-Code – „In Sekunden dabei.“
-8. Editor mit Vorschau – „Lektionen aus 22 Folientypen bauen.“
+8. Editor mit Vorschau – „Lektionen aus 25 Folientypen bauen.“
 9. „Mit KI erstellen“ – „Die Stunde mit einem KI-Chat deiner Wahl vorbereiten.“
 10. Designs – „Neun Präsentationsdesigns für Beamer und Geräte.“
 

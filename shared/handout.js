@@ -123,6 +123,7 @@ export function worksheetOf(lesson) {
     else if ((s.type === 'mc' || s.type === 'quiz') && (s.options || []).length) blocks.push({ kind: 'wmc', heading: s.question || s.title, options: s.options.map((o) => ({ text: o.text, correct: !!o.correct })) });
     else if (s.type === 'order' && (s.items || []).length) blocks.push({ kind: 'worder', heading: s.question || s.title, items: mixedAz(s.items.map((text, i) => ({ text, pos: i + 1 })), (x) => x.text) });
     else if (s.type === 'match' && (s.pairs || []).length) blocks.push({ kind: 'wmatch', heading: s.question || s.title, left: s.pairs.map((x) => x.left), right: mixedAz(s.pairs.map((x, i) => ({ text: x.right, i })), (x) => x.text) });
+    else if (s.type === 'label' && (s.labels || []).length && s.graphic && s.graphic.src) blocks.push({ kind: 'wlabel', heading: s.question || s.title, image: s.graphic.src, pins: s.labels.map((l) => ({ x: l.x, y: l.y, text: l.text })), bank: s.labels.map((l) => l.text).sort(de) });
     else if (s.type === 'short' && (s.answers || []).length) blocks.push({ kind: 'wshort', heading: s.question || s.title, tip: one(s.hint, 160), answer: s.answers[0] });
     else if (s.type === 'puzzle' && (s.words || []).length) { const pz = puzzleOf(s); if ((pz.cw ? pz.cw.entries : pz.ws.placed).length) blocks.push({ kind: 'wpuzzle', heading: s.question || (pz.ws ? 'Finde die Wörter im Buchstabenfeld.' : 'Löse das Kreuzworträtsel.'), hide: !!s.hide, pz }); }
     else if (s.type === 'open' && (s.question || s.title)) blocks.push({ kind: 'wopen', heading: s.question || s.title });
@@ -140,7 +141,7 @@ export function worksheetOf(lesson) {
 // Die Aufgaben sind in der Reihenfolge des Blatts neu nummeriert; die erste jeder Gruppe trägt „first“ (davor die Trennzeile „Übungen“).
 // Ohne Aufgaben bleibt es das Merkblatt.
 // draft: Das Merkblatt ist ein Entwurf aus den Folien – Blöcke, die aus Aufgaben-Folien stammen, entfallen (sie würden die Lösungen verraten).
-const TASK_TYPES = ['gap', 'sort', 'truefalse', 'mc', 'quiz', 'open', 'order', 'match', 'short', 'puzzle'];
+const TASK_TYPES = ['gap', 'sort', 'truefalse', 'mc', 'quiz', 'open', 'order', 'match', 'short', 'puzzle', 'label'];
 const STOP = new Set('aber alle allem allen aller alles also andere anderen auch beim bist dann dass dein deine deinem deinen deiner denn dies diese diesem diesen dieser dieses doch dort durch eine einem einen einer eines etwas euch eure fast ganz gibt habe haben hast hier immer jede jedem jeden jeder jedes jetzt kann kein keine keinem keinen keiner mehr meist mich nach nicht noch oder ohne sehr sein seine seinem seinen seiner sich sind soll über unter viel viele vom wann warum was weil welche welchem welchen welcher welches wenn wer werden wie wieder wird wird wurde wurden zum zur zwei zwischen richtig falsch frage aufgabe ordne finde löse bringe verbinde kreuze wähle passt gehört folgende folgenden richtige richtigen stimmt'.split(' '));
 // Wörter eines Textes: klein, ohne Füllwörter, grob auf den Wortstamm gekürzt
 const stems = (text) => new Set(String(text || '').toLowerCase().replace(/\[\[|\]\]|\*\*/g, ' ').split(/[^a-zäöüß]+/).filter((w) => w.length >= 4 && !STOP.has(w)).map((w) => w.slice(0, 6)));

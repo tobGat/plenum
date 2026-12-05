@@ -25,7 +25,7 @@ function figureOf(b, lesson, mediaUrl, big = false) {
 }
 // Aufgaben des Arbeitsblatts. solved = Lösungsblatt (ausgefüllt)
 const BOX = (on) => html`<span class="mk-box${on ? ' on' : ''}">${on ? '✕' : ''}</span>`;
-function taskHtml(b, solved) {
+function taskHtml(b, solved, mediaUrl = () => '') {
   const h = html`${b.first && !b._contd ? html`<div class="mk-sep"><span>Übungen</span></div>` : ''}<h2><span class="mk-nr">${b.nr}</span>${b.heading || 'Aufgabe'}${b._contd ? ' (Fortsetzung)' : ''}</h2>`;
   if (b.kind === 'wgap') {
     const gaps = (line) => raw(String(html`${line}`).replace(/\[\[([^\]]+)\]\]/g, (m, a) => { const w = a.split('|')[0].trim(); return solved ? `<span class="mk-gap on">${w}</span>` : `<span class="mk-gap" style="min-width:${Math.max(5, Math.min(22, w.length + 3))}ch"></span>`; }));
@@ -36,8 +36,15 @@ function taskHtml(b, solved) {
     return html`<section class="mk-b mk-task mk-wsort">${h}${solved ? '' : html`<p class="mk-bank"><b>Ordne zu:</b> ${pool.map((w) => html`<span>${w}</span>`)}</p>`}
       <table class="mk-tab"><thead><tr>${b.cats.map((c) => html`<th>${c.name}</th>`)}</tr></thead><tbody>${Array.from({ length: rows }, (_, r) => html`<tr>${b.cats.map((c) => html`<td>${solved ? c.items[r] || '' : ''}</td>`)}</tr>`)}</tbody></table></section>`;
   }
+  if (b.kind === 'wlabel') { // Bild mit nummerierten Punkten, daneben Zeilen zum Beschriften
+    const src = b.image.startsWith('media:') ? mediaUrl(b.image.slice(6)) : b.image.startsWith('lib:') || b.image.startsWith('icon:') ? '' : b.image;
+    const drawn = b.image.startsWith('lib:') ? raw(libSvg(b.image.slice(4), { bg: true })) : b.image.startsWith('icon:') ? raw(iconGfx(b.image.slice(5))) : '';
+    return html`<section class="mk-b mk-task mk-wlabel">${h}${solved ? '' : html`<p class="mk-bank"><b>Begriffe:</b> ${b.bank.map((w) => html`<span>${w}</span>`)}</p>`}
+      <div class="mk-lbl"><div class="mk-lblimg">${src ? html`<img src="${src}" alt="">` : drawn}${b.pins.map((p, i) => html`<span class="mk-pin" style="left:${p.x}%;top:${p.y}%">${i + 1}</span>`)}</div>
+        <ol class="mk-lbllines">${b.pins.map((p, i) => html`<li><span class="mk-pin st">${i + 1}</span><span class="mk-lblline${solved ? ' on' : ''}">${solved ? p.text : ''}</span></li>`)}</ol></div></section>`;
+  }
   if (b.kind === 'wtf') return html`<section class="mk-b mk-task mk-wtf">${h}<table class="mk-tf"><thead><tr><th></th><th>${b.labels[0]}</th><th>${b.labels[1]}</th></tr></thead><tbody>${(b.items || []).map((x) => html`<tr><td>${md(x.text)}</td><td>${BOX(solved && x.correct)}</td><td>${BOX(solved && !x.correct)}</td></tr>`)}</tbody></table></section>`;
-  if (b.kind === 'wmc') return html`<section class="mk-b mk-task mk-wmc">${h}<ul class="mk-opts">${(b.options || []).map((o) => html`<li>${BOX(solved && o.correct)}<span>${md(o.text)}</span></li>`)}</ul></section>`;
+  if (b.kind === 'wmc') return html`<section class="mk-b mk-task mk-wmc">${h}${(b.options || []).filter((o) => o.correct).length > 1 ? html`<p class="mk-tip">Mehrere Antworten sind richtig – kreuze alle an.</p>` : ''}<ul class="mk-opts">${(b.options || []).map((o) => html`<li>${BOX(solved && o.correct)}<span>${md(o.text)}</span></li>`)}</ul></section>`;
   if (b.kind === 'worder') return html`<section class="mk-b mk-task mk-worder">${h}${b._contd ? '' : html`<p class="mk-tip">Nummeriere in der richtigen Reihenfolge.</p>`}${(b.items || []).map((x) => html`<div class="mk-ordrow"><span class="mk-box num${solved ? ' on' : ''}">${solved ? x.pos : ''}</span><span>${md(x.text)}</span></div>`)}</section>`;
   if (b.kind === 'wmatch') {
     // Links die Begriffe mit einem Kästchen, rechts die Erklärungen mit Buchstaben – Begriff und Erklärung einer Zeile stehen auf gleicher Höhe
@@ -62,7 +69,7 @@ function taskHtml(b, solved) {
   return html`<section class="mk-b mk-task mk-wopen">${h}<div class="mk-lines"></div></section>`;
 }
 function blockHtml(b, lesson, mediaUrl, solved) {
-  if (b.kind && b.kind[0] === 'w') return taskHtml(b, solved);
+  if (b.kind && b.kind[0] === 'w') return taskHtml(b, solved, mediaUrl);
   const h = b.heading ? html`<h2>${b.heading}</h2>` : '';
   if (b.kind === 'image') { const f = figureOf(b, lesson, mediaUrl, true); return f ? html`<section class="mk-b mk-image">${h}${f}</section>` : ''; }
   const fig = figureOf(b, lesson, mediaUrl);

@@ -54,11 +54,19 @@ export function normField(f, v, r, p) {
       a.forEach((o) => { if (o.text.length > im) { r.note(`${p}: Antwort gekürzt`); o.text = o.text.slice(0, im - 1) + '…'; } });
       if (f.max && a.length > f.max) { r.note(`${p}: auf ${f.max} Antworten begrenzt`); a = a.slice(0, f.max); }
       if (f.min && a.length < f.min) r.error(`${p}: mindestens ${f.min} Antworten nötig`);
+      if (f.correct === 'any' && a.length && !a.some((o) => o.correct)) r.error(`${p}: keine richtige Antwort markiert`);
       if (f.correct === 'one') {
         const n = a.filter((o) => o.correct).length;
         if (n === 0 && a.length) r.error(`${p}: keine richtige Antwort markiert`);
         if (n > 1) { r.note(`${p}: mehrere richtige Antworten – nur die erste bleibt richtig`); let seen = false; a.forEach((o) => { if (o.correct) { if (seen) o.correct = false; seen = true; } }); }
       }
+      return a;
+    }
+    case 'pins': { // Beschriftungen mit Position auf dem Bild (x, y in Prozent)
+      const pc = (n, d) => { const x = toNum(n); return Number.isFinite(x) ? Math.max(2, Math.min(98, Math.round(x * 10) / 10)) : d; };
+      let a = asArr(v).map((x) => (isObj(x) ? x : { text: x })).map((x, i, all) => ({ text: str(x.text ?? x.label ?? x.name).replace(/\s+/g, ' ').trim().slice(0, f.itemMax || 40), x: pc(x.x, Math.round(((i + 1) / (all.length + 1)) * 100)), y: pc(x.y, 50) })).filter((x) => x.text || f.keepEmpty);
+      if (f.max && a.length > f.max) { r.note(`${p}: „${label}“ auf ${f.max} Einträge begrenzt`); a = a.slice(0, f.max); }
+      if (f.min && a.length < f.min) r.error(`${p}: „${label}“ braucht mindestens ${f.min} Einträge`);
       return a;
     }
     case 'chart':
@@ -108,9 +116,10 @@ export function describeField(f) {
     case 'select': return f.options.length > 12 && f.options[0].value === '' ? `Symbolname wie bei „icon“ oben oder weglassen${opt}` : `einer von: ${f.options.filter((o) => o.value !== '').map((o) => JSON.stringify(o.value)).join(', ')}${f.options[0].value === '' ? ' (oder weglassen)' : ''}${opt}`;
     case 'strlist': return `Liste von Texten, ${f.min || 0}–${f.max || 'n'} Einträge${opt}`;
     case 'objlist': return `Liste (${f.min || 0}–${f.max || 'n'}) von Objekten {${f.fields.map((x) => `${x.key}: ${describeField(x)}`).join('; ')}}${opt}`;
-    case 'choices': return `Liste (${f.min}–${f.max}) von {"text": Text, "correct": true/false}${f.correct === 'one' ? ', genau eine richtig' : ''}${opt}`;
+    case 'choices': return `Liste (${f.min}–${f.max}) von {"text": Text, "correct": true/false}${f.correct === 'one' ? ', genau eine richtig' : f.correct === 'any' ? ', mindestens eine richtig (mehrere möglich)' : ''}${opt}`;
     case 'chart': return `Diagramm {"type": "bar"|"hbar"|"pie"|"line", "title", "labels": [...], "series": [{"name", "values": [Zahlen]}], "unit", "source"}${opt}`;
     case 'numlist': return `Liste von Zahlen${opt}`;
+    case 'pins': return `Liste (${f.min}–${f.max}) von {"text": Begriff} – die Position im Bild setzt die Lehrkraft im Editor${opt}`;
     default: return f.kind;
   }
 }

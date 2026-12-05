@@ -349,3 +349,11 @@ body.preview{overflow:hidden}
 .gcrop p{display:flex;gap:8px;align-items:flex-start;margin:8px 0 0}.gcrop p .ic{flex:none;margin-top:2px}
 
 .flinks{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0}.flinks .ic{flex:none;margin-top:2px}.flinks code{font-size:.92em;overflow-wrap:anywhere}
+
+/* „Bild beschriften“: Punkte auf dem Bild setzen */
+.pinedit{margin:4px 0 6px;text-align:center}.pinedit .lblbox{position:relative;display:inline-block;max-width:100%;line-height:0;border-radius:12px;overflow:hidden;border:1px solid var(--line);touch-action:none}
+.pinedit .lblbox img{display:block;max-width:100%;max-height:300px;width:auto;height:auto;pointer-events:none;user-select:none}.pinedit .lblbox .sfig{margin:0;width:260px;pointer-events:none}.pinedit .lblbox .sfig svg{display:block;width:100%;height:auto}
+.pinedit .lpin{position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;min-width:28px;height:28px;padding:0 5px;border-radius:999px;border:3px solid #fff;background:var(--c);color:#fff;font:800 14px/1 var(--head);box-shadow:0 2px 8px rgba(15,23,42,.5);cursor:grab;touch-action:none;user-select:none}
+.pinedit .lpin.moving{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
+.pinhint{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px}.pinhint .ic{flex:none;margin-top:2px}
+.pinnr{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font:800 13px/1 var(--head)}

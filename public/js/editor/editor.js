@@ -27,17 +27,20 @@ const SHORT = {
   lab: 'Diagramm zum Verstellen – y-Achse (auch als genaue Zahl), Zeitraum, einzelne Werte, Säulen oder Linie, Farbe und Form: zeigt, wie Darstellungen täuschen können.',
   summary: 'Überblick in Kacheln zum Abschluss.',
   sources: 'Liste der verwendeten Quellen mit Links.',
-  mc: 'Eine richtige Antwort; die Klasse bekommt sofort Rückmeldung, vorne gibt es eine Auswertung.',
+  mc: 'Eine oder mehrere richtige Antworten; die Klasse bekommt sofort Rückmeldung, vorne gibt es eine Auswertung.',
   truefalse: 'Aussagen als richtig oder falsch beurteilen – auch mit eigenen Knopf-Beschriftungen.',
   sort: 'Begriffe in 2–4 Kategorien einordnen; die App mischt sie für die Klasse.',
-  order: 'Schritte oder Ereignisse in die richtige Reihenfolge bringen; die App mischt sie für die Klasse.',
+  order: 'Schritte oder Ereignisse in die richtige Reihenfolge bringen – als Liste oder als Zeitstrahl mit Jahreszahlen; die App mischt sie für die Klasse.',
   match: 'Paare verbinden, die zusammengehören – z. B. Begriff und Erklärung.',
   short: 'Frage mit einer kurzen, eindeutigen Antwort zum Eintippen (Wort, Zahl, Ergebnis).',
   puzzle: 'Kreuzworträtsel oder Wortsuche aus den Fachbegriffen der Stunde – Plenum baut das Gitter selbst.',
   gap: 'Lückentext mit [[Lösung]] oder [[Lösung|Alternative]]; die Lücken werden vorne aufgedeckt.',
-  task: 'Auftrag fürs Heft oder Buch; die Klasse meldet „Ich bin fertig“.',
+  task: 'Auftrag fürs Heft oder Buch; die Klasse meldet „Ich bin fertig“. Auf Wunsch mit Timer am Beamer und auf den Geräten.',
   web: 'Die Klasse arbeitet auf einer Website (z. B. Scratch): Die Geräte zeigen den Auftrag und öffnen die Seite – in einem neuen Tab oder direkt in der Folie.',
   video: 'Verlinktes Video am Beamer mit Beobachtungsaufträgen auf den Geräten der Klasse.',
+  label: 'Ein Bild mit nummerierten Punkten: Die Klasse ordnet jedem Punkt den richtigen Begriff zu. Bild wählen, Punkte an ihre Stelle ziehen.',
+  ask: 'Die Klasse stellt Fragen und unterstützt die Fragen der anderen; vorne stehen die wichtigsten oben – erst nach deiner Freigabe.',
+  rank: 'Die Klasse bringt Möglichkeiten in ihre Reihenfolge; vorne entsteht die Rangfolge der Klasse – ohne Richtig oder Falsch.',
   poll: 'Abstimmung als Live-Diagramm – mit Vergleichswerten oder als Split-Experiment (zwei Fassungen der Frage).',
   scale: 'Aussagen auf einer Skala bewerten; vorne Mittelwert und Verteilung.',
   wordcloud: 'Begriffe der Klasse als animierte Wortwolke.',
@@ -62,13 +65,14 @@ function setAt(obj, p, v) {
 function blank(f) {
   if (f.kind === 'objlist') return Object.fromEntries(f.fields.map((x) => [x.key, blankValue(x)]));
   if (f.kind === 'choices') return { text: '', correct: false };
+  if (f.kind === 'pins') return { text: '', x: 50, y: 50 };
   return '';
 }
 function blankValue(f) {
   if (f.kind === 'bool') return !!f.default;
   if (f.kind === 'int') return f.default ?? f.min ?? 0;
   if (f.kind === 'select') return f.default ?? f.options[0].value;
-  if (f.kind === 'strlist' || f.kind === 'objlist' || f.kind === 'choices') return Array.from({ length: f.min || 0 }, () => blank(f));
+  if (f.kind === 'strlist' || f.kind === 'objlist' || f.kind === 'choices' || f.kind === 'pins') return Array.from({ length: f.min || 0 }, () => blank(f));
   return f.default ?? '';
 }
 const newChart = () => ({ type: 'bar', title: '', labels: ['A', 'B', 'C'], series: [{ name: 'Werte', values: [3, 5, 2] }], unit: '', source: '' });
@@ -331,8 +335,16 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
         if (f.key === 'icon') { const auto = f.options[0].value === '' && !v; return html`<div class="fl fl-inline"><span class="fl-l">${f.label}</span><button type="button" class="iconpick${auto ? ' auto' : ''}" data-action="pickIcon" data-f="${path}" title="Symbol wählen">${ic(auto ? 'sparkles' : v || f.default || 'star')}</button>${auto ? html`<small class="muted">automatisch – passend zum Text</small>` : ''}</div>`; }
         return html`<label class="fl">${lab}<select class="field" data-f="${path}" data-k="select">${f.options.map((o) => html`<option value="${o.value}" ${o.value === v ? 'selected' : ''}>${o.label}</option>`)}</select></label>`;
       case 'strlist': return listField(f, v || [], path, (x, p, i) => html`<input class="field" data-f="${p}" data-k="text" value="${x}" maxlength="${f.itemMax || 200}" aria-label="${f.label} ${i + 1}">`);
-      case 'choices': return listField(f, v || [], path, (x, p, i) => html`<label class="corr" title="Als richtige Antwort markieren"><input type="radio" name="r-${path}" data-f="${path}" data-k="correct" data-i="${i}" ${x.correct ? 'checked' : ''} aria-label="Antwort ${i + 1} ist richtig"><span>${ic('check')}</span></label><input class="field" data-f="${p}.text" data-k="text" value="${x.text}" maxlength="${f.itemMax || 140}" placeholder="Antwort ${i + 1}">`);
+      case 'choices': return listField(f, v || [], path, (x, p, i) => html`<label class="corr" title="${f.correct === 'any' ? 'Als richtige Antwort markieren – es können mehrere richtig sein' : 'Als richtige Antwort markieren'}"><input type="${f.correct === 'any' ? 'checkbox' : 'radio'}" name="r-${path}" data-f="${path}" data-k="${f.correct === 'any' ? 'correctAny' : 'correct'}" data-i="${i}" ${x.correct ? 'checked' : ''} aria-label="Antwort ${i + 1} ist richtig"><span>${ic('check')}</span></label><input class="field" data-f="${p}.text" data-k="text" value="${x.text}" maxlength="${f.itemMax || 140}" placeholder="Antwort ${i + 1}">`);
       case 'objlist': return listField(f, v || [], path, (x, p) => html`<div class="objfields">${f.fields.map((sf) => fieldHtml(sf, x[sf.key], `${p}.${sf.key}`))}</div>`, true);
+      case 'pins': { // Begriffe als Liste; ihre Punkte werden auf dem Bild der Folie verschoben
+        const s = cur(), g = s && s.graphic, arr = v || [];
+        const img = g && g.src ? html`<div class="pinedit" data-pins="${path}"><div class="lblbox">${g.src.startsWith('media:') ? html`<img src="${mediaUrl(g.src.slice(6))}" alt="" draggable="false">` : gfxHtml({ src: g.src }, mediaUrl)}
+            ${arr.map((x, i) => html`<span class="lpin drag" data-pin="${i}" style="left:${x.x}%;top:${x.y}%" title="${x.text || `Punkt ${i + 1}`} – ziehen, um den Punkt zu setzen">${i + 1}</span>`)}</div></div>
+            <p class="muted small pinhint">${ic('grip')}<span>Ziehe jeden Punkt an seine Stelle im Bild. Das Bild änderst du weiter unten bei „Bild“.</span></p>`
+          : html`<div class="warn fissue">${ic('alert')}<div><b>Zuerst ein Bild wählen</b> – dann lassen sich die Punkte darauf setzen.</div></div><button type="button" class="btn small addrow" data-action="g:pick">${ic('plus')}Bild wählen</button>`;
+        return html`${img}${listField(f, arr, path, (x, p, i) => html`<span class="pinnr">${i + 1}</span><input class="field" data-f="${p}.text" data-k="text" value="${x.text}" maxlength="${f.itemMax || 40}" placeholder="Begriff ${i + 1}" aria-label="Begriff ${i + 1}">`)}`;
+      }
       case 'chart': return chartField(f, v, path);
       case 'numlist': return html`<label class="fl">${lab}<input class="field" data-f="${path}" data-k="numlist" value="${(v || []).map(numStr).join('; ')}" placeholder="z. B. 82; 76; 65"><small class="muted">Mit Strichpunkt trennen – je Antwort ein Wert, in derselben Reihenfolge.</small></label>`;
       default: return '';
@@ -340,7 +352,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   }
   function listField(f, arr, path, item, block = false) {
     const n = arr.length, max = f.max || 99, addLabel = f.kind === 'choices' ? 'Antwort hinzufügen' : 'Hinzufügen';
-    return html`<div class="fl flist"><span class="fl-l">${f.label}<small class="muted">${n}${f.max ? ` / ${f.max}` : ''}${f.kind === 'choices' ? ' · Haken = richtig' : ''}</small></span>
+    return html`<div class="fl flist"><span class="fl-l">${f.label}<small class="muted">${n}${f.max ? ` / ${f.max}` : ''}${f.kind === 'choices' ? (f.correct === 'any' ? ' · Haken = richtig (auch mehrere)' : ' · Haken = richtig') : ''}</small></span>
       ${arr.map((x, i) => html`<div class="litem${block ? ' block' : ''}">${item(x, `${path}.${i}`, i)}<span class="lbtns">
         <button type="button" class="ib" data-action="f:up" data-f="${path}" data-i="${i}" ${i === 0 ? 'disabled' : ''} title="Nach oben" aria-label="Nach oben">${ic('up')}</button>
         <button type="button" class="ib" data-action="f:down" data-f="${path}" data-i="${i}" ${i === n - 1 ? 'disabled' : ''} title="Nach unten" aria-label="Nach unten">${ic('down')}</button>
@@ -437,7 +449,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   // Eingaben ohne Neuzeichnen (Fokus bleibt erhalten)
   const onInput = (e) => {
     const el = e.target, k = el.dataset && el.dataset.k, path = el.dataset && el.dataset.f;
-    if (!k || !path || k === 'bool' || k === 'correct') return;
+    if (!k || !path || k === 'bool' || k === 'correct' || k === 'correctAny') return;
     const obj = formRoot(); if (!obj) return;
     let v = el.value;
     if (k === 'int') { const n = parseInt(v, 10); if (!Number.isFinite(n)) return; v = n; }
@@ -457,6 +469,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     const k = el.dataset.k, path = el.dataset.f;
     if (k === 'bool') { snap(); setAt(obj, path, el.checked); changed(); }
     else if (k === 'correct') { snap(); (getAt(obj, path) || []).forEach((o, i) => { o.correct = i === +el.dataset.i; }); changed(); }
+    else if (k === 'correctAny') { snap(); const o = (getAt(obj, path) || [])[+el.dataset.i]; if (o) o.correct = el.checked; changed(true); }
   };
   form.addEventListener('input', onInput);
   form.addEventListener('change', onChange);
@@ -510,16 +523,16 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   // ---------- Grafik je Folie ----------
   const mediaUrl = (id) => { const m = L.media && L.media[id]; return m ? `data:${m.mime};base64,${m.data}` : ''; };
   function graphicSection(s) {
-    const g = s.graphic, isTitle = s.type === 'title';
-    return html`<div class="fl gsec"><span class="fl-l">Grafik<small class="muted">${isTitle ? 'ersetzt das Titelbild' : 'optional – Illustration, Symbol oder eigenes Bild'}</small></span>
+    const g = s.graphic, isLabel = s.type === 'label', isTitle = s.type === 'title' || isLabel; // „Bild beschriften“: das Bild ist die Aufgabe – ohne Position und Größe
+    return html`<div class="fl gsec"><span class="fl-l">${isLabel ? 'Bild' : 'Grafik'}<small class="muted">${isLabel ? 'das Bild, das beschriftet wird' : isTitle ? 'ersetzt das Titelbild' : 'optional – Illustration, Symbol oder eigenes Bild'}</small></span>
       ${g ? html`<div class="gcur"><button type="button" class="gthumb" data-action="g:pick" title="Grafik ändern">${gfxHtml({ ...g, pos: 'right', caption: '' }, mediaUrl)}</button><div class="gctl">
         ${isTitle ? '' : html`<div class="segctl gpos">${GRAPHIC_POS.map((p) => html`<button type="button" class="${g.pos === p.value ? 'on' : ''}" data-action="g:pos" data-v="${p.value}">${p.label}</button>`)}</div>
         <div class="segctl gsize">${GRAPHIC_SIZES.map((p) => html`<button type="button" class="${g.size === p.value ? 'on' : ''}" data-action="g:size" data-v="${p.value}">${p.label}</button>`)}</div>`}
         <input class="field" data-f="graphic.caption" data-k="text" maxlength="140" value="${g.caption || ''}" placeholder="Bildunterschrift oder Quelle (optional)" aria-label="Bildunterschrift">
         <span class="gbtns"><button type="button" class="btn small" data-action="g:pick">${ic('refresh')}Ändern</button><button type="button" class="linkbtn" data-action="g:remove">${ic('trash')}entfernen</button></span></div></div>
-        ${isTitle && isPhoto(g) ? html`<div class="gcrop"><div class="gcrop-box" title="Bild ziehen, um den Ausschnitt zu wählen"><img src="${mediaUrl(g.src.slice(6))}" alt="" draggable="false" style="object-position:${g.focus ? g.focus.x : 50}% ${g.focus ? g.focus.y : 50}%"></div>
+        ${isTitle && !isLabel && isPhoto(g) ? html`<div class="gcrop"><div class="gcrop-box" title="Bild ziehen, um den Ausschnitt zu wählen"><img src="${mediaUrl(g.src.slice(6))}" alt="" draggable="false" style="object-position:${g.focus ? g.focus.x : 50}% ${g.focus ? g.focus.y : 50}%"></div>
           <p class="muted small">${ic('grip')}<span><b>Ausschnitt wählen:</b> Ziehe das Bild, bis der passende Teil zu sehen ist. Gilt für den Aufbau „Geteilt“, in dem das Foto die Fläche neben dem Titel füllt. <button type="button" class="linkbtn" data-action="g:center">Mittig</button></span></p></div>` : ''}`
-      : html`<button type="button" class="btn small addrow" data-action="g:pick">${ic('plus')}Grafik hinzufügen</button>`}</div>`;
+      : html`<button type="button" class="btn small addrow" data-action="g:pick">${ic('plus')}${isLabel ? 'Bild wählen' : 'Grafik hinzufügen'}</button>`}</div>`;
   }
   // ---------- Merkblatt für Schüler:innen ----------
   // Auswahl sel === 'handout': Formular der Blöcke rechts, in der Mitte die Vorschau des Blatts (A5) statt der Folie.
@@ -791,8 +804,22 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); if (p.x !== p0.x || p.y !== p0.y) structural((o) => { if (o.graphic) { if (p.x === 50 && p.y === 50) delete o.graphic.focus; else o.graphic.focus = p; } }); };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
   };
+  // „Bild beschriften“: Punkte auf dem Bild verschieben
+  const onPin = (e) => {
+    const pin = e.target.closest && e.target.closest('.pinedit .lpin'), box = pin && pin.closest('.lblbox'), wrap = pin && pin.closest('.pinedit');
+    if (!pin || !box || !wrap) return;
+    e.preventDefault();
+    const r = box.getBoundingClientRect(), path = wrap.dataset.pins, i = +pin.dataset.pin, clamp = (v) => Math.max(2, Math.min(98, Math.round(v * 10) / 10));
+    let p = null;
+    const mv = (ev) => { p = { x: clamp(((ev.clientX - r.left) / Math.max(1, r.width)) * 100), y: clamp(((ev.clientY - r.top) / Math.max(1, r.height)) * 100) }; pin.style.left = `${p.x}%`; pin.style.top = `${p.y}%`; };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); pin.classList.remove('moving');
+      if (p) { const obj = formRoot(), it = obj && (getAt(obj, path) || [])[i]; if (it) { snap(); it.x = p.x; it.y = p.y; changed(); } } };
+    pin.classList.add('moving');
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  };
+  document.addEventListener('pointerdown', onPin);
   document.addEventListener('pointerdown', onCrop);
-  const undel = [delegate(document.body, 'click', actions), () => document.removeEventListener('pointerdown', onCrop)];
+  const undel = [delegate(document.body, 'click', actions), () => document.removeEventListener('pointerdown', onCrop), () => document.removeEventListener('pointerdown', onPin)];
 
   const onKey = (e) => {
     if (document.querySelector('#ov .ovbox')) return;

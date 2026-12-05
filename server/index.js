@@ -354,6 +354,7 @@ export async function startServer(opts) {
       on('host:reset', (sid) => rooms.reset(sid));
       on('host:quiz', (d) => rooms.quiz(d?.slideId, d?.action));
       on('host:moderate', (d) => rooms.moderate(d?.slideId, d?.action, d?.key));
+      on('host:timer', (d) => rooms.timer(d?.slideId, d?.action));
       on('host:freeNicks', (v) => rooms.setFreeNicks(v));
       on('host:nick', (d) => rooms.setNick(d?.cid, d?.name ?? null, true));
       on('host:clearRanking', () => rooms.clearRanking());

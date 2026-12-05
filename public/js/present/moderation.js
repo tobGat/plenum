@@ -13,7 +13,7 @@ export function createModeration({ root, socket }) {
   function modList(s, a) {
     if (!a) return '';
     if (s.type === 'wordcloud') return a.words.map((w) => html`<button class="modchip${w.visible ? ' vis' : ''}${w.flagged ? ' flag' : ''}" data-action="mod" data-mod="${w.visible ? 'hide' : 'show'}" data-key="${w.key}">${ic(w.flagged ? 'alert' : w.visible ? 'eye' : 'eyeoff')}${w.text} <small>${w.n}×</small></button>`);
-    if (s.type === 'open') return a.items.map((x) => html`<button class="modchip block${x.visible ? ' vis' : ''}${x.flagged ? ' flag' : ''}" data-action="mod" data-mod="${x.visible ? 'hide' : 'show'}" data-key="${x.id}">${ic(x.flagged ? 'alert' : x.visible ? 'eye' : 'eyeoff')}${x.text}</button>`);
+    if (s.type === 'open' || s.type === 'ask') return a.items.map((x) => html`<button class="modchip block${x.visible ? ' vis' : ''}${x.flagged ? ' flag' : ''}" data-action="mod" data-mod="${x.visible ? 'hide' : 'show'}" data-key="${x.id}">${ic(x.flagged ? 'alert' : x.visible ? 'eye' : 'eyeoff')}${x.text}</button>`);
     return '';
   }
   function render() {
@@ -25,7 +25,7 @@ export function createModeration({ root, socket }) {
       <main class="modmain"><section class="card"><div class="mod-nav"><button class="btn" data-action="prev" ${i === 0 ? 'disabled' : ''}>${ic('arrowl')}</button><div><small class="muted">Folie ${i + 1} von ${S.lesson.slides.length} · ${def.label}</small><h2>${s.title}</h2></div><button class="btn" data-action="next" ${nx ? '' : 'disabled'}>${ic('arrow')}</button></div>
         ${s.notes ? html`<div class="hint">${ic('notebook')}<span>${s.notes}</span></div>` : html`<p class="muted">Keine Notizen zu dieser Folie (im Editor unter „Notizen für die Lehrkraft“).</p>`}
         ${quizCtl}
-        ${['wordcloud', 'open'].includes(s.type) ? html`<h3>Freigaben</h3><div class="bar"><button class="btn" data-action="mod" data-mod="showAll">${ic('eye')}Alle freigeben</button><button class="btn" data-action="mod" data-mod="hideAll">${ic('eyeoff')}Freigaben zurücknehmen</button></div><div class="modlist">${modList(s, a)}</div>` : ''}
+        ${['wordcloud', 'open', 'ask'].includes(s.type) ? html`<h3>Freigaben</h3><div class="bar"><button class="btn" data-action="mod" data-mod="showAll">${ic('eye')}Alle freigeben</button><button class="btn" data-action="mod" data-mod="hideAll">${ic('eyeoff')}Freigaben zurücknehmen</button></div><div class="modlist">${modList(s, a)}</div>` : ''}
         ${nx ? html`<p class="muted next-up">Als Nächstes: <b>${nx.title}</b> (${TYPES[nx.type].label})</p>` : ''}</section>
       ${hasQuiz ? html`<section class="card"><h3>${ic('trophy')} Quiz-Spitznamen</h3><p class="muted small">Die Kinder wählen ihren Spitznamen beim Beitreten selbst. Du kannst ihn ändern oder entfernen – dann wählt das Kind einen neuen.</p>
         <div class="players">${(S.players || []).map((p) => html`<div class="prow"><span>${p.nick}</span><button class="btn icon" title="Umbenennen" data-action="rename" data-cid="${p.cid}" data-nick="${p.nick}">${ic('edit')}</button><button class="btn icon danger" title="Namen entfernen – das Kind wählt einen neuen" data-action="autonick" data-cid="${p.cid}">${ic('trash')}</button></div>`)}</div>

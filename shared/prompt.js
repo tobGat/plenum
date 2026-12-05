@@ -8,7 +8,7 @@ import { LIBRARY } from './graphics.js';
 
 // Eine KI darf keine Video-Adressen erfinden: Mit Adresse gibt es Video-Folien nur für Links, die die Lehrkraft vorgibt.
 // Plant die KI selbst ein Hör- oder Videobeispiel ein (z. B. ein Musikstück), setzt sie eine Video-Folie OHNE Adresse als Platzhalter.
-export const DEFAULT_TYPES = TYPE_LIST.map((t) => t.type).filter((t) => t !== 'sources' && t !== 'video' && t !== 'web');
+export const DEFAULT_TYPES = TYPE_LIST.map((t) => t.type).filter((t) => t !== 'sources' && t !== 'video' && t !== 'web' && t !== 'label');
 
 // Video-Links aus dem Formular: eine Adresse pro Zeile, dahinter optional eine Notiz („https://… – nur bis 3:20“)
 export function parseVideos(text) {

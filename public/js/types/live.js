@@ -67,6 +67,36 @@ export const poll = {
   },
 };
 
+// Rangfolge-Abstimmung: vorne die Rangfolge der Klasse (Punkte: Platz 1 zählt am meisten), am Gerät der Reihe nach antippen
+export const rank = {
+  host(s, c) {
+    const a = c.agg || { order: [], students: 0, max: 0 }, n = s.options.length, q = html`<div class="qbox anim">${md(s.question)}</div>`;
+    if (c.print && !c.results) return html`${q}<div class="opts printopts">${s.options.map((o) => html`<div class="opt static"><span class="bd pbox"></span><span class="ot">${o}</span></div>`)}</div><div class="note">${ic('hbars')}<span>Nummeriere: 1 = ${s.topLabel || 'an erster Stelle'}.</span></div>${discussion(s)}`;
+    if (!a.students) return html`${q}<ol class="scwait${n >= 5 ? ' two' : ''}">${s.options.map((o, i) => html`<li class="card anim" style="--i:${i + 1}"><span class="scn">${ic('hbars')}</span><span>${o}</span></li>`)}</ol>
+      <div class="scwait-f anim" style="--i:${n + 1}"><span class="sr-key"><b>Platz 1</b> = ${s.topLabel || 'an erster Stelle'}</span><span class="scwait-t">${ic('clock')}${c.board ? 'Noch keine Rangfolge' : 'Wartet auf Antworten …'}</span></div>${discussion(s, n + 2)}`;
+    const top = Math.max(1, ...a.order.map((x) => x.points));
+    return html`${q}<div class="esum sr-sum anim"><span>${a.students} ${a.students === 1 ? 'Rangfolge' : 'Rangfolgen'} abgegeben</span><span class="sr-key"><b>Platz 1</b> = ${s.topLabel || 'an erster Stelle'}</span></div>
+      <div class="rankrows">${a.order.map((x, k) => html`<div class="rankrow card anim" style="--i:${k + 1}"><span class="rk-n${k === 0 ? ' top' : ''}">${k + 1}</span><div class="rk-b"><div class="rk-t">${s.options[x.i]}</div><div class="rk-bar"><i style="width:${((x.points / top) * 100).toFixed(1)}%"></i></div></div>
+        <div class="rk-m"><b>${x.mean == null ? '–' : `Ø Platz ${fmt(x.mean)}`}</b><small>${x.first ? `${x.first}× auf Platz 1` : 'nie auf Platz 1'}</small></div></div>`)}</div>
+      <div class="src">Quelle: Abstimmung in unserer Klasse, ${(c.date ? new Date(c.date) : new Date()).toLocaleDateString('de-AT')}, ${a.students} Teilnehmende. Platz 1 zählt ${n} Punkte, der letzte Platz 1 Punkt.</div>${discussion(s, n + 2)}`;
+  },
+  student(d, c) {
+    const n = d.options.length, st = c.local.rank || (c.local.rank = d.mine ? { seq: d.mine.slice(), sent: true } : { seq: [], sent: false }), byI = new Map(d.options.map((o) => [o.i, o.text]));
+    const q = html`<div class="qbox anim">${md(d.question)}</div>`;
+    if (st.sent) return html`${q}<div class="items">${st.seq.map((x, i) => html`<div class="item anim" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx">${byI.get(x)}</div></div>`)}</div>
+      ${fb(true, `Deine Rangfolge ist gezählt. Das Ergebnis siehst du vorne.`)}${c.canChange === false ? '' : html`<div class="taprow"><button type="button" class="btn" data-action="t:again">${ic('refresh')}Reihenfolge ändern</button></div>`}`;
+    return html`${q}<p class="taphint anim">${ic('info')}Tippe der Reihe nach an – zuerst${d.topLabel ? `, was für dich „${d.topLabel}“ ist` : ' deinen Platz 1'}.</p>
+      <div class="items">${d.options.map((o, j) => { const pos = st.seq.indexOf(o.i); return html`<button type="button" class="item tap anim${pos >= 0 ? ' on' : ''}" style="--i:${j + 1}" data-action="t:tap" data-i="${o.i}"><span class="inr${pos >= 0 ? '' : ' blank'}">${pos >= 0 ? pos + 1 : ''}</span><span class="tx">${o.text}</span></button>`; })}</div>
+      <div class="taprow">${st.seq.length ? html`<button type="button" class="btn" data-action="t:clear">${ic('refresh')}Zurücksetzen</button>` : ''}${st.seq.length === n ? html`<button type="button" class="btn primary big" data-action="t:send">${ic('send')}Abschicken</button>` : html`<small class="muted">${st.seq.length} von ${n} gereiht</small>`}</div>`;
+  },
+  studentActions: {
+    tap(el, c) { const st = c.local.rank, i = +el.dataset.i, at = st.seq.indexOf(i); if (st.sent) return; if (at >= 0) st.seq.splice(at, 1); else st.seq.push(i); c.render(); },
+    clear(el, c) { const st = c.local.rank; if (st.sent) return; st.seq = []; c.render(); },
+    again(el, c) { const st = c.local.rank; st.sent = false; st.seq = []; c.render(); },
+    send(el, c) { const st = c.local.rank; if (st.sent || st.seq.length !== c.p.data.options.length) return; st.sent = true; c.render(); c.submit({ order: st.seq }); },
+  },
+};
+
 const stepColor = (k, steps) => `color-mix(in srgb, var(--c) ${Math.round(18 + (82 * k) / Math.max(1, steps - 1))}%, #ffffff)`;
 export const scale = {
   host(s, c) {
@@ -133,6 +163,29 @@ export const wordcloud = {
       <button class="btn primary big">${ic('send')}${sent ? 'Begriffe ändern' : 'Abschicken'}</button></form>${sent ? fb(true, `Danke! Deine Begriffe sind in der Wolke.${c.canChange ? ' Du kannst sie noch ändern.' : ''}`) : ''}`;
   },
   studentActions: { send(el, c) { const words = [...el.querySelectorAll('input')].map((x) => x.value.trim()); c.local.words = words; if (!words.some(Boolean)) return; c.local.sent = true; c.render(); c.submit({ words: words.filter(Boolean) }); } },
+};
+
+export const ask = {
+  host(s, c) {
+    const a = c.agg || { items: [], students: 0 }, vis = a.items.filter((x) => x.visible), pending = a.items.length - vis.length;
+    if (c.print && !vis.length) return html`<div class="qbox anim">${md(s.question)}</div><div class="printbox lines"></div>${discussion(s, 3)}`;
+    return html`<div class="qbox anim">${md(s.question)}</div>
+      <div class="asklist${vis.length > 5 ? ' two' : ''}">${vis.length ? vis.map((x, i) => html`<div class="askrow card anim" style="--i:${i % 12}"><span class="ak-v${x.votes ? ' on' : ''}" title="So viele unterstützen diese Frage">${ic('heart')}<b>${x.votes}</b></span><div class="ak-t">${x.text}</div></div>`) : html`<div class="wall-empty">${a.items.length ? 'Fragen sind eingegangen – sie erscheinen nach der Freigabe.' : 'Noch keine Fragen.'}</div>`}</div>
+      ${modBar(s, a, 'Fragen', vis.length, pending)}${c.prefs.mod ? html`<div class="modlist anim">${a.items.map((x) => modItem(x.id, x.text, x))}</div>` : discussion(s, 3)}`;
+  },
+  hostActions: setAction,
+  student(d, c) {
+    const own = d.own || [], full = own.length >= d.maxAnswers, waiting = own.filter((x) => !x.shown);
+    return html`<div class="qbox anim">${md(d.question)}</div>${full ? html`<div class="tip anim">${ic('check')}<span>Du hast ${d.maxAnswers === 1 ? 'deine Frage' : `deine ${d.maxAnswers} Fragen`} gestellt.</span></div>` : html`<form class="card wordform anim" data-action="t:send"><textarea class="field" name="t" data-keepval="1" maxlength="${d.maxLength}" rows="2" placeholder="Deine Frage …" aria-label="Deine Frage"></textarea>
+      <div class="formrow"><small class="muted">${d.maxAnswers > 1 ? `Frage ${own.length + 1} von ${d.maxAnswers}` : ''}</small><button class="btn primary">${ic('send')}Frage stellen</button></div></form>`}
+      ${waiting.length ? html`<div class="mine anim"><h4>Deine Fragen – noch nicht für alle sichtbar</h4>${waiting.map((x) => html`<div class="wcard small">${x.text}</div>`)}</div>` : ''}
+      <div class="mine askmine"><h4>Fragen der Klasse</h4>${d.list.length ? d.list.map((x) => html`<div class="askrow card"><button type="button" class="ak-v tap${x.up ? ' on' : ''}" data-action="t:up" data-id="${x.id}" ${x.own ? 'disabled' : ''} aria-pressed="${String(!!x.up)}" title="${x.own ? 'Deine eigene Frage' : x.up ? 'Unterstützung zurücknehmen' : 'Das möchte ich auch wissen'}">${ic('heart')}<b>${x.votes}</b></button><div class="ak-t">${x.text}${x.own ? html`<small>deine Frage</small>` : ''}</div></div>`)
+        : html`<p class="muted small">Hier erscheinen die Fragen der Klasse. Tippe auf das Herz, wenn du eine Frage auch wissen möchtest.</p>`}</div>`;
+  },
+  studentActions: {
+    async send(el, c) { const ta = el.querySelector('textarea'), t = ta.value.replace(/\s+/g, ' ').trim(); if (!t) return; ta.value = ''; const r = await c.submit({ text: t }); if (!(r && r.ok)) { const again = document.querySelector('.wordform textarea[name="t"]'); if (again && !again.value) again.value = t; } },
+    up(el, c) { c.submit({ up: el.dataset.id }); },
+  },
 };
 
 export const open = {

@@ -25,9 +25,9 @@ const storeTexts = STORE_URL
 // Kacheln aller Folientypen: Namen, Gruppen und Symbole kommen aus der App – die Seite zählt also immer richtig mit.
 const TYPE_TEXT = {
   title: 'Großer Einstieg mit Themen-Kacheln', info: 'Erklärung in Karten, mit Bild oder Diagramm', video: 'Verlinktes Video am Beamer, Aufträge auf den Geräten',
-  mc: 'Eine richtige Antwort, sofort Rückmeldung', truefalse: 'Aussagen beurteilen', sort: 'Begriffe in Kategorien einordnen', order: 'Schritte in die richtige Reihenfolge bringen',
-  match: 'Zusammengehöriges verbinden', short: 'Kurze Antwort eintippen: Wort oder Zahl', gap: 'Wörter aus dem Wortkasten in die Lücken ziehen', puzzle: 'Kreuzworträtsel oder Wortsuche aus deinen Begriffen',
-  task: 'Auftrag fürs Heft mit „Ich bin fertig“', web: 'Die Klasse arbeitet auf einer Website deiner Wahl', poll: 'Abstimmung als Live-Diagramm', scale: 'Einschätzen – auch vorher und nachher',
+  mc: 'Eine oder mehrere richtige Antworten, sofort Rückmeldung', truefalse: 'Aussagen beurteilen', sort: 'Begriffe in Kategorien einordnen', order: 'Schritte ordnen – oder Ereignisse auf den Zeitstrahl legen',
+  match: 'Zusammengehöriges verbinden', label: 'Begriffe den Punkten in einem Bild zuordnen', short: 'Kurze Antwort eintippen: Wort oder Zahl', gap: 'Wörter aus dem Wortkasten in die Lücken ziehen', puzzle: 'Kreuzworträtsel oder Wortsuche aus deinen Begriffen',
+  task: 'Auftrag fürs Heft mit „Ich bin fertig“ und Timer', web: 'Die Klasse arbeitet auf einer Website deiner Wahl', poll: 'Abstimmung als Live-Diagramm', rank: 'Die Klasse reiht Möglichkeiten nach Wichtigkeit', ask: 'Die Klasse stellt Fragen und stimmt für die wichtigsten', scale: 'Einschätzen – auch vorher und nachher',
   wordcloud: 'Begriffe der Klasse als Wolke', open: 'Freitext, sichtbar erst nach deiner Freigabe', quiz: 'Frage auf Zeit mit Punkten', leaderboard: 'Punktestand mit Spitznamen',
   lab: 'Zeigt, wie Diagramme täuschen können', summary: 'Das Wichtigste in Kacheln', sources: 'Verwendete Quellen mit Links',
 };

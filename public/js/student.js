@@ -4,7 +4,7 @@ import { html, raw, delegate, toast } from './core/dom.js';
 import { ic, logo } from './core/icons.js';
 import { fit, autoFit } from './core/fit.js';
 import { overlay, closeOv, initOverlay, prompt } from './core/overlay.js';
-import { shead, colorOf, animWidths, resetSegs, applyTheme, themeCols, withGraphic, lookUp } from './core/parts.js';
+import { shead, colorOf, animWidths, resetSegs, applyTheme, themeCols, withGraphic, lookUp, stampTimer, tickTimers } from './core/parts.js';
 import { CH, chartReset } from './charts.js';
 import { RENDER } from './types/index.js';
 
@@ -125,6 +125,7 @@ document.addEventListener('visibilitychange', checkAway);
 let pendingSubs = 0, lastSubAt = 0; // Antworten, die noch auf die Bestätigung des Dienstes warten / Zeitpunkt der letzten Antwort
 function show(p, keepLocal = false) {
   if (!p) return;
+  stampTimer(p.data);
   const prevSame = P && P.id === p.id;
   if (keepLocal && prevSame && p.data && p.data.mine == null && P.data && P.data.mine != null) p.data.mine = P.data.mine;
   P = p; hostIndex = p.hostIndex;
@@ -154,7 +155,9 @@ function render(fresh) {
   content.classList.toggle('locked', locked);
   content.classList.toggle('enter', !!fresh);
   if (!fresh && !p.hidden && R.keep && R.keep(content, p.data)) return; // eingebettete Website nicht neu laden
-  content.innerHTML = String(withGraphic(p.type === 'title' || p.hidden ? '' : shead(p.data.title, sec), body, p.type === 'title' ? null : p.graphic));
+  const kept = fresh ? [] : [...content.querySelectorAll('[data-keepval][name]')].map((el) => ({ n: el.name, v: el.value, f: document.activeElement === el, s: el.selectionStart }));
+  content.innerHTML = String(withGraphic(p.type === 'title' || p.hidden ? '' : shead(p.data.title, sec), body, p.type === 'title' || p.type === 'label' ? null : p.graphic));
+  kept.forEach((k) => { const el = content.querySelector(`[data-keepval][name="${k.n}"]`); if (!el) return; el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.s); } catch { /* egal */ } } });
   if (fresh) { lastId = p.id; content.scrollTop = 0; }
   fit(content);
   animWidths(content);
@@ -205,6 +208,7 @@ const handlers = new Proxy(actions, { get: (t, k) => (String(k).startsWith('t:')
 delegate(document.body, 'click', handlers);
 delegate(document.body, 'submit', handlers);
 delegate(document.body, 'change', new Proxy({}, { get: (t, k) => (String(k).startsWith('t:') ? typeAct('change') : undefined) }), 'change');
+setInterval(tickTimers, 500);
 setInterval(() => document.querySelectorAll('[data-countdown]').forEach((el) => { const ms = Math.max(0, +el.dataset.countdown - Date.now()); const b = el.querySelector('b'); if (b) b.textContent = Math.ceil(ms / 1000); }), 250);
 
 socket.on('connect', join);

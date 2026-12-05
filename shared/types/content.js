@@ -1,5 +1,5 @@
 // Inhaltsfolien ohne Antworten der Klasse: Titel, Info, Lückentext, Labor, Zusammenfassung, Quellen
-import { F, shuffled, fp } from './common.js';
+import { F, shuffled, fp, timerOf, TIMER_FIELD } from './common.js';
 import { ICON_NAMES, COLOR_NAMES, COLORS } from '../palette.js';
 
 const iconSelect = { key: 'icon', kind: 'select', label: 'Icon', options: ICON_NAMES.map((v) => ({ value: v, label: v })), default: 'star' };
@@ -166,7 +166,7 @@ export const web = {
     { key: 'intro', kind: 'textarea', label: 'Arbeitsauftrag', max: 400, optional: true },
     { key: 'tasks', kind: 'strlist', label: 'Schritte (optional)', max: 8, itemMax: 200, optional: true },
     { key: 'embed', kind: 'bool', label: 'Website direkt in der Folie anzeigen (klappt nur, wenn die Website das Einbetten erlaubt – der Knopf bleibt als Ausweg)', default: false },
-    F.discussion, F.notes],
+    TIMER_FIELD, F.discussion, F.notes],
   sample: { type: 'web', title: 'Programmieren mit Scratch', url: 'https://scratch.mit.edu/projects/editor', label: 'Scratch öffnen', intro: 'Öffne Scratch und baue dein erstes Programm.', tasks: ['Lass die Katze 10 Schritte gehen.', 'Füge einen Klang hinzu.'] },
   fresh: { title: 'Website', url: '', label: '', intro: 'Öffne die Website und bearbeite den Auftrag.', tasks: [] }, // neue Folie im Editor: ohne Beispiel-Adresse
   todo: (s) => (!String(s.url || '').trim() ? 'Adresse der Website fehlt' : ''),
@@ -177,7 +177,8 @@ export const web = {
     if (!w) r.error(`${p}: Die Adresse der Website ist ungültig (sie muss mit https:// beginnen)`); else s.url = w.url;
   },
   // Die Geräte der Klasse bekommen die Adresse – nur bei diesem Folientyp öffnen sie etwas aus dem Internet
-  toStudent(s) { const w = webInfo(s.url); return { title: s.title, url: w ? w.url : '', host: w ? w.host : '', label: s.label, intro: s.intro, tasks: s.tasks || [], embed: !!s.embed && !!w, discussion: s.discussion }; },
+  toStudent(s, ctx) { const w = webInfo(s.url); return { title: s.title, url: w ? w.url : '', host: w ? w.host : '', label: s.label, intro: s.intro, tasks: s.tasks || [], embed: !!s.embed && !!w, discussion: s.discussion, timer: timerOf(ctx) || undefined }; },
+  aggregate: (s, subs, ctx) => ({ timer: timerOf(ctx) }),
 };
 
 // Lücken eines Textes: je Lücke die Liste der gültigen Lösungen ([[Fahrrad|Rad]] → ['Fahrrad', 'Rad'])

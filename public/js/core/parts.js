@@ -72,6 +72,25 @@ export function chartBox(spec, key, extraTitle) {
 export function withChart(spec, key, inner, source) {
   return spec ? html`<div class="grid2"><div>${chartBox(spec, key)}</div><div>${inner}</div></div>${srcLine(source)}` : html`${inner}${srcLine(source)}`;
 }
+// Timer (Arbeitsauftrag, Website): t = { end (Zeitpunkt am Gerät), total } – die Anzeige läuft über tickTimers() weiter
+const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+export const stampTimer = (o) => { if (o && o.timer && o.timer.end === undefined) o.timer.end = Date.now() + o.timer.left; return o; };
+export function timerHtml(t) {
+  if (!t || !t.end) return '';
+  const left = Math.max(0, t.end - Date.now());
+  return html`<div class="timer${left ? (left < 60000 ? ' soon' : '') : ' over'}" data-timer="${t.end}" data-total="${t.total || 0}" role="timer">${ic('clock')}<b class="tm-t">${left ? mmss(left) : 'Zeit ist um'}</b><span class="tm-bar"><i style="width:${t.total ? Math.max(0, Math.min(100, (left / t.total) * 100)).toFixed(1) : 0}%"></i></span></div>`;
+}
+export function tickTimers() {
+  document.querySelectorAll('[data-timer]').forEach((el) => {
+    const left = Math.max(0, +el.dataset.timer - Date.now()), total = +el.dataset.total || 0, b = el.querySelector('.tm-t'), bar = el.querySelector('.tm-bar i');
+    if (b) b.textContent = left ? mmss(left) : 'Zeit ist um';
+    if (bar) bar.style.width = `${total ? Math.max(0, Math.min(100, (left / total) * 100)).toFixed(1) : 0}%`;
+    el.classList.toggle('over', !left); el.classList.toggle('soon', left > 0 && left < 60000);
+  });
+}
+// Bedienung am Beamer: starten, verlängern, beenden (data-action="timer" verarbeitet die Präsentation)
+export const timerBar = (s, c) => { if (!s.minutes || c.print) return ''; const t = c.agg && c.agg.timer;
+  return html`<div class="timerbar wtimer anim">${t && t.end ? html`${timerHtml(t)}<button class="btn" data-action="timer" data-t="add" title="Eine Minute mehr">+1 Min.</button><button class="btn" data-action="timer" data-t="stop">${ic('stop')}Timer beenden</button>` : html`<button class="btn primary" data-action="timer" data-t="start">${ic('clock')}Timer starten (${s.minutes} Min.)</button>`}</div>`; };
 export const fb = (ok, text) => html`<div class="fb ${ok ? 'ok' : 'no'}" role="status">${ic(ok ? 'check' : 'x')}<span>${text}</span></div>`;
 
 // Fortschrittsring; mit key gleitet er vom letzten Wert zum neuen

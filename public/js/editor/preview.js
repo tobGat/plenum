@@ -46,7 +46,8 @@ function demo(s) {
     let d = null;
     const pickBiased = (n, good) => (good >= 0 && R() < 0.62 ? good : Math.floor(R() * n));
     switch (s.type) {
-      case 'mc': d = { choice: pickBiased(s.options.length, s.options.findIndex((o) => o.correct)) }; break;
+      case 'mc': { const right = s.options.map((o, i) => (o.correct ? i : -1)).filter((i) => i >= 0);
+        d = right.length > 1 ? { choices: R() < 0.55 ? right : s.options.map((_, i) => i).filter(() => R() < 0.5).concat(right[0]) } : { choice: pickBiased(s.options.length, right[0]) }; break; }
       case 'quiz': d = { choice: pickBiased(s.options.length, s.options.findIndex((o) => o.correct)) }; ctx.now = qMeta.startedAt + R() * s.time * 1000; break;
       case 'truefalse': d = { answers: s.items.map((it) => (R() < 0.72 ? it.correct : !it.correct)) }; break;
       case 'sort': { const cats = s.categories.length; d = { answers: flatSort(s).map((c) => (R() < 0.7 ? c : Math.floor(R() * cats))) }; break; }
@@ -54,6 +55,7 @@ function demo(s) {
       case 'puzzle': d = { answers: s.words.map((w) => (R() < 0.7 ? w.word : null)) }; break;
       case 'short': d = { text: R() < 0.65 ? s.answers[0] : ['weiß nicht', '42', 'vielleicht'][Math.floor(R() * 3)] }; break;
       case 'task': if (R() < 0.7) d = { done: true }; break;
+      case 'rank': { const n = s.options.length, p = Array.from({ length: n }, (_, i) => i); for (let q = 0; q < 2; q++) if (R() > 0.4) { const a = Math.floor(R() * n), b = Math.floor(R() * n); [p[a], p[b]] = [p[b], p[a]]; } d = { order: p }; break; }
       case 'poll': {
         const n = s.options.length, w = s.options.map((_, i) => 1 + ((hnum(s.id + i) % 5)));
         const one = () => { let x = R() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < n; i++) { x -= w[i]; if (x <= 0) return i; } return n - 1; };
@@ -63,13 +65,15 @@ function demo(s) {
       case 'scale': d = { values: s.statements.map((_, i) => Math.max(1, Math.min(s.steps, Math.round(s.steps * (0.35 + 0.1 * i) + (R() - 0.5) * s.steps * 0.7)))) }; break;
       case 'wordcloud': d = { words: [WORDS[Math.floor(R() * WORDS.length)], WORDS[Math.floor(R() * WORDS.length)]].slice(0, s.maxWords) }; break;
       case 'open': if (k < 6) d = { text: TEXTS[k] }; break;
+      case 'ask': if (k < 5) d = { text: ['Warum regnet es im Gebirge öfter?', 'Wohin fließt das Wasser nach dem Regen?', 'Kommt das in der Schularbeit?', 'Wie entsteht Hagel?', 'Wie viel Wasser ist in einer Wolke?'][k] }; break;
+      case 'label': { const n = s.labels.length, p = Array.from({ length: n }, (_, i) => i); if (R() > 0.6) { const a = Math.floor(R() * n), b = (a + 1) % n; [p[a], p[b]] = [p[b], p[a]]; } d = { answers: p }; break; }
       default: break;
     }
     if (!d || !def.accept) continue;
     const v = def.accept(s, d, ctx);
     if (v != null) subs[cid] = v;
   }
-  const meta = s.type === 'quiz' ? { ...qMeta, phase: 'revealed' } : s.type === 'open' || s.type === 'wordcloud' ? { showAll: true } : {};
+  const meta = s.type === 'quiz' ? { ...qMeta, phase: 'revealed' } : s.type === 'open' || s.type === 'wordcloud' || s.type === 'ask' ? { showAll: true } : {};
   return { agg: def.aggregate(s, subs, { meta, now, extraWords: [] }), online: N };
 }
 
@@ -149,7 +153,7 @@ function render() {
         if (c.solution) c.local.gap = { all: true };
       }
       body = R.host(s, c);
-      content.innerHTML = String(withGraphic(s.type === 'title' ? '' : shead(s.title, secCol), body, s.type === 'title' ? null : s.graphic, mediaUrl));
+      content.innerHTML = String(withGraphic(s.type === 'title' ? '' : shead(s.title, secCol), body, s.type === 'title' || s.type === 'label' ? null : s.graphic, mediaUrl));
     }
   } catch (e) {
     console.error(e);
