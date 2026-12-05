@@ -21,8 +21,13 @@ const missingVideos = (L, videos) => (L ? videos.filter((v) => !L.slides.some((s
 const videoMissHtml = (miss) => (miss.length ? html`<div class="hint">${ic('play')}<div><b>${miss.length === 1 ? 'Ein Video fehlt' : `${miss.length} Videos fehlen`} in der Antwort.</b> Du kannst die Folie im Editor selbst anlegen (Folientyp „Video“) oder im KI-Chat nachfordern.<ul class="replist">${miss.map((v) => html`<li>${v.url}</li>`)}</ul></div></div>` : '');
 
 const KEY = 'plenum.ai';
-const loadPrefs = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
-const savePrefs = (p) => { try { localStorage.setItem(KEY, JSON.stringify(p)); } catch { /* kein Speicher */ } };
+// Gemerkte Auswahl der Folientypen: Typen, die es beim Speichern noch nicht gab, sind in neuen Versionen von selbst dabei
+// (known = damals bekannte Typen; ältere Einträge ohne known stammen aus der Zeit vor Rangfolge, Fragen der Klasse und Bild beschriften)
+const NEW_SINCE_KNOWN = ['rank', 'ask', 'label'];
+const loadPrefs = () => { try { const p = JSON.parse(localStorage.getItem(KEY) || '{}') || {};
+  if (Array.isArray(p.types)) { const known = Array.isArray(p.known) ? p.known : TYPE_LIST.map((t) => t.type).filter((t) => !NEW_SINCE_KNOWN.includes(t)); p.types = [...p.types, ...DEFAULT_TYPES.filter((t) => !known.includes(t) && !p.types.includes(t))]; }
+  delete p.known; return p; } catch { return {}; } };
+const savePrefs = (p) => { try { localStorage.setItem(KEY, JSON.stringify({ ...p, known: TYPE_LIST.map((t) => t.type) })); } catch { /* kein Speicher */ } };
 const CHATS = 'z. B. ChatGPT, Microsoft Copilot, Gemini, Claude oder den KI-Chat deiner Schule';
 
 function saveFile(name, text) {
