@@ -1,0 +1,215 @@
+<section class="hero mac-hero">
+  <div class="wrap mac-top">
+    <div>
+      <p class="soon"><span class="dot"></span>Anleitung für Linux</p>
+      <h1>Plenum unter Linux installieren</h1>
+      <p class="lead">Paket laden, installieren, starten – in vier Schritten zur eigenen Plenum-App. Ohne Terminal und ohne Vorwissen.</p>
+      <div class="cta"><a class="btn" href="https://github.com/tobGat/plenum/releases/latest/download/Plenum-linux-amd64.deb" rel="noopener">Paket laden (.deb)</a><a class="btn btn-ghost" href="#appimage">Andere Distribution?</a></div>
+      <p class="note">Für Ubuntu, Linux Mint, Debian und Verwandte · 64 Bit · kostenlos · <a href="/mac.html">Anleitung für den Mac</a></p>
+    </div>
+    <div class="mdesk ldesk lhero" aria-hidden="true">
+      <div class="lgrid">
+        <div class="lapp"><i class="d1"></i><b>Dateien</b></div>
+        <div class="lapp on"><img src="/img/icon.png" alt="" width="64" height="64"><b>Plenum</b></div>
+        <div class="lapp"><i class="d3"></i><b>Notizen</b></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band msec" id="schritte">
+  <div class="wrap">
+
+    <article class="mstep" id="schritt1" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>1</b>Schritt 1 von 4</p>
+        <h2>Das Paket laden</h2>
+        <ol class="mdo">
+          <li>Klicke auf <b>„Paket laden (.deb)“</b>.</li>
+          <li>Fragt der Browser nach, wähle <b>„Datei speichern“</b>.</li>
+          <li>Die Datei <b>Plenum-linux-amd64.deb</b> liegt danach im Ordner „Downloads“.</li>
+        </ol>
+        <p><a class="btn" href="https://github.com/tobGat/plenum/releases/latest/download/Plenum-linux-amd64.deb" rel="noopener">Paket laden (.deb)</a></p>
+        <p class="note">Das Paket kommt direkt aus den <a href="https://github.com/tobGat/plenum/releases/latest" rel="noopener">Veröffentlichungen von Plenum auf GitHub</a> und wird dort automatisch aus dem Quellcode gebaut.</p>
+      </div>
+      <figure class="mwin mfinder lfiles" aria-label="Der Ordner „Downloads“ in der Dateiverwaltung: Darin liegt die Datei Plenum-linux-amd64.deb.">
+        <div class="mwin-bar light" aria-hidden="true"><span>Downloads</span><i></i><i></i><i></i></div>
+        <div class="mfinder-b" aria-hidden="true">
+          <div class="mfinder-s"><span>Persönlicher Ordner</span><span>Dokumente</span><span class="on">Downloads</span><span>Bilder</span><span>Musik</span></div>
+          <div class="mfinder-m"><div class="mapp"><span class="ldeb"><i></i>.deb</span><span>Plenum-linux-amd64.deb</span></div></div>
+        </div>
+      </figure>
+    </article>
+
+    <article class="mstep" id="schritt2" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>2</b>Schritt 2 von 4</p>
+        <h2>Das Paket installieren</h2>
+        <ol class="mdo">
+          <li>Öffne den Ordner „Downloads“ und klicke doppelt auf die Datei.</li>
+          <li>Es öffnet sich die Software-Verwaltung. Klicke auf <b>„Installieren“</b>.</li>
+          <li>Gib dein Passwort ein – das verlangt Linux bei jeder Installation.</li>
+        </ol>
+        <p class="ms-tip">Öffnet der Doppelklick etwas anderes (z. B. die Archivverwaltung)? Dann: Rechtsklick auf die Datei › „Mit anderer Anwendung öffnen“ › „Software-Installation“ – oder nimm den Befehl unten.</p>
+      </div>
+      <figure class="mdesk ldesk" aria-label="Das Fenster der Software-Verwaltung zeigt „Plenum“ mit dem Knopf „Installieren“. Richtig ist „Installieren“.">
+        <div class="linst" aria-hidden="true">
+          <div class="linst-h"><img src="/img/icon.png" alt="" width="64" height="64"><div><b>Plenum</b><small>Interaktiv durch den Unterricht</small></div><span class="go">Installieren</span></div>
+          <p>Folien, Aufgaben, Umfragen, Wortwolken und Quiz – die Klasse macht im lokalen Netz mit.</p>
+          <dl><div><dt>Quelle</dt><dd>Lokale Datei (deb)</dd></div><div><dt>Lizenz</dt><dd>GPL 3.0</dd></div></dl>
+        </div>
+        <span class="mpoint lpoint" aria-hidden="true">Hier auf „Installieren“ klicken</span>
+      </figure>
+      <div class="mcmd">
+        <span class="mcmd-l">Lieber im Terminal? Dieser Befehl macht dasselbe</span>
+        <div class="cmd">
+          <code id="linuxcmd">sudo apt install ~/Downloads/Plenum-linux-amd64.deb</code>
+          <button type="button" class="btn" data-copy="linuxcmd">Befehl kopieren</button>
+        </div>
+        <p class="note">Terminal öffnen mit <kbd>Strg</kbd> + <kbd>Alt</kbd> + <kbd>T</kbd>, einfügen mit <kbd>Strg</kbd> + <kbd>⇧ Umschalt</kbd> + <kbd>V</kbd>, dann <kbd>Enter</kbd>. Beim Passwort erscheinen keine Zeichen – einfach tippen und <kbd>Enter</kbd> drücken.</p>
+      </div>
+    </article>
+
+    <article class="mstep" id="schritt3" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>3</b>Schritt 3 von 4</p>
+        <h2>Plenum starten</h2>
+        <ol class="mdo">
+          <li>Drücke die <kbd>Super</kbd>-Taste (die Taste mit dem Windows-Symbol).</li>
+          <li>Tippe <b>Plenum</b>.</li>
+          <li>Drücke <kbd>Enter</kbd>.</li>
+        </ol>
+        <p class="ms-tip">Du findest Plenum auch in der Anwendungsübersicht bzw. im Startmenü unter „Bildung“. Die heruntergeladene Datei kannst du jetzt löschen.</p>
+      </div>
+      <figure class="mdesk ldesk" aria-label="Die Suche: Im Suchfeld steht „Plenum“, darunter erscheint das Programm Plenum.">
+        <div class="lsearch" aria-hidden="true">
+          <div class="lsearch-in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>Plenum</span><u></u></div>
+          <div class="lsearch-res"><div class="lapp on"><img src="/img/icon.png" alt="" width="64" height="64"><b>Plenum</b></div></div>
+        </div>
+      </figure>
+    </article>
+
+    <article class="mstep" id="schritt4" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>4</b>Schritt 4 von 4</p>
+        <h2>Falls die Klasse nicht hineinkommt: Firewall</h2>
+        <p>Meist ist nichts zu tun: Auf den meisten Linux-Computern können sich die Geräte der Klasse sofort verbinden.</p>
+        <p>Kommt niemand hinein, obwohl alle im selben WLAN sind, blockiert vermutlich eine Firewall. Dann muss sie Verbindungen zu Plenum erlauben.</p>
+        <p class="ms-tip">Plenum verwendet den Port 3080 (ist er belegt, den nächsten freien bis 3089). Auf einem Schulgerät hilft die IT-Betreuung.</p>
+      </div>
+      <div class="lfw">
+        <div>
+          <span class="mcmd-l">Ubuntu, Linux Mint, Debian (ufw)</span>
+          <div class="cmd small"><code id="fw1">sudo ufw allow 3080:3089/tcp</code><button type="button" class="btn" data-copy="fw1">Kopieren</button></div>
+        </div>
+        <div>
+          <span class="mcmd-l">Fedora, openSUSE (firewalld)</span>
+          <div class="cmd small"><code id="fw2">sudo firewall-cmd --permanent --add-port=3080-3089/tcp &amp;&amp; sudo firewall-cmd --reload</code><button type="button" class="btn" data-copy="fw2">Kopieren</button></div>
+        </div>
+        <p class="note">Nur ausführen, wenn sich die Geräte der Klasse nicht verbinden können.</p>
+      </div>
+    </article>
+
+  </div>
+</section>
+
+<section class="msec" id="appimage">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>Fedora, openSUSE, Arch und andere</p>
+    <h2 data-reveal>Ohne Installation: das AppImage</h2>
+
+    <article class="mstep plain" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k tip">Eine Datei, die überall läuft</p>
+        <h3>Laden, erlauben, starten</h3>
+        <ol class="mdo">
+          <li>Lade das <b>AppImage</b> – eine einzelne Datei, die Plenum enthält.</li>
+          <li>Rechtsklick auf die Datei › <b>„Eigenschaften“</b> › <b>„Als Programm ausführen“</b> einschalten (je nach System unter „Zugriffsrechte“).</li>
+          <li>Doppelklick auf die Datei startet Plenum. Leg sie dazu an einen festen Platz, z. B. in deinen persönlichen Ordner.</li>
+        </ol>
+        <p><a class="btn" href="https://github.com/tobGat/plenum/releases/latest/download/Plenum-linux-x86_64.AppImage" rel="noopener">AppImage laden</a></p>
+        <p class="ms-tip">Unter Ubuntu, Mint und Debian ist das .deb-Paket die bessere Wahl: Es trägt Plenum ins Startmenü ein und läuft dort ohne weitere Handgriffe.</p>
+      </div>
+      <figure class="mdesk ldesk" aria-label="Das Fenster „Eigenschaften“ der Datei mit dem eingeschalteten Schalter „Als Programm ausführen“">
+        <div class="lprop" aria-hidden="true">
+          <b>Eigenschaften</b>
+          <div class="lprop-f"><span class="ldeb app"><i></i></span><div><strong>Plenum-linux-x86_64.AppImage</strong><small>Programm</small></div></div>
+          <div class="lprop-r on"><span>Als Programm ausführen</span><i></i></div>
+          <div class="lprop-r"><span>Öffnen mit …</span><em>›</em></div>
+        </div>
+        <span class="mpoint lpoint" aria-hidden="true">Diesen Schalter einschalten</span>
+      </figure>
+    </article>
+  </div>
+</section>
+
+<section class="band msec">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>Im Alltag</p>
+    <h2 data-reveal>Updates und Hilfe</h2>
+
+    <article class="mstep plain" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k tip">Updates</p>
+        <h3>Neue Version? Einfach noch einmal laden</h3>
+        <p>Plenum stellt unter Linux von sich aus keine Verbindung ins Internet her – es sucht also auch nicht selbst nach Updates.</p>
+        <p>Für eine neue Version lädst du das Paket noch einmal von dieser Seite und installierst es wie in Schritt 2. Die alte Version wird dabei ersetzt.</p>
+        <p class="ms-tip">Deine Lektionen und Einstellungen bleiben erhalten. Welche Version du hast, steht in Plenum unter „Einstellungen“.</p>
+      </div>
+      <figure class="mdesk ldesk" aria-label="Die Software-Verwaltung zeigt „Plenum“ mit dem Knopf „Aktualisieren“.">
+        <div class="linst" aria-hidden="true">
+          <div class="linst-h"><img src="/img/icon.png" alt="" width="64" height="64"><div><b>Plenum</b><small>Neue Version</small></div><span class="go">Aktualisieren</span></div>
+          <dl><div><dt>Quelle</dt><dd>Lokale Datei (deb)</dd></div><div><dt>Lektionen</dt><dd>bleiben erhalten</dd></div></dl>
+        </div>
+      </figure>
+    </article>
+
+    <h3 class="mac-h3" data-reveal>Wenn etwas nicht klappt</h3>
+    <div class="mhelp" data-reveal>
+      <table>
+        <thead><tr><th>Was passiert</th><th>Was hilft</th></tr></thead>
+        <tbody>
+          <tr><td>Der Doppelklick öffnet die Archivverwaltung statt der Installation.</td><td>Rechtsklick › „Mit anderer Anwendung öffnen“ › „Software-Installation“ – oder den Befehl aus Schritt 2 verwenden.</td></tr>
+          <tr><td>Der Befehl meldet „Datei nicht gefunden“.</td><td>Die Datei liegt woanders oder heißt anders (z. B. mit „(1)“ am Ende). Zieh sie aus der Dateiverwaltung ins Terminal – dann steht dort der richtige Pfad.</td></tr>
+          <tr><td>Das AppImage startet nicht.</td><td>Ist „Als Programm ausführen“ eingeschaltet? Auf manchen Systemen fehlt außerdem das Paket <code>libfuse2</code> (bzw. <code>fuse</code>) – über die Software-Verwaltung nachinstallieren. Unter Ubuntu ab 24.04 bitte das .deb-Paket nehmen.</td></tr>
+          <tr><td>Die Geräte der Klasse kommen nicht hinein.</td><td>Sind alle im selben WLAN? Sonst die Firewall wie in Schritt 4 öffnen.</td></tr>
+          <tr><td>Etwas anderes hakt.</td><td>Schreib an <a href="mailto:t.gatterbauer@proton.me">t.gatterbauer@proton.me</a> – am besten mit dem Namen deiner Distribution und der Fehlermeldung.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <article class="mstep plain" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k tip">Falls nötig</p>
+        <h3>Plenum wieder entfernen</h3>
+        <p>Öffne die Software-Verwaltung, suche unter „Installiert“ nach <b>Plenum</b> und klicke auf „Entfernen“ – oder nimm den Befehl:</p>
+        <div class="cmd small"><code id="linuxrm">sudo apt remove plenum</code><button type="button" class="btn" data-copy="linuxrm">Befehl kopieren</button></div>
+        <p class="note">Das AppImage löschst du einfach wie jede andere Datei. Deine Lektionen bleiben in beiden Fällen erhalten: Sie liegen unter <b>Dokumente › Plenum-Lektionen</b>.</p>
+      </div>
+      <figure class="mwin mterm lterm" aria-label="Das Terminal mit dem Befehl zum Entfernen">
+        <div class="mwin-bar" aria-hidden="true"><span>du@computer: ~</span><i></i><i></i><i></i></div>
+        <pre aria-hidden="true"><em>du@computer</em>:<strong>~</strong>$ <mark>sudo apt remove plenum</mark>
+<s>[sudo] Passwort für du:</s>
+<s>Die folgenden Pakete werden ENTFERNT:</s>
+  plenum
+<em>du@computer</em>:<strong>~</strong>$ <u></u></pre>
+      </figure>
+    </article>
+
+    <h3 class="mac-h3" data-reveal>Gut zu wissen</h3>
+    <ul class="checks" data-reveal>
+      <li><b>Woher das Paket kommt.</b> Es wird bei jeder neuen Version automatisch auf GitHub aus dem öffentlichen Quellcode gebaut. Beim Herunterladen wird – wie bei jedem Abruf – die IP-Adresse deines Computers an GitHub übertragen, sonst nichts. Mehr dazu in der <a href="/datenschutz.html">Datenschutzerklärung</a>.</li>
+      <li><b>Dieselbe App wie unter Windows.</b> Lektionen, Themenserien und Jahrespläne lassen sich als Datei zwischen Linux, Mac und Windows austauschen.</li>
+      <li><b>Neu.</b> Die Linux-Pakete sind frisch dazugekommen. Wenn auf deinem System etwas hakt, freue ich mich über eine kurze Nachricht.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap" data-reveal>
+    <img src="/img/icon.png" alt="" width="84" height="84">
+    <h2>Viel Freude mit Plenum!</h2>
+    <p>Fragen oder Probleme? Schreib an t.gatterbauer@proton.me.</p>
+    <div class="cta center"><a class="btn" href="/">Zur Startseite</a></div>
+  </div>
+</section>

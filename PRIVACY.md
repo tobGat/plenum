@@ -135,7 +135,9 @@ ein oder schreibt einen Link in einen Text. Ausnahmen:
   der Lehrkraft bei *GitHub* nach der neuesten Version und lädt bei Bedarf Plenum (GitHub),
   Node.js (nodejs.org) und die Bausteine der App (npm, Electron). Dabei wird – wie bei jedem
   Abruf im Internet – die IP-Adresse des Computers übertragen, sonst nichts: keine Lektion,
-  keine Namen, keine Antworten. Ohne Internet startet die bisherige Version.
+  keine Namen, keine Antworten. Ohne Internet startet die bisherige Version. Für **Linux**
+  lädt die Lehrkraft ein Paket von *GitHub* herunter; die installierte App prüft nicht
+  selbst auf Updates.
 - **Links** (auf einer Quellen-Folie oder von der Lehrkraft in einen Text geschrieben, z. B. in
   eine Aufgabe) öffnen sich nur nach einem Klick in einem neuen Tab bzw. im Standardbrowser –
   auch auf den Geräten der Schüler:innen. Dann verbindet sich das Gerät direkt mit dieser

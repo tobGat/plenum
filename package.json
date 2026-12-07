@@ -1,7 +1,7 @@
 {
   "name": "plenum",
   "productName": "Plenum",
-  "version": "1.12.1",
+  "version": "1.13.0",
   "description": "Interaktiv durch den Unterricht: Folien, Aufgaben, Umfragen, Wortwolken und Quiz – die Klasse macht im lokalen Netz mit.",
   "author": "Tobias Gatterbauer",
   "license": "GPL-3.0-or-later",
@@ -16,7 +16,8 @@
     "build:store": "node scripts/build-store.cjs",
     "og:site": "node main/launch.cjs website/og.mjs",
     "build:site": "node website/build.mjs",
-    "stage:site": "node website/build.mjs && node website/stage.mjs"
+    "stage:site": "node website/build.mjs && node website/stage.mjs",
+    "build:linux": "node scripts/notices.cjs && electron-builder --linux deb AppImage --x64 --publish never"
   },
   "dependencies": {
     "compression": "1.8.2",
@@ -46,6 +47,7 @@
       "public/**/*",
       "samples/**/*",
       "build/icon.ico",
+      "build/icon.png",
       "package.json",
       "LICENSE",
       "!**/*.map"
@@ -100,6 +102,28 @@
       "maxVersionTested": "10.0.26100.0",
       "customManifestPath": "build/appxmanifest.xml",
       "artifactName": "${productName} ${version}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Education",
+      "executableName": "plenum",
+      "synopsis": "Interaktiv durch den Unterricht",
+      "maintainer": "Tobias Gatterbauer <t.gatterbauer@proton.me>",
+      "artifactName": "Plenum-${version}-linux-${arch}.${ext}"
     },
     "electronLanguages": [
       "de",

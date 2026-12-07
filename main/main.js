@@ -10,7 +10,7 @@ import { withNewIds } from '../shared/schema.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const isStore = !!process.windowsStore;
-const ICON = path.join(ROOT, 'build', 'icon.ico');
+const ICON = path.join(ROOT, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const PRELOAD = path.join(ROOT, 'main', 'preload.cjs');
 let win = null, srv = null, base = '', blocker = null;
 // Startprobe für Tests (PLENUM_SMOKE=1): unsichtbares Fenster, temporäre Ordner, prüft die Bibliothek und beendet sich

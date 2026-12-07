@@ -1,0 +1,88 @@
+# Baut die Linux-Pakete von Plenum (.deb und AppImage).
+#  - Bei einem Versions-Tag (z. B. v1.13.0) werden sie an das GitHub-Release dieser Version gehängt – unter festen
+#    Namen, damit die Website immer auf die neueste Fassung zeigen kann:
+#      https://github.com/tobGat/plenum/releases/latest/download/Plenum-linux-amd64.deb
+#      https://github.com/tobGat/plenum/releases/latest/download/Plenum-linux-x86_64.AppImage
+#  - Von Hand gestartet (Actions → „Linux-Paket“ → „Run workflow“) entstehen die Pakete nur zum Ausprobieren
+#    und liegen als Artefakt am Lauf.
+name: Linux-Paket
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Abhängigkeiten installieren
+        run: npm ci --no-audit --no-fund
+
+      - name: Tag passt zur Version in package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME passt nicht zur Version $version in package.json"
+            exit 1
+          fi
+
+      - name: Tests
+        run: npm test
+
+      - name: Pakete bauen
+        run: npm run build:linux
+
+      - name: Feste Dateinamen
+        run: |
+          set -euo pipefail
+          cd dist
+          ls -la
+          deb="$(ls *.deb | head -n 1)"
+          appimage="$(ls *.AppImage | head -n 1)"
+          mkdir -p ../release
+          cp "$deb" ../release/Plenum-linux-amd64.deb
+          cp "$appimage" ../release/Plenum-linux-x86_64.AppImage
+          cd ../release
+          sha256sum Plenum-linux-amd64.deb Plenum-linux-x86_64.AppImage > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
+
+      - name: Paket prüfen
+        run: |
+          set -euo pipefail
+          dpkg-deb --info release/Plenum-linux-amd64.deb
+          dpkg-deb --contents release/Plenum-linux-amd64.deb | grep -E 'app\.asar|\.desktop|chrome-sandbox'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plenum-linux
+          path: release/*
+          if-no-files-found: error
+
+      - name: An das Release hängen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --title "Plenum ${GITHUB_REF_NAME#v}" \
+              --notes "Plenum ${GITHUB_REF_NAME#v}. Windows: Microsoft Store. Mac und Linux: Anleitungen auf https://plenum.schulapps.at"
+          fi
+          gh release upload "$GITHUB_REF_NAME" release/Plenum-linux-amd64.deb release/Plenum-linux-x86_64.AppImage release/SHA256SUMS-linux.txt --clobber
