@@ -4,7 +4,7 @@ import { ic } from '../core/icons.js';
 import { chartBox, withChart, srcLine, colorOf, themeCols, gfxHtml, isPhoto, timerHtml, timerBar } from '../core/parts.js';
 import { svgBar, svgLine } from '../charts.js';
 import { CHART_COLORS } from '/shared/palette.js';
-import { gapAlts, videoInfo, webInfo, fmtTime, cardIcon, cardColor } from '/shared/types/content.js';
+import { gapAlts, videoInfo, webInfo, fmtTime, cardIcon, cardColor, LAB_HEAD_MAX } from '/shared/types/content.js';
 import { shuffled } from '/shared/types/common.js';
 import { takeDrop } from '../core/drag.js';
 
@@ -206,63 +206,134 @@ const gapStudentActions = {
 export const gap = { host: gapHost, student: gapStudent, hostActions: gapHostActions, studentActions: gapStudentActions };
 
 // Diagramm-Labor: dieselben Daten, aber Achse, Zeitraum, Auswahl, Form und Farbe lassen sich verstellen – so wird sichtbar, wie Darstellungen wirken.
-// Zustand (nur vorne, je Folie): ymin, ymax (0 = automatisch), from/to (gezeigter Bereich), off (einzeln weggelassene Werte), kind, color, shape
+// Einstellung (am Beamer und je Gerät): ymin, ymax (0 = automatisch), from/to (gezeigter Bereich), off (einzeln weggelassene Werte), kind, color, shape
+// Die Klasse stellt am eigenen Gerät ein und gibt ab; vorne erscheinen die Abgaben anonym als Galerie.
 const LAB_COLORS = { std: CHART_COLORS[0], red: '#dc2626', green: '#16a34a' };
 const LAB_SHAPES = { flat: { w: 640, h: 262 }, normal: { w: 640, h: 372 }, tall: { w: 452, h: 372 } };
-function labView(s, c) {
-  const ch = s.chart, all = ch.series[0].values, n = ch.labels.length;
-  const L = Object.assign({ ymin: 0, ymax: 0, from: 0, to: n - 1, off: {}, kind: 'bar', color: 'std', shape: 'normal' }, c.local.lab || {});
+function labView(ch, state) {
+  const all = ch.series[0].values, n = ch.labels.length;
+  const L = Object.assign({ ymin: 0, ymax: 0, from: 0, to: n - 1, off: {}, kind: 'bar', color: 'std', shape: 'normal' }, state || {});
   L.to = Math.max(1, Math.min(n - 1, L.to < 0 ? n - 1 : Math.round(L.to))); L.from = Math.max(0, Math.min(L.to - 1, Math.round(L.from)));
   let idx = []; for (let i = L.from; i <= L.to; i++) if (!L.off[i]) idx.push(i);
   if (idx.length < 2) { idx = []; for (let i = L.from; i <= L.to; i++) idx.push(i); } // mindestens zwei Werte bleiben
   const vals = idx.map((i) => all[i]), lo = Math.min(...vals), hi = Math.max(...vals);
   const yminMax = Math.max(0, Math.floor(lo * 0.98)), ymin = Math.max(0, Math.min(L.ymin || 0, yminMax)), ymax = L.ymax > hi ? L.ymax : 0;
-  return { L, n, all, idx, vals, lo, hi, ymin, ymax, yminMax, skipped: L.to - L.from + 1 - idx.length };
+  const labels = idx.map((i) => ch.labels[i]);
+  const a = vals[vals.length - 2], b = vals[vals.length - 1], real = a ? Math.round((b / a - 1) * 1000) / 10 : 0;
+  // Wie wirkt es? Verhältnis der letzten beiden Werte im Bild – oder wie wenig Höhe die Werte nutzen
+  const vis = a - ymin > 0 ? Math.round(((b - ymin) / (a - ymin)) * 10) / 10 : null, fill = ymax ? Math.round(((hi - ymin) / (ymax - ymin)) * 100) : 100;
+  const looks = ymin > 0 && vis ? `${fmt(vis)}-mal so hoch` : fill < 60 ? `flach: nur ${fill} % der Höhe` : 'echtes Verhältnis';
+  const skipped = L.to - L.from + 1 - idx.length;
+  const tricks = [ymin > 0 ? `y-Achse beginnt bei ${fmt(ymin)}` : '', fill < 60 ? `y-Achse reicht bis ${fmt(ymax)}` : '',
+    L.from > 0 ? `${L.from} ${L.from === 1 ? 'älterer Wert fehlt' : 'ältere Werte fehlen'}` : '', L.to < n - 1 ? `${n - 1 - L.to} ${n - 1 - L.to === 1 ? 'neuerer Wert fehlt' : 'neuere Werte fehlen'}` : '',
+    skipped ? `${skipped} ${skipped === 1 ? 'Wert' : 'Werte'} dazwischen weggelassen` : '', L.color === 'red' ? 'Alarmfarbe' : L.color === 'green' ? 'Beruhigungsfarbe' : '',
+    L.shape === 'tall' ? 'gestreckt' : L.shape === 'flat' ? 'gestaucht' : ''].filter(Boolean);
+  return { L, n, all, idx, vals, labels, lo, hi, ymin, ymax, yminMax, skipped, real, looks, tricks };
 }
-export const lab = {
-  host(s, c) {
-    const ch = s.chart, V = labView(s, c), { L, n, idx, vals, ymin, ymax } = V;
-    const labels = idx.map((i) => ch.labels[i]), color = LAB_COLORS[L.color] || LAB_COLORS.std, dims = LAB_SHAPES[L.shape] || LAB_SHAPES.normal;
-    const a = vals[vals.length - 2], b = vals[vals.length - 1], real = a ? Math.round((b / a - 1) * 1000) / 10 : 0;
-    const top = ymax || (ymin > 0 ? Math.ceil(V.hi * 1.04) : 0);
-    const chart = L.kind === 'line'
-      ? svgLine({ key: 'labl', labels, values: vals, color, ymin, ymax: top || undefined, ...dims })
-      : svgBar({ key: 'lab', labels, series: [{ name: ch.series[0].name, values: vals, color }], unit: ch.unit ? ' ' + ch.unit : '', ymin, ymax: top || undefined, ...dims });
-    // Wie wirkt es? Verhältnis der letzten beiden Werte im Bild – oder wie wenig Höhe die Werte nutzen
-    const vis = a - ymin > 0 ? Math.round(((b - ymin) / (a - ymin)) * 10) / 10 : null, fill = ymax ? Math.round(((V.hi - ymin) / (ymax - ymin)) * 100) : 100;
-    const looks = ymin > 0 && vis ? `${fmt(vis)}-mal so hoch` : fill < 60 ? `flach: nur ${fill} % der Höhe` : 'echtes Verhältnis';
-    const tricks = [ymin > 0 ? `y-Achse beginnt bei ${fmt(ymin)}` : '', fill < 60 ? `y-Achse reicht bis ${fmt(ymax)}` : '',
-      L.from > 0 ? `${L.from} ${L.from === 1 ? 'älterer Wert fehlt' : 'ältere Werte fehlen'}` : '', L.to < n - 1 ? `${n - 1 - L.to} ${n - 1 - L.to === 1 ? 'neuerer Wert fehlt' : 'neuere Werte fehlen'}` : '',
-      V.skipped ? `${V.skipped} ${V.skipped === 1 ? 'Wert' : 'Werte'} dazwischen weggelassen` : '', L.color === 'red' ? 'Alarmfarbe' : L.color === 'green' ? 'Beruhigungsfarbe' : '',
-      L.shape === 'tall' ? 'gestreckt' : L.shape === 'flat' ? 'gestaucht' : ''].filter(Boolean);
-    const seg = (k, opts) => html`<span class="labseg" role="group">${opts.map(([v, t]) => html`<button type="button" class="${L[k] === v ? 'on' : ''}" data-action="t:labOpt" data-k="${k}" data-v="${v}">${t}</button>`)}</span>`;
-    const minAll = Math.min(...V.all), maxAll = Math.max(...V.all);
-    return html`<div class="grid2 labgrid"><div><div class="chartbox anim">${ch.title ? html`<h4>${ch.title}</h4>` : ''}<div class="labchart ${L.shape}">${raw(chart)}</div>${srcLine(ch.source || s.source)}</div>
-        <div class="labtricks anim" style="--i:1">${tricks.length ? html`<b>${ic('alert')}Tricks in diesem Diagramm:</b>${tricks.map((t) => html`<span>${t}</span>`)}` : html`<b class="fair">${ic('check')}Ehrliche Darstellung: Achse ab 0, alle Werte.</b>`}</div>
-        ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}</div><div>
-      <div class="card ctl lab anim" style="--i:1"><h3>${ic('eye')}Stellt das Diagramm ein</h3>
-        <div class="labpre"><button type="button" class="btn" data-action="t:labPreset" data-p="alarm" data-lo="${minAll}" data-hi="${maxAll}">${ic('alert')}Dramatisch</button><button type="button" class="btn" data-action="t:labPreset" data-p="calm" data-lo="${minAll}" data-hi="${maxAll}">${ic('heart')}Beruhigend</button><button type="button" class="btn" data-action="t:labReset">${ic('refresh')}Ehrlich</button></div>
+// Das eingestellte Diagramm (key: Animationsgedächtnis je Diagramm)
+function labChart(ch, V, key) {
+  const { L, labels, vals, ymin, ymax } = V, color = LAB_COLORS[L.color] || LAB_COLORS.std, dims = LAB_SHAPES[L.shape] || LAB_SHAPES.normal;
+  const top = ymax || (ymin > 0 ? Math.ceil(V.hi * 1.04) : 0);
+  return L.kind === 'line'
+    ? svgLine({ key: `${key}l`, labels, values: vals, color, ymin, ymax: top || undefined, ...dims })
+    : svgBar({ key, labels, series: [{ name: ch.series[0].name, values: vals, color }], unit: ch.unit ? ' ' + ch.unit : '', ymin, ymax: top || undefined, ...dims });
+}
+const labTricks = (V, i = 1) => html`<div class="labtricks anim" style="--i:${i}">${V.tricks.length ? html`<b>${ic('alert')}Tricks in diesem Diagramm:</b>${V.tricks.map((t) => html`<span>${t}</span>`)}` : html`<b class="fair">${ic('check')}Ehrliche Darstellung: Achse ab 0, alle Werte.</b>`}</div>`;
+const labKpis = (V, i = 2) => (V.vals.length >= 2 ? html`<div class="duo anim" style="--i:${i}"><div class="kpi"><small>Tatsächliche Veränderung ${V.labels[V.labels.length - 2]} → ${V.labels[V.labels.length - 1]}</small><b>${V.real > 0 ? '+' : ''}${fmt(V.real)} %</b></div><div class="kpi${V.looks === 'echtes Verhältnis' ? '' : ' alarm'}"><small>So wirkt es im Diagramm</small><b>${V.looks}</b></div></div>` : '');
+// Die Regler – am Beamer mit fertigen Einstellungen, am Gerät ohne (das wäre schon die Lösung)
+function labControls(ch, V, { presets, title }) {
+  const { L, n, idx, ymin, ymax } = V, minAll = Math.min(...V.all), maxAll = Math.max(...V.all);
+  const seg = (k, opts) => html`<span class="labseg" role="group">${opts.map(([v, t]) => html`<button type="button" class="${L[k] === v ? 'on' : ''}" data-action="t:labOpt" data-k="${k}" data-v="${v}">${t}</button>`)}</span>`;
+  return html`<div class="card ctl lab anim" style="--i:1"><h3>${ic('eye')}${title}</h3>
+        <div class="labpre">${presets ? html`<button type="button" class="btn" data-action="t:labPreset" data-p="alarm" data-lo="${minAll}" data-hi="${maxAll}">${ic('alert')}Dramatisch</button><button type="button" class="btn" data-action="t:labPreset" data-p="calm" data-lo="${minAll}" data-hi="${maxAll}">${ic('heart')}Beruhigend</button>` : ''}<button type="button" class="btn" data-action="t:labReset">${ic('refresh')}${presets ? 'Ehrlich' : 'Zurücksetzen'}</button></div>
         <div class="lab2"><div><label for="lab_yminN">y-Achse beginnt bei</label><input class="field num" id="lab_yminN" type="number" inputmode="decimal" min="0" max="${V.yminMax}" step="any" value="${ymin}" data-change="t:labSet" data-k="ymin" aria-label="y-Achse beginnt bei (Zahl)"></div>
           <div><label for="lab_ymax">y-Achse endet bei</label><input class="field num" id="lab_ymax" type="number" inputmode="decimal" min="0" step="any" value="${ymax || ''}" placeholder="automatisch" data-change="t:labSet" data-k="ymax"></div></div>
         <input id="lab_ymin" type="range" min="0" max="${V.yminMax}" step="${Math.max(1, Math.round(V.yminMax / 100))}" value="${ymin}" data-change="t:labSet" data-k="ymin" aria-label="y-Achse beginnt bei (Regler)">
         <div class="lab2"><div><label for="lab_from">Erster Wert <b>${ch.labels[L.from]}</b></label><input id="lab_from" type="range" min="0" max="${Math.max(0, n - 2)}" step="1" value="${L.from}" data-change="t:labSet" data-k="from"></div>
           <div><label for="lab_to">Letzter Wert <b>${ch.labels[L.to]}</b></label><input id="lab_to" type="range" min="1" max="${n - 1}" step="1" value="${L.to}" data-change="t:labSet" data-k="to"></div></div>
         <div class="labchips"><span>Einzelne Werte weglassen:</span>${ch.labels.map((l, i) => (i < L.from || i > L.to ? '' : html`<button type="button" class="labchip${idx.includes(i) ? '' : ' off'}" data-action="t:labOff" data-i="${i}" aria-pressed="${String(!idx.includes(i))}" title="${idx.includes(i) ? 'Antippen: weglassen' : 'Antippen: wieder zeigen'}">${l}</button>`))}</div>
-        <div class="labopts">${seg('kind', [['bar', 'Säulen'], ['line', 'Linie']])}${seg('color', [['std', 'Neutral'], ['red', 'Rot'], ['green', 'Grün']])}${seg('shape', [['flat', 'Gestaucht'], ['normal', 'Normal'], ['tall', 'Gestreckt']])}</div></div>
-      ${vals.length >= 2 ? html`<div class="duo anim" style="--i:2"><div class="kpi"><small>Tatsächliche Veränderung ${labels[labels.length - 2]} → ${labels[labels.length - 1]}</small><b>${real > 0 ? '+' : ''}${fmt(real)} %</b></div><div class="kpi${looks === 'echtes Verhältnis' ? '' : ' alarm'}"><small>So wirkt es im Diagramm</small><b>${looks}</b></div></div>` : ''}</div></div>`;
+        <div class="labopts">${seg('kind', [['bar', 'Säulen'], ['line', 'Linie']])}${seg('color', [['std', 'Neutral'], ['red', 'Rot'], ['green', 'Grün']])}${seg('shape', [['flat', 'Gestaucht'], ['normal', 'Normal'], ['tall', 'Gestreckt']])}</div></div>`;
+}
+const clone = (x) => JSON.parse(JSON.stringify(x));
+// Aktuelle Einstellung zum Verändern: am Beamer eine, am Gerät je Platz (Diagramm 1, 2 …) – dort geht sie von der eigenen Abgabe aus
+const labKey = (c) => (c.p ? `lab${c.local.labSlot || 0}` : 'lab');
+const labMine = (c) => (c.p && c.p.data && c.p.data.mine && c.p.data.mine[c.local.labSlot || 0]) || null;
+const labCur = (c) => { const k = labKey(c), m = labMine(c); return c.local[k] || (c.local[k] = m ? clone(m.L) : {}); };
+const labActions = {
+  labSet(el, c) {
+    const L = labCur(c), k = el.dataset.k;
+    let v = el.value === '' ? 0 : +String(el.value).replace(',', '.');
+    if (!Number.isFinite(v) || v < 0) v = 0;
+    L[k] = v;
+    if (k === 'from' && L.to !== undefined && v >= L.to) L.to = v + 1; // die Regler schieben einander – es bleiben mindestens zwei Werte
+    if (k === 'to' && (L.from || 0) >= v) L.from = Math.max(0, v - 1);
+    c.render(); const f = document.getElementById(el.id); if (f) f.focus();
+  },
+  labOpt(el, c) { labCur(c)[el.dataset.k] = el.dataset.v; c.render(); },
+  labOff(el, c) { const L = labCur(c), off = L.off = { ...(L.off || {}) }, i = +el.dataset.i; if (off[i]) delete off[i]; else off[i] = true; c.render(); },
+  labReset(el, c) { c.local[labKey(c)] = {}; c.render(); },
+};
+// Was das Gerät abgibt: die vollständige, begrenzte Einstellung
+const labSend = (V) => ({ ymin: V.ymin, ymax: V.ymax, from: V.L.from, to: V.L.to, off: Object.fromEntries(V.idx.length === V.L.to - V.L.from + 1 ? [] : Object.keys(V.L.off).filter((i) => V.L.off[i] && +i >= V.L.from && +i <= V.L.to).map((i) => [i, true])), kind: V.L.kind, color: V.L.color, shape: V.L.shape });
+const labHead = (x) => (x.head ? html`<b class="labhead">„${x.head}“</b>` : html`<b class="labhead none">ohne Schlagzeile</b>`);
+// Was die Abgaben-Ansicht am Beamer gerade zeigt – ändert sich daran nichts, wird bei einer neuen Abgabe nur der Zähler
+// aktualisiert (keepHost): das Vorzeigen im Labor und die Galerie bleiben ruhig, auch wenn eine ganze Klasse gleichzeitig abgibt.
+const LAB_PAGE = 15; // höchstens 15 Kacheln (5 × 3) bleiben am Beamer lesbar – mehr Abgaben blättern in Seiten
+function labSig(s, c) {
+  const all = (c.agg || {}).items || [], items = all.filter((x) => x.visible), lo = c.local, size = `${innerWidth}x${innerHeight}`;
+  const tab = s.devices !== false && !c.print ? lo.labTab || (items.length ? 'subs' : 'lab') : 'lab';
+  if (tab === 'lab') return JSON.stringify(['lab', size, all.length > 0]);
+  const byId = (id) => items.find((x) => x.id === id), pages = Math.ceil(items.length / LAB_PAGE), pg = Math.max(0, Math.min(pages - 1, lo.labPage || 0));
+  const cmp = lo.labCmp && lo.labCmp.map(byId).filter(Boolean), open = lo.labOpen && byId(lo.labOpen);
+  return JSON.stringify(['subs', size, lo.labMod ? all : all.length > 0, items.length > 1, cmp && cmp.length === 2 ? cmp : open ? [open, items.length, items.indexOf(open)] : [pages, pg, items.slice(pg * LAB_PAGE, pg * LAB_PAGE + LAB_PAGE)]]);
+}
+export const lab = {
+  host(s, c) {
+    const ch = s.chart, a = c.agg || {}, all = a.items || [], items = all.filter((x) => x.visible);
+    const dev = s.devices !== false && !c.print, lo = c.local;
+    if (dev && !lo.labTab) lo.labTab = items.length ? 'subs' : 'lab'; // bleibt, bis die Lehrkraft umschaltet – neue Abgaben reißen nicht aus dem Vorzeigen
+    lo.labSig = labSig(s, c); delete lo.labDirty;
+    const tab = dev ? lo.labTab : 'lab', held = all.length - items.length;
+    const PAGE = LAB_PAGE, pages = Math.ceil(items.length / PAGE), pg = Math.max(0, Math.min(pages - 1, lo.labPage || 0));
+    const pager = pages > 1 && !lo.labOpen && !lo.labCmp ? html`<span class="labpager"><button type="button" class="btn" data-action="t:labPage" data-d="-1" aria-label="Vorige Seite" ${pg ? '' : 'disabled'}>${ic('arrowl')}</button><span>Seite ${pg + 1} von ${pages}</span><button type="button" class="btn" data-action="t:labPage" data-d="1" aria-label="Nächste Seite" ${pg < pages - 1 ? '' : 'disabled'}>${ic('arrow')}</button></span>` : '';
+    const tabs = dev ? html`<div class="labtabs anim"><span class="labseg" role="group"><button type="button" class="${tab === 'subs' ? 'on' : ''}" data-action="t:labTab" data-v="subs">${ic('users')}<span>Abgaben (<span class="labn">${items.length}</span>)</span></button><button type="button" class="${tab === 'lab' ? 'on' : ''}" data-action="t:labTab" data-v="lab">${ic('eye')}Labor</button></span>
+      ${tab === 'subs' && items.length ? html`<span class="labtools">${items.length > 1 && !lo.labCmp ? html`<button type="button" class="btn${lo.labPick ? ' primary' : ''}" data-action="t:labPick">${ic('bars')}${lo.labPick ? 'Wähle zwei Diagramme …' : 'Zwei vergleichen'}</button>` : ''}${lo.labOpen || lo.labCmp ? html`<button type="button" class="btn" data-action="t:labBack">${ic('arrowl')}Alle Abgaben</button>` : ''}</span>` : ''}
+      ${tab === 'subs' ? pager : ''}${all.length ? html`<button type="button" class="btn labmodbtn" data-action="t:labMod">${ic('settings')}Moderation<span class="labheld">${held ? ` (${held})` : ''}</span></button>` : ''}</div>` : '';
+    if (tab === 'lab') {
+      const V = labView(ch, lo.lab);
+      // der Umschalter steht in der rechten Spalte – die linke (Diagramm, Tricks, Auftrag) ist die hohe
+      return html`<div class="grid2 labgrid"><div><div class="chartbox anim">${ch.title ? html`<h4>${ch.title}</h4>` : ''}<div class="labchart ${V.L.shape}">${raw(labChart(ch, V, 'lab'))}</div>${srcLine(ch.source || s.source)}</div>
+        ${labTricks(V)}
+        ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}</div><div>
+      ${tabs}${labControls(ch, V, { presets: true, title: 'Stellt das Diagramm ein' })}
+      ${labKpis(V)}</div></div>`;
+    }
+    const mod = lo.labMod ? html`<div class="modlist labmodlist anim">${all.map((x) => html`<button class="modchip${x.visible ? ' vis' : ''}${x.flagged ? ' flag' : ''}" data-action="moderate" data-mod="${x.visible ? 'hide' : 'show'}" data-key="${x.id}" title="${x.visible ? 'Ausblenden' : 'Anzeigen'}">${ic(x.flagged ? 'alert' : x.visible ? 'eye' : 'eyeoff')}Diagramm ${x.no}${x.head ? `: ${x.head}` : ''}</button>`)}</div>` : '';
+    const byId = (id) => items.find((x) => x.id === id);
+    const big = (x, key) => { const V = labView(ch, x.L); return { V, box: html`<div class="chartbox labbig anim"><div class="labno">Diagramm ${x.no}</div>${labHead(x)}<div class="labchart ${V.L.shape}">${raw(labChart(ch, V, key))}</div>${srcLine(ch.source || s.source)}</div>` }; };
+    // ausgeblendete Abgaben: gemerkte Großansicht und Vergleich verwerfen (sonst sprängen sie beim Wiedereinblenden zurück)
+    if (lo.labOpen && !byId(lo.labOpen)) delete lo.labOpen;
+    if (lo.labCmp && lo.labCmp.map(byId).filter(Boolean).length < 2) delete lo.labCmp;
+    const cmp = lo.labCmp && lo.labCmp.map(byId);
+    if (cmp) {
+      return html`${tabs}<div class="labcmp">${cmp.map((x, j) => { const B = big(x, `labc${j}`); return html`<div>${B.box}${labTricks(B.V)}<div class="labwirkt anim${B.V.looks === 'echtes Verhältnis' ? '' : ' alarm'}">So wirkt es: <b>${B.V.looks}</b></div></div>`; })}</div>${mod}`;
+    }
+    const open = lo.labOpen && byId(lo.labOpen);
+    if (open) {
+      const B = big(open, 'labo'), i = items.indexOf(open);
+      return html`${tabs}<div class="grid2 labgrid"><div>${B.box}</div><div>
+        ${labTricks(B.V)}${labKpis(B.V)}
+        <div class="labnav anim" style="--i:3"><button type="button" class="btn" data-action="t:labShow" data-id="${items[(i - 1 + items.length) % items.length].id}" ${items.length < 2 ? 'disabled' : ''}>${ic('arrowl')}Voriges</button><span>${i + 1} von ${items.length}</span><button type="button" class="btn" data-action="t:labShow" data-id="${items[(i + 1) % items.length].id}" ${items.length < 2 ? 'disabled' : ''}>Nächstes${ic('arrow')}</button></div>
+        <div class="labnav anim" style="--i:4"><button type="button" class="btn" data-action="t:labAdopt" data-id="${open.id}">${ic('eye')}Im Labor öffnen</button><button type="button" class="btn" data-action="moderate" data-mod="hide" data-key="${open.id}">${ic('eyeoff')}Ausblenden</button></div></div></div>${mod}`;
+    }
+    const pick = lo.labPick || null, shown = items.slice(pg * PAGE, pg * PAGE + PAGE), n = shown.length;
+    return html`${tabs}${n ? html`<div class="labwall ${n <= 3 ? 'w3' : n <= 8 ? 'w4' : 'w5'} anim">${shown.map((x, i) => { const V = labView(ch, x.L);
+      return html`<button type="button" class="labtile${pick && pick.includes(x.id) ? ' on' : ''}" style="--i:${i % 12}" data-action="t:labShow" data-id="${x.id}" title="${pick ? 'Zum Vergleichen wählen' : 'Groß zeigen'}"><span class="labno">${x.no}</span><span class="labchart">${raw(labChart(ch, V, `labt${x.id}`))}</span>${labHead(x)}</button>`; })}</div>`
+      : html`<div class="wall-empty labempty anim">${all.length ? 'Abgaben sind eingegangen – sie sind ausgeblendet oder warten auf die Freigabe.' : 'Noch keine Abgaben. Die Klasse stellt das Diagramm am eigenen Gerät ein.'}</div>`}
+      ${s.task && n <= 8 ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}${mod}`;
   },
   hostActions: {
-    labSet(el, c) {
-      const L = c.local.lab || (c.local.lab = {}), k = el.dataset.k;
-      let v = el.value === '' ? 0 : +String(el.value).replace(',', '.');
-      if (!Number.isFinite(v) || v < 0) v = 0;
-      L[k] = v;
-      if (k === 'from' && L.to !== undefined && v >= L.to) L.to = v + 1; // die Regler schieben einander – es bleiben mindestens zwei Werte
-      if (k === 'to' && (L.from || 0) >= v) L.from = Math.max(0, v - 1);
-      c.render(); const f = document.getElementById(el.id); if (f) f.focus();
-    },
-    labOpt(el, c) { (c.local.lab || (c.local.lab = {}))[el.dataset.k] = el.dataset.v; c.render(); },
-    labOff(el, c) { const L = c.local.lab || (c.local.lab = {}), off = L.off = { ...(L.off || {}) }, i = +el.dataset.i; if (off[i]) delete off[i]; else off[i] = true; c.render(); },
+    ...labActions,
     // Fertige Einstellungen als Ausgangspunkt für die Diskussion
     labPreset(el, c) {
       const lo = +el.dataset.lo, hi = +el.dataset.hi, keep = c.local.lab || {};
@@ -272,9 +343,62 @@ export const lab = {
       if (c.local.lab.to === undefined) delete c.local.lab.to;
       c.render();
     },
-    labReset(el, c) { c.local.lab = {}; c.render(); },
+    labTab(el, c) { c.local.labTab = el.dataset.v; c.render(); },
+    labMod(el, c) { c.local.labMod = !c.local.labMod; c.render(); },
+    labPage(el, c) { c.local.labPage = Math.max(0, (c.local.labPage || 0) + (+el.dataset.d || 0)); c.render(); },
+    labBack(el, c) { delete c.local.labOpen; delete c.local.labCmp; delete c.local.labPick; c.render(); },
+    labPick(el, c) { if (c.local.labPick) delete c.local.labPick; else { c.local.labPick = []; delete c.local.labOpen; } c.render(); },
+    // Kachel antippen: groß zeigen – oder, beim Vergleichen, auswählen (zwei gewählte stehen nebeneinander)
+    labShow(el, c) {
+      const id = el.dataset.id, p = c.local.labPick;
+      if (!p) c.local.labOpen = id;
+      else { const i = p.indexOf(id); if (i >= 0) p.splice(i, 1); else p.push(id); if (p.length === 2) { c.local.labCmp = p; delete c.local.labPick; } }
+      c.render();
+    },
+    labAdopt(el, c) { const x = ((c.agg || {}).items || []).find((y) => y.id === el.dataset.id); if (!x) return; c.local.lab = clone(x.L); c.local.labTab = 'lab'; c.render(); },
   },
-  student: (d) => html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Schaut nach vorne</h3>${d.task ? html`<p>${md(d.task)}</p>` : ''}</div></div>`,
+  student(d, c) {
+    if (!d.devices) return html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Schaut nach vorne</h3>${d.task ? html`<p>${md(d.task)}</p>` : ''}</div></div>`;
+    const ch = d.chart, n = d.count || 1, slot = Math.min(n - 1, c.local.labSlot || 0), all = d.mine || [], mine = all[slot] || null;
+    const V = labView(ch, c.local[`lab${slot}`] || (mine && mine.L)), send = labSend(V);
+    const same = !!mine && JSON.stringify(send) === JSON.stringify(labSend(labView(ch, mine.L))), given = all.filter(Boolean).length;
+    const slots = n > 1 ? html`<div class="labslots anim"><span class="labseg" role="group">${Array.from({ length: n }, (_, i) => html`<button type="button" class="${i === slot ? 'on' : ''}" data-action="t:labSlot" data-i="${i}">${all[i] ? ic('check') : ''}Diagramm ${i + 1}</button>`)}</span><small class="muted">${given} von ${n} abgegeben</small></div>` : '';
+    return html`${d.task ? html`<div class="hint labtask anim">${ic('target')}<span>${md(d.task)}</span></div>` : ''}${slots}
+      <div class="grid2 labgrid labdev"><div><div class="chartbox anim">${ch.title ? html`<h4>${ch.title}</h4>` : ''}<div class="labchart ${V.L.shape}">${raw(labChart(ch, V, `lab${slot}`))}</div>${srcLine(ch.source || d.source)}</div>
+        ${labTricks(V)}</div><div>
+        ${labControls(ch, V, { presets: false, title: n > 1 ? `Stell Diagramm ${slot + 1} ein` : 'Stell das Diagramm ein' })}
+        <form class="card labform anim" style="--i:2" data-action="t:labSubmit"><label for="lab_head">Schlagzeile zu ${n > 1 ? `Diagramm ${slot + 1}` : 'deinem Diagramm'}</label>
+          <input class="field" id="lab_head" name="head${slot}" data-keepval maxlength="${LAB_HEAD_MAX}" required autocomplete="off" placeholder="z. B. Besucherzahlen explodieren!" value="${mine ? mine.head : ''}">
+          <div class="formrow"><small class="muted" role="status">${mine ? (same ? html`${ic('check')}Abgegeben – du kannst noch ändern und erneut abgeben.` : 'Geändert – noch nicht abgegeben.') : 'Dein Diagramm erscheint vorne ohne deinen Namen.'}</small>${c.canChange || !mine ? html`<button class="btn primary">${ic('send')}${mine ? 'Erneut abgeben' : n > 1 ? `Diagramm ${slot + 1} abgeben` : 'Abgeben'}</button>` : ''}</div></form></div></div>`;
+  },
+  studentActions: {
+    ...labActions,
+    labSlot(el, c) { c.local.labSlot = +el.dataset.i || 0; c.render(); },
+    async labSubmit(el, c) {
+      const d = c.p.data, slot = Math.min((d.count || 1) - 1, c.local.labSlot || 0), head = el.querySelector('#lab_head').value.replace(/\s+/g, ' ').trim();
+      if (!head) return;
+      const r = await c.submit({ slot, L: labSend(labView(d.chart, c.local[`lab${slot}`] || (d.mine && d.mine[slot] && d.mine[slot].L))), head });
+      if (r && r.ok) {
+        if (Array.isArray(r.mine)) d.mine = r.mine.map((x) => (x ? { L: x.L, head: x.head } : null));
+        // mehrere Diagramme: nach dem Abgeben gleich zum nächsten offenen Platz
+        const next = (d.mine || []).findIndex((x, i) => !x && i < (d.count || 1));
+        if (next >= 0 && d.mine[slot]) c.local.labSlot = next;
+        c.render();
+      }
+    },
+  },
+};
+
+// Eigene Aktionen zeichnen immer neu; Abgaben der Klasse nur, wenn sich das sichtbare Bild ändert
+lab.hostActions = Object.fromEntries(Object.entries(lab.hostActions).map(([k, f]) => [k, (el, c, e) => { c.local.labDirty = true; return f(el, c, e); }]));
+lab.keepHost = (content, s, local, c) => {
+  const lo = c.local;
+  if (lo.labDirty || !lo.labSig || lo.labSig !== labSig(s, c) || !content.querySelector('.labtabs')) return false;
+  const all = (c.agg || {}).items || [], n = all.filter((x) => x.visible).length, held = all.length - n;
+  const a = content.querySelector('.labtabs .labn'), b = content.querySelector('.labtabs .labheld');
+  if (a) a.textContent = n;
+  if (b) b.textContent = held ? ` (${held})` : '';
+  return true;
 };
 
 export const summary = {

@@ -1,6 +1,7 @@
 // Inhaltsfolien ohne Antworten der Klasse: Titel, Info, Lückentext, Labor, Zusammenfassung, Quellen
 import { F, shuffled, fp, timerOf, TIMER_FIELD } from './common.js';
 import { ICON_NAMES, COLOR_NAMES, COLORS } from '../palette.js';
+import { isFlagged } from '../filter.js';
 
 const iconSelect = { key: 'icon', kind: 'select', label: 'Icon', options: ICON_NAMES.map((v) => ({ value: v, label: v })), default: 'star' };
 
@@ -220,14 +221,62 @@ export const gap = {
   fingerprint: (s) => fp(s.text, s.extra),
 };
 
+// Diagramm-Labor: Einstellung eines Diagramms prüfen und auf die Daten der Folie begrenzen (sonst null).
+// ymin/ymax (0 = automatisch), from/to (gezeigter Bereich, mindestens zwei Werte), off (weggelassene Werte), kind, color, shape
+export function labSettings(s, d) {
+  const n = s && s.chart && Array.isArray(s.chart.labels) ? s.chart.labels.length : 0;
+  if (!d || typeof d !== 'object' || Array.isArray(d) || n < 2) return null;
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.min(v, 1e12) : 0);
+  const to = Math.max(1, Math.min(n - 1, Number.isInteger(d.to) ? d.to : n - 1)), from = Math.max(0, Math.min(to - 1, Number.isInteger(d.from) ? d.from : 0));
+  const off = {};
+  if (d.off && typeof d.off === 'object') for (let i = from; i <= to; i++) if (d.off[i]) off[i] = true;
+  return { ymin: num(d.ymin), ymax: num(d.ymax), from, to, off, kind: d.kind === 'line' ? 'line' : 'bar', color: ['red', 'green'].includes(d.color) ? d.color : 'std', shape: ['flat', 'tall'].includes(d.shape) ? d.shape : 'normal' };
+}
+export const LAB_HEAD_MAX = 80;
+// Abgaben eines Geräts als Liste je Platz (ältere Stände: eine einzelne Abgabe)
+export const labList = (v) => (Array.isArray(v) ? v : v && v.L ? [v] : []);
+export const labCount = (s) => Math.max(1, Math.min(4, Math.round(+s.count) || 1));
+
 export const lab = {
-  type: 'lab', label: 'Diagramm-Labor', icon: 'eye', group: 'Live',
-  desc: 'Diagramm zum Verstellen (Beginn und Ende der y-Achse, gezeigter Zeitraum, einzelne Werte weglassen, Säulen oder Linie, Farbe, gestreckt oder gestaucht): zeigt, wie Darstellungen beeinflussen. Braucht ein Diagramm mit einer Reihe.',
+  type: 'lab', label: 'Diagramm-Labor', icon: 'eye', group: 'Live', live: true,
+  desc: 'Diagramm zum Verstellen (Beginn und Ende der y-Achse, gezeigter Zeitraum, einzelne Werte weglassen, Säulen oder Linie, Farbe, gestreckt oder gestaucht): zeigt, wie Darstellungen beeinflussen. Die Kinder stellen das Diagramm am eigenen Gerät ein, geben ihm eine Schlagzeile und geben es ab; die Abgaben erscheinen vorne anonym als Galerie. „count“ ist die Zahl der Diagramme pro Kind (1–4): verlangt der Auftrag mehrere Fassungen (z. B. einmal dramatisch, einmal beruhigend), entsprechend 2. „task“ ist der Auftrag dazu (z. B. „Stelle das Diagramm so ein, dass der Anstieg dramatisch wirkt, und erfinde eine passende Schlagzeile.“). Braucht ein Diagramm mit einer Reihe.',
   fields: [F.title, { ...F.chart, optional: false, label: 'Daten (eine Reihe)' },
-    { key: 'task', kind: 'textarea', label: 'Auftrag', max: 300, optional: true }, F.source, F.notes],
-  sample: { type: 'lab', title: 'Manipulations-Labor', chart: { type: 'bar', title: 'Besucherzahlen', labels: ['2021', '2022', '2023', '2024'], series: [{ name: 'Besuche', values: [410, 432, 425, 447] }], source: 'Beispieldaten (fiktiv)' }, task: 'Stellt ein möglichst alarmierendes und ein beruhigendes Diagramm ein.' },
+    { key: 'task', kind: 'textarea', label: 'Auftrag', max: 300, optional: true },
+    { key: 'count', kind: 'int', label: 'Diagramme pro Kind (z. B. 2 für „einmal dramatisch, einmal beruhigend“)', min: 1, max: 4, default: 1 },
+    { key: 'devices', kind: 'bool', label: 'Die Klasse stellt das Diagramm am eigenen Gerät ein und gibt es ab (aus: nur am Beamer)', default: true },
+    F.source, F.notes],
+  sample: { type: 'lab', title: 'Manipulations-Labor', chart: { type: 'bar', title: 'Besucherzahlen', labels: ['2021', '2022', '2023', '2024'], series: [{ name: 'Besuche', values: [410, 432, 425, 447] }], source: 'Beispieldaten (fiktiv)' }, task: 'Stelle das Diagramm so ein, dass der Anstieg dramatisch wirkt – und erfinde eine passende Schlagzeile.', devices: true },
   repair(s, r, p) { if (!s.chart) r.error(`${p}: Labor braucht ein Diagramm`); else { s.chart.type = 'bar'; s.chart.series = s.chart.series.slice(0, 1); } },
-  toStudent: (s) => ({ title: s.title, task: s.task }),
+  // Die Geräte bekommen die Daten des Diagramms nur, wenn die Klasse selbst einstellt
+  toStudent(s, ctx) {
+    if (s.devices === false || !s.chart) return { title: s.title, task: s.task };
+    const n = labCount(s), list = labList(ctx.mine), mine = Array.from({ length: n }, (_, i) => (list[i] ? { L: list[i].L, head: list[i].head } : null));
+    return { title: s.title, task: s.task, devices: true, chart: s.chart, source: s.source, count: n, mine: mine.some(Boolean) ? mine : null };
+  },
+  // Abgaben je Gerät: Liste mit einem Platz je verlangtem Diagramm – { id, L (Einstellung), head (Schlagzeile), at } oder null.
+  // Ohne Namen; erneutes Abgeben auf demselben Platz (d.slot) ersetzt die eigene Abgabe.
+  accept(s, d, ctx) {
+    if (s.devices === false) return null;
+    const L = labSettings(s, d && d.L);
+    if (!L) return null;
+    const n = labCount(s), prev = labList(ctx.prev), slot = Number.isInteger(d.slot) && d.slot >= 0 && d.slot < n ? d.slot : 0, old = prev[slot];
+    const list = Array.from({ length: n }, (_, i) => prev[i] || null);
+    list[slot] = { id: (old && old.id) || ctx.newId(), L, head: String(d.head ?? '').replace(/\s+/g, ' ').trim().slice(0, LAB_HEAD_MAX), at: (old && old.at) || ctx.now };
+    return list;
+  },
+  // Vorne: alle Abgaben in der Reihenfolge des ersten Abgebens. Beanstandete Schlagzeilen warten auf die Freigabe.
+  aggregate(s, subs, ctx = {}) {
+    const meta = ctx.meta || {}, n = labCount(s), lists = Object.values(subs).map((v) => labList(v).filter((x) => x && x.L && typeof x.id === 'string')).filter((l) => l.length);
+    const items = lists.flat().map((v) => {
+      const flagged = !!v.head && isFlagged(v.head, ctx.extraWords), hidden = !!meta.hidden?.includes(v.id);
+      return { id: v.id, L: v.L, head: v.head || '', at: v.at, flagged, hidden, visible: !hidden && (!flagged || !!meta.approved?.includes(v.id)) };
+    }).sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : 1));
+    items.forEach((x, i) => { x.no = i + 1; });
+    return { items, count: n, students: lists.length, done: lists.filter((l) => l.length >= n).length };
+  },
+  // Änderung: ein schon abgegebenes Diagramm wurde ersetzt (ein weiteres abgeben zählt nicht)
+  changes: (prev, v) => labList(prev).some((p, i) => p && v[i] && JSON.stringify([p.L, p.head]) !== JSON.stringify([v[i].L, v[i].head])),
+  fingerprint: (s) => fp('lab', s.chart && s.chart.labels, s.chart && s.chart.series),
 };
 
 export const summary = {

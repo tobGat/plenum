@@ -305,7 +305,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     },
     moderate(sid, action, key) {
       const s = slideOf(sid);
-      if (!s || !['wordcloud', 'open', 'ask'].includes(s.type)) return;
+      if (!s || !['wordcloud', 'open', 'ask', 'lab'].includes(s.type)) return;
       const m = room.meta[sid] || (room.meta[sid] = {});
       m.hidden = m.hidden || []; m.approved = m.approved || [];
       const rm = (arr, k) => { const i = arr.indexOf(k); if (i >= 0) arr.splice(i, 1); };

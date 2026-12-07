@@ -119,3 +119,53 @@ test('Timer: Restzeit für Auftrag und Website, läuft nach zehn Minuten Überze
   assert.equal(TYPES.task.toStudent(L.slides[0], ctx).timer.left, 60_000);
   assert.equal(TYPES.task.aggregate(L.slides[0], {}, ctx).timer.left, 60_000);
 });
+
+test('Diagramm-Labor: Geräte geben ein eingestelltes Diagramm mit Schlagzeile ab', async () => {
+  const { labSettings } = await import('../shared/types/content.js');
+  const chart = { type: 'bar', labels: ['2021', '2022', '2023', '2024'], series: [{ name: 'B', values: [410, 432, 425, 447] }] };
+  const { lesson: L, errors } = lesson([{ type: 'lab', title: 'Labor', chart, task: 'Auftrag' }, { type: 'lab', title: 'vorne', chart, devices: false }]);
+  assert.deepEqual(errors, []);
+  const [s, front] = L.slides, T = TYPES.lab;
+  assert.equal(s.devices, true, 'ohne Angabe stellt die Klasse selbst ein');
+  // Einstellungen werden auf die Daten begrenzt, Unsinn abgelehnt
+  assert.equal(labSettings(s, null), null);
+  assert.equal(labSettings(s, 'x'), null);
+  assert.deepEqual(labSettings(s, {}), { ymin: 0, ymax: 0, from: 0, to: 3, off: {}, kind: 'bar', color: 'std', shape: 'normal' });
+  assert.deepEqual(labSettings(s, { ymin: -5, ymax: '9', from: 7, to: 99, off: { 0: true, 3: true, 9: true }, kind: 'pie', color: 'blau', shape: 'tall' }), { ymin: 0, ymax: 0, from: 2, to: 3, off: { 3: true }, kind: 'bar', color: 'std', shape: 'tall' });
+  // Gerät: bekommt die Daten nur, wenn die Klasse selbst einstellt
+  assert.ok(T.toStudent(s, {}).chart && T.toStudent(s, {}).devices);
+  assert.equal(T.toStudent(front, {}).chart, undefined);
+  let n = 0; const ctx = (prev) => ({ prev, now: 1000 + n, newId: () => `a${++n}` });
+  assert.equal(T.accept(front, { L: {}, head: 'x' }, ctx()), null, 'Folie nur am Beamer nimmt nichts an');
+  assert.equal(T.accept(s, { head: 'x' }, ctx()), null);
+  const [v1] = T.accept(s, { L: { ymin: 400, color: 'red' }, head: '  Zahlen   explodieren!  ' + 'x'.repeat(200) }, ctx());
+  assert.equal(v1.head.length, 80); assert.ok(v1.head.startsWith('Zahlen explodieren!')); assert.equal(v1.L.color, 'red');
+  const [v2] = T.accept(s, { L: { color: 'green' }, head: 'ruhig' }, ctx([v1]));
+  assert.equal(v2.id, v1.id, 'erneutes Abgeben ersetzt die eigene Abgabe'); assert.equal(v2.at, v1.at);
+  assert.equal(T.changes([v1], [v2]), true); assert.equal(T.changes([v2], [{ ...v2 }]), false);
+  assert.equal(T.accept(s, { slot: 1, L: {}, head: 'zu viel' }, ctx([v2])).length, 1, 'nur ein Diagramm pro Kind: der Platz bleibt derselbe');
+  assert.equal(T.changes(v1, [v2]), true, 'ältere Stände (einzelne Abgabe) werden verstanden');
+  // Auswertung: anonym, nummeriert; auffällige Schlagzeilen warten, ausgeblendete fehlen
+  const [other] = T.accept(s, { L: {}, head: 'So ein Scheiß' }, ctx());
+  const subs = { cidGeheim1: [v2], cidGeheim2: other };
+  let a = T.aggregate(s, subs, { meta: {} });
+  assert.ok(!JSON.stringify(a).includes('cidGeheim'), 'keine Geräte-Kennung in der Auswertung');
+  assert.deepEqual(a.items.map((x) => [x.no, x.visible, x.flagged]), [[1, true, false], [2, false, true]]);
+  a = T.aggregate(s, subs, { meta: { approved: [other.id], hidden: [v2.id] } });
+  assert.deepEqual(a.items.map((x) => x.visible), [false, true]);
+  assert.equal(a.done, 2);
+  // Mehrere Diagramme pro Kind: je Platz eine Abgabe, ein weiteres abgeben ist keine Änderung
+  const { lesson: L2 } = lesson([{ type: 'lab', title: 'zwei', chart, count: 2 }, { type: 'lab', title: 'viele', chart, count: 99 }]);
+  const two = L2.slides[0];
+  assert.equal(L2.slides[1].count, 4, 'höchstens vier Diagramme');
+  const p1 = T.accept(two, { slot: 0, L: { color: 'red' }, head: 'dramatisch' }, ctx());
+  assert.deepEqual([p1.length, !!p1[0], p1[1]], [2, true, null]);
+  assert.deepEqual(T.toStudent(two, { mine: p1 }).mine.map((x) => x && x.head), ['dramatisch', null]);
+  assert.equal(T.toStudent(two, {}).mine, null); assert.equal(T.toStudent(two, {}).count, 2);
+  const p2 = T.accept(two, { slot: 1, L: { color: 'green' }, head: 'beruhigend' }, ctx(p1));
+  assert.equal(p2[0].id, p1[0].id); assert.notEqual(p2[1].id, p2[0].id);
+  assert.equal(T.changes(p1, p2), false, 'zweites Diagramm abgeben zählt nicht als Änderung');
+  assert.equal(T.changes(p2, T.accept(two, { slot: 1, L: { color: 'red' }, head: 'beruhigend' }, ctx(p2))), true);
+  a = T.aggregate(two, { c1: p2, c2: p1 }, { meta: {} });
+  assert.deepEqual([a.items.length, a.students, a.done, a.count], [3, 2, 1, 2]);
+});

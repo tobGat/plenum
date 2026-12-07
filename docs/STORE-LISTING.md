@@ -44,7 +44,7 @@ DU BEHÄLTST DIE FÜHRUNG
 • Ergebnisse als „Stand“ speichern und in der nächsten Stunde weitermachen – auch pro Klasse
 
 LIVE-ERGEBNISSE
-Umfragen erscheinen als animierte Säulen-, Balken- oder Kreisdiagramme, auf Wunsch mit Vergleichswerten (zum Beispiel „Österreich“) oder als Experiment mit zwei Fassungen derselben Frage. Wortwolken bauen sich live auf, Skalen zeigen Mittelwert und Verteilung. Ein Diagramm-Labor macht sichtbar, wie Darstellungen täuschen können.
+Umfragen erscheinen als animierte Säulen-, Balken- oder Kreisdiagramme, auf Wunsch mit Vergleichswerten (zum Beispiel „Österreich“) oder als Experiment mit zwei Fassungen derselben Frage. Wortwolken bauen sich live auf, Skalen zeigen Mittelwert und Verteilung. Im Diagramm-Labor verstellen die Kinder ein Diagramm am eigenen Gerät und geben es mit einer Schlagzeile ab – die anonyme Galerie am Beamer macht sichtbar, wie Darstellungen täuschen können.
 
 IN WENIGEN MINUTEN VORBEREITET
 Im Editor baust du Lektionen aus 25 Folientypen – mit Live-Vorschau, Abschnitten, Diagrammdaten als Tabelle und Rückgängig. Oder du lässt einen KI-Chat deiner Wahl die Stunde vorbereiten, auf Wunsch passend zu eigenen Arbeitsblättern oder Unterlagen, die du im Chat anhängst: Plenum schreibt den Auftrag (Prompt), prüft und repariert die Antwort und zeigt dir vor dem Übernehmen, was neu ist. Plenum selbst sendet dabei nichts ins Internet.

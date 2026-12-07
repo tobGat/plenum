@@ -30,7 +30,7 @@ const TYPE_TEXT = {
   match: 'Zusammengehöriges verbinden', label: 'Begriffe den Punkten in einem Bild zuordnen', short: 'Kurze Antwort eintippen: Wort oder Zahl', gap: 'Wörter aus dem Wortkasten in die Lücken ziehen', puzzle: 'Kreuzworträtsel oder Wortsuche aus deinen Begriffen',
   task: 'Auftrag fürs Heft mit „Ich bin fertig“ und Timer', web: 'Die Klasse arbeitet auf einer Website deiner Wahl', poll: 'Abstimmung als Live-Diagramm', rank: 'Die Klasse reiht Möglichkeiten nach Wichtigkeit', ask: 'Die Klasse stellt Fragen und stimmt für die wichtigsten', scale: 'Einschätzen – auch vorher und nachher',
   wordcloud: 'Begriffe der Klasse als Wolke', open: 'Freitext, sichtbar erst nach deiner Freigabe', quiz: 'Frage auf Zeit mit Punkten', leaderboard: 'Punktestand mit Spitznamen',
-  lab: 'Zeigt, wie Diagramme täuschen können', summary: 'Das Wichtigste in Kacheln', sources: 'Verwendete Quellen mit Links',
+  lab: 'Die Klasse verstellt Diagramme und gibt sie ab', summary: 'Das Wichtigste in Kacheln', sources: 'Verwendete Quellen mit Links',
 };
 const TYPE_ICON = { web: 'globe', sources: 'book' };
 const typeTiles = TYPE_LIST.map((x) => {
@@ -111,8 +111,6 @@ function layout({ title, description, path, body }) {
       <a href="/#papier">Papier</a>
       <a href="/#designs">Designs</a>
       <a href="/#datenschutz">Datenschutz</a>
-      <a href="/mac.html">Mac</a>
-      <a href="/linux.html">Linux</a>
     </nav>
   </div>
 </header>
