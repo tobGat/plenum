@@ -1,0 +1,234 @@
+<section class="hero mac-hero">
+  <div class="wrap mac-top">
+    <div>
+      <p class="soon"><span class="dot"></span>Anleitung für den Mac</p>
+      <h1>Plenum auf dem Mac installieren</h1>
+      <p class="lead">In fünf Schritten zur eigenen Plenum-App – ohne Vorwissen, ohne Zusatzprogramme und ohne Admin-Passwort. Du brauchst nur einen einzigen Befehl.</p>
+      <div class="cta"><a class="btn" href="#schritt1">Los geht’s</a><a class="btn btn-ghost" href="/">Was ist Plenum?</a></div>
+      <p class="note">macOS 11 oder neuer · Internet · etwa 10 Minuten · 1 GB freier Speicher</p>
+    </div>
+    <div class="mwin mterm" aria-hidden="true">
+      <div class="mwin-bar"><i></i><i></i><i></i><span>Terminal</span></div>
+      <pre>▸ Lade Plenum …
+▸ Installiere Abhängigkeiten …
+<b>✔ Fertig! Plenum liegt jetzt in deinem
+  Programme-Ordner.</b>
+~ % <u></u></pre>
+    </div>
+  </div>
+  <div class="wrap">
+    <ol class="mnav" aria-label="Die fünf Schritte">
+      <li><a href="#schritt1"><b>1</b>Terminal öffnen</a></li>
+      <li><a href="#schritt2"><b>2</b>Befehl einfügen</a></li>
+      <li><a href="#schritt3"><b>3</b>Warten</a></li>
+      <li><a href="#schritt4"><b>4</b>Plenum finden</a></li>
+      <li><a href="#schritt5"><b>5</b>Verbindungen erlauben</a></li>
+    </ol>
+  </div>
+</section>
+
+<section class="band msec" id="schritte">
+  <div class="wrap">
+
+    <article class="mstep" id="schritt1" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>1</b>Schritt 1 von 5</p>
+        <h2>Das Terminal öffnen</h2>
+        <ol class="mdo">
+          <li>Drücke <kbd>⌘ cmd</kbd> + <kbd>Leertaste</kbd>. In der Mitte des Bildschirms erscheint ein Suchfeld.</li>
+          <li>Tippe <b>Terminal</b>.</li>
+          <li>Drücke <kbd>Enter</kbd> – ein Fenster mit Text öffnet sich.</li>
+        </ol>
+        <p class="ms-tip">Das Terminal ist ein Programm, in das man Befehle tippt. Keine Sorge: Du brauchst nur einen einzigen.</p>
+      </div>
+      <figure class="mdesk" aria-label="So sieht die Suche auf dem Mac aus: Im Suchfeld steht „Terminal“, der erste Treffer ist das Programm Terminal.">
+        <div class="mspot" aria-hidden="true">
+          <div class="mspot-in"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg><span>Terminal</span><u></u></div>
+          <div class="mspot-row on"><span class="mico-term">&gt;_</span><div><b>Terminal</b><small>Programm</small></div><kbd>Enter ↵</kbd></div>
+          <div class="mspot-row"><span class="mico-doc"></span><div><b>Terminal – Benutzerhandbuch</b><small>Website</small></div></div>
+        </div>
+      </figure>
+    </article>
+
+    <article class="mstep" id="schritt2" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>2</b>Schritt 2 von 5</p>
+        <h2>Den Befehl einfügen</h2>
+        <ol class="mdo">
+          <li>Kopiere den Befehl mit dem Knopf <b>„Befehl kopieren“</b>.</li>
+          <li>Klicke in das Terminal-Fenster und füge ihn mit <kbd>⌘ cmd</kbd> + <kbd>V</kbd> ein.</li>
+          <li>Bestätige mit <kbd>Enter</kbd>. Das war’s schon.</li>
+        </ol>
+      </div>
+      <figure class="mwin mterm" aria-label="Das Terminal-Fenster mit dem eingefügten Befehl">
+        <div class="mwin-bar" aria-hidden="true"><i></i><i></i><i></i><span>Terminal — zsh</span></div>
+        <pre aria-hidden="true"><s>Last login: Mon Dec  7 09:12:04 on console</s>
+<em>~ %</em> <mark>curl -fsSL https://raw.githubusercontent.com/tobGat/plenum/main/scripts/plenum-mac.sh | bash</mark><u></u></pre>
+      </figure>
+      <div class="mcmd" id="befehl">
+        <span class="mcmd-l">Der Befehl</span>
+        <div class="cmd">
+          <code id="maccmd">curl -fsSL https://raw.githubusercontent.com/tobGat/plenum/main/scripts/plenum-mac.sh | bash</code>
+          <button type="button" class="btn" data-copy="maccmd">Befehl kopieren</button>
+        </div>
+        <p class="note">Der Befehl lädt das <a href="https://github.com/tobGat/plenum/blob/main/scripts/plenum-mac.sh" rel="noopener">Installations-Script aus dem Quellcode von Plenum</a> und führt es aus. Du kannst es vorher dort nachlesen.</p>
+      </div>
+    </article>
+
+    <article class="mstep" id="schritt3" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>3</b>Schritt 3 von 5</p>
+        <h2>Warten, bis „Fertig!“ erscheint</h2>
+        <p>Jetzt lädt der Mac alles Nötige herunter und baut Plenum zusammen. Das dauert meist <b>3 bis 10 Minuten</b>.</p>
+        <p>Du musst nichts tippen und kein Passwort eingeben. Lass das Terminal-Fenster einfach offen.</p>
+        <p class="ms-tip">Erscheint ein Fenster, das Entwicklerwerkzeuge installieren möchte: auf „Installieren“ klicken, warten und danach Schritt 2 wiederholen.</p>
+      </div>
+      <figure class="mwin mterm" aria-label="Das Terminal während der Installation: Zeile für Zeile erscheint der Fortschritt, am Ende steht „Fertig!“.">
+        <div class="mwin-bar" aria-hidden="true"><i></i><i></i><i></i><span>Terminal — bash</span></div>
+        <pre aria-hidden="true"><strong>=== Plenum für macOS wird installiert ===</strong>
+▸ Lade Node.js 22 herunter …
+<s>######################################## 100,0%</s>
+▸ Lade Plenum …
+▸ Installiere Abhängigkeiten (das kann ein paar
+  Minuten dauern) …
+<s>added 312 packages in 48s</s>
+
+<b>✔ Fertig! Plenum liegt jetzt in:
+  ~/Applications/Plenum.app</b></pre>
+      </figure>
+    </article>
+
+    <article class="mstep" id="schritt4" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>4</b>Schritt 4 von 5</p>
+        <h2>Plenum ist installiert</h2>
+        <p>Sobald <b>„✔ Fertig!“</b> im Terminal steht, öffnet sich Plenum von selbst. Das Terminal kannst du jetzt schließen.</p>
+        <p><b>So findest du Plenum künftig:</b></p>
+        <ul class="mdo dots">
+          <li><kbd>⌘ cmd</kbd> + <kbd>Leertaste</kbd> drücken und „Plenum“ tippen</li>
+          <li>oder im Finder unter <b>Benutzerordner › Programme</b></li>
+        </ul>
+      </div>
+      <figure class="mwin mfinder" aria-label="Der Ordner „Programme“ im Finder: Darin liegt das Programm Plenum.">
+        <div class="mwin-bar light" aria-hidden="true"><i></i><i></i><i></i><span>Programme</span></div>
+        <div class="mfinder-b" aria-hidden="true">
+          <div class="mfinder-s"><small>Favoriten</small><span>Zuletzt benutzt</span><span>Schreibtisch</span><span>Dokumente</span><span>Downloads</span><span class="on">Programme</span></div>
+          <div class="mfinder-m"><div class="mapp"><img src="/img/icon.png" alt="" width="84" height="84"><span>Plenum</span></div></div>
+        </div>
+        <div class="mfinder-p" aria-hidden="true">Macintosh HD › Benutzer › du › Programme</div>
+      </figure>
+    </article>
+
+    <article class="mstep" id="schritt5" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k"><b>5</b>Schritt 5 von 5</p>
+        <h2>Beim ersten Start: Verbindungen erlauben</h2>
+        <p>Ist die Firewall des Macs eingeschaltet, fragt macOS, ob Plenum Verbindungen annehmen darf.</p>
+        <p>Klicke auf <b>„Erlauben“</b> – sonst können sich die Geräte der Klasse nicht mit Plenum verbinden.</p>
+        <p class="ms-tip">In dem Fenster steht „Electron“ statt „Plenum“. Electron ist der technische Unterbau von Plenum. Auch im Dock kann dieser Name auftauchen – das ist normal.</p>
+      </div>
+      <figure class="mdesk" aria-label="Die Rückfrage von macOS: „Soll das Programm Electron.app eingehende Netzwerkverbindungen akzeptieren?“ – mit den Knöpfen „Ablehnen“ und „Erlauben“. Richtig ist „Erlauben“.">
+        <div class="mdlg" aria-hidden="true">
+          <span class="mdlg-ic"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0"/><circle cx="12" cy="15.5" r="1.2"/></svg></span>
+          <b>Soll das Programm „Electron.app“ eingehende Netzwerkverbindungen akzeptieren?</b>
+          <small>Du kannst das später unter Systemeinstellungen › Netzwerk › Firewall ändern.</small>
+          <div class="mdlg-b"><span>Ablehnen</span><span class="go">Erlauben</span></div>
+        </div>
+        <span class="mpoint" aria-hidden="true">Hier auf „Erlauben“ klicken</span>
+      </figure>
+    </article>
+
+  </div>
+</section>
+
+<section class="msec">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>Im Alltag</p>
+    <h2 data-reveal>Danach läuft es von selbst</h2>
+
+    <article class="mstep plain" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k tip">Tipp</p>
+        <h3>Plenum ins Dock legen</h3>
+        <p>Ziehe das Plenum-Symbol aus dem Programme-Ordner nach unten ins Dock. Ab dann reicht ein Klick, um Plenum zu starten – auch nach jedem Update.</p>
+        <p class="ms-tip">Läuft Plenum gerade, geht es auch so: mit gedrückter <kbd>ctrl</kbd>-Taste auf das Symbol im Dock klicken und „Optionen › Im Dock behalten“ wählen.</p>
+      </div>
+      <figure class="mdesk dock" aria-label="Das Dock am unteren Bildschirmrand mit dem Plenum-Symbol">
+        <div class="mdock" aria-hidden="true">
+          <i class="d1"></i><i class="d2"></i><i class="d3"></i>
+          <span class="mdock-p"><em>Plenum</em><img src="/img/icon.png" alt="" width="72" height="72"><u></u></span>
+          <i class="d4"></i><i class="d5"></i>
+        </div>
+      </figure>
+    </article>
+
+    <article class="mstep plain" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k tip">Updates</p>
+        <h3>Updates kommen von selbst</h3>
+        <p>Bei jedem Start schaut Plenum nach, ob es eine neue Version gibt. Wenn ja, wird sie automatisch installiert – der Start dauert dann ein, zwei Minuten länger.</p>
+        <p class="ms-tip">Kein Internet? Dann startet einfach die bisherige Version. Neu installieren musst du nie.</p>
+      </div>
+      <figure class="mdesk notes" aria-label="Zwei Mitteilungen von Plenum: „Neue Version gefunden – wird installiert …“ und „Plenum wurde aktualisiert.“">
+        <div class="mnote" aria-hidden="true"><img src="/img/icon.png" alt="" width="44" height="44"><div><b>Plenum</b><small>Neue Version gefunden – wird installiert …</small></div><time>jetzt</time></div>
+        <div class="mnote" aria-hidden="true"><img src="/img/icon.png" alt="" width="44" height="44"><div><b>Plenum</b><small>Plenum wurde aktualisiert.</small></div><time>jetzt</time></div>
+      </figure>
+    </article>
+  </div>
+</section>
+
+<section class="band msec">
+  <div class="wrap">
+    <p class="eyebrow" data-reveal>Hilfe</p>
+    <h2 data-reveal>Wenn etwas nicht klappt</h2>
+    <div class="mhelp" data-reveal>
+      <table>
+        <thead><tr><th>Was passiert</th><th>Was hilft</th></tr></thead>
+        <tbody>
+          <tr><td>Ein Fenster möchte Entwicklerwerkzeuge installieren.</td><td>Auf „Installieren“ klicken, warten, dann Schritt 2 wiederholen.</td></tr>
+          <tr><td>„GitHub ist nicht erreichbar“</td><td>Internetverbindung prüfen und es in ein paar Minuten erneut versuchen.</td></tr>
+          <tr><td>„Der Bau ist fehlgeschlagen“</td><td>Schritt 2 noch einmal ausführen. Hilft das nicht: die Logdatei an <a href="mailto:t.gatterbauer@proton.me">t.gatterbauer@proton.me</a> schicken.</td></tr>
+          <tr><td>Plenum startet nicht mehr.</td><td>Schritt 2 wiederholen – das repariert die Installation. Deine Lektionen bleiben erhalten.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note mac-log" data-reveal>Logdatei: <code>~/Library/Application Support/Plenum-Mac/update.log</code></p>
+
+    <article class="mstep plain" data-reveal>
+      <div class="mstep-t">
+        <p class="mstep-k tip">Falls nötig</p>
+        <h3>Plenum wieder entfernen</h3>
+        <ol class="mdo">
+          <li>Plenum aus dem Programme-Ordner in den Papierkorb ziehen.</li>
+          <li>Im Finder <kbd>⇧ shift</kbd> + <kbd>⌘ cmd</kbd> + <kbd>G</kbd> drücken und den Pfad einfügen:
+            <span class="cmd small"><code id="macpath">~/Library/Application Support/Plenum-Mac</code><button type="button" class="btn" data-copy="macpath">Pfad kopieren</button></span></li>
+          <li>Den Ordner „Plenum-Mac“ ebenfalls in den Papierkorb ziehen.</li>
+        </ol>
+        <p class="note">Deine Lektionen bleiben dabei erhalten: Sie liegen unter <b>Dokumente › Plenum-Lektionen</b>.</p>
+      </div>
+      <figure class="mdesk goto" aria-label="Das Fenster „Gehe zum Ordner“ im Finder mit dem eingefügten Pfad">
+        <div class="mgoto" aria-hidden="true">
+          <b>Gehe zum Ordner:</b>
+          <div class="mgoto-in">~/Library/Application Support/Plenum-Mac</div>
+          <div class="mgoto-row"><i></i>Plenum-Mac</div>
+        </div>
+      </figure>
+    </article>
+
+    <h3 class="mac-h3" data-reveal>Gut zu wissen</h3>
+    <ul class="checks" data-reveal>
+      <li><b>Kein Admin-Passwort.</b> Alles landet in deinem Benutzerordner: die App unter „Programme“, der Rest unter <code>~/Library/Application Support/Plenum-Mac</code>.</li>
+      <li><b>Was aus dem Internet kommt.</b> Bei der Installation und bei jedem Start fragt dein Mac bei GitHub nach der neuesten Version; geladen werden Plenum (GitHub), Node.js (nodejs.org) und die Bausteine der App (npm, Electron). Dabei wird – wie bei jedem Abruf – die IP-Adresse deines Macs übertragen, sonst nichts. Mehr dazu in der <a href="/datenschutz.html">Datenschutzerklärung</a>.</li>
+      <li><b>Dieselbe App wie unter Windows.</b> Lektionen, Themenserien und Jahrespläne lassen sich als Datei zwischen Mac und Windows austauschen.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap" data-reveal>
+    <img src="/img/icon.png" alt="" width="84" height="84">
+    <h2>Viel Freude mit Plenum!</h2>
+    <p>Fragen oder Probleme? Schreib an t.gatterbauer@proton.me.</p>
+    <div class="cta center"><a class="btn" href="/">Zur Startseite</a></div>
+  </div>
+</section>

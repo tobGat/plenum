@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TYPE_LIST } from '../shared/types/index.js';
 import { IC } from '../public/js/core/icons.js';
+import { createHash } from 'node:crypto';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
@@ -20,7 +21,7 @@ const read = (p) => readFileSync(join(root, p), 'utf8');
 const storeButton = STORE_URL ? `<a class="btn" href="${STORE_URL}" rel="noopener">Im Microsoft Store laden</a>` : '<span class="btn btn-soon">Bald im Microsoft Store</span>';
 // Texte der Startseite, die davon abhängen, ob die App schon im Store ist
 const storeTexts = STORE_URL
-  ? { '{{STORE_BADGE}}': 'Jetzt im Microsoft Store', '{{FINAL_TITLE}}': 'Jetzt im Microsoft Store verfügbar', '{{FINAL_TEXT}}': 'Plenum ist kostenlos und in wenigen Sekunden installiert – für Windows 10 und 11, ohne Konto.', '{{STORE_LEAD}}': 'Jetzt im Microsoft Store' }
+  ? { '{{STORE_BADGE}}': 'Jetzt im Microsoft Store', '{{FINAL_TITLE}}': 'Jetzt im Microsoft Store verfügbar', '{{FINAL_TEXT}}': 'Plenum ist kostenlos und in wenigen Sekunden installiert – für Windows 10 und 11, ohne Konto. Für den Mac gibt es eine eigene Anleitung.', '{{STORE_LEAD}}': 'Jetzt im Microsoft Store' }
   : { '{{STORE_BADGE}}': 'Bald im Microsoft Store', '{{FINAL_TITLE}}': 'Plenum erscheint in Kürze', '{{FINAL_TEXT}}': 'Die App wird gerade für den Microsoft Store vorbereitet. Sobald sie verfügbar ist, findest du hier den Link.', '{{STORE_LEAD}}': 'Bald im Microsoft Store' };
 // Kacheln aller Folientypen: Namen, Gruppen und Symbole kommen aus der App – die Seite zählt also immer richtig mit.
 const TYPE_TEXT = {
@@ -62,6 +63,8 @@ function markdown(md) {
   return html.join('\n');
 }
 
+// Kennung aus dem Inhalt: Nach einer Änderung lädt der Browser Gestaltung und Skript neu statt die alte Fassung aus dem Zwischenspeicher zu nehmen
+const ver = (file) => createHash('sha256').update(read(file)).digest('hex').slice(0, 10);
 // Pfade ab der Wurzel (/style.css …): nginx liefert die 404-Seite auch unter /foo/bar aus.
 function layout({ title, description, path, body }) {
   return `<!doctype html>
@@ -90,8 +93,8 @@ function layout({ title, description, path, body }) {
 <meta name="twitter:image" content="${SITE}/img/og.jpg?v=4">
 <meta name="theme-color" content="#4f46e5">
 <link rel="icon" type="image/png" href="/img/icon.png">
-<link rel="stylesheet" href="/style.css">
-<script src="/site.js" defer></script>
+<link rel="stylesheet" href="/style.css?v=${ver('website/style.css')}">
+<script src="/site.js?v=${ver('website/site.js')}" defer></script>
 </head>
 <body>
 <div id="progress" aria-hidden="true"></div>
@@ -108,6 +111,7 @@ function layout({ title, description, path, body }) {
       <a href="/#papier">Papier</a>
       <a href="/#designs">Designs</a>
       <a href="/#datenschutz">Datenschutz</a>
+      <a href="/mac.html">Für Mac</a>
     </nav>
   </div>
 </header>
@@ -118,6 +122,7 @@ ${body}
   <div class="wrap foot">
     <a class="brand" href="/"><img src="/img/icon.png" alt="" width="26" height="26"><span>Plenum</span></a>
     <nav aria-label="Rechtliches">
+      <a href="/mac.html">Für Mac</a>
       <a href="/impressum.html">Impressum</a>
       <a href="/datenschutz.html">Datenschutz</a>
       <a href="https://github.com/tobGat/plenum" rel="noopener">Quellcode (GPL 3.0)</a>
@@ -154,6 +159,7 @@ const pages = {
     path: '/datenschutz.html',
     body: `<article class="wrap legal">\n${markdown(policy)}\n</article>`,
   }),
+  'mac.html': layout({ title: 'Plenum auf dem Mac installieren', description: 'In fünf Schritten zur eigenen Plenum-App auf dem Mac – mit einem einzigen Befehl im Terminal, ohne Vorwissen und ohne Admin-Passwort. Updates kommen von selbst.', path: '/mac.html', body: read('website/pages/mac.html') }),
   'impressum.html': layout({ title: 'Impressum – Plenum', description: 'Impressum von plenum.schulapps.at.', path: '/impressum.html', body: read('website/pages/impressum.html') }),
   '404.html': layout({ title: 'Seite nicht gefunden – Plenum', description: 'Diese Seite gibt es nicht.', path: '/404.html',
     body: '<div class="notfound"><h1>Seite nicht gefunden</h1><p>Diese Adresse gibt es hier nicht.</p><p><a class="btn" href="/">Zur Startseite</a></p></div>' }),
@@ -167,5 +173,5 @@ writeFileSync(join(out, 'site.js'), read('website/site.js'));
 cpSync(join(here, 'img'), join(out, 'img'), { recursive: true });
 for (const f of ['lexend-latin-wght.woff2', 'inter-latin-wght.woff2', 'LICENSE-Lexend.txt', 'LICENSE-Inter.txt']) cpSync(join(root, 'public', 'fonts', f), join(out, 'fonts', f));
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', '/datenschutz.html', '/impressum.html'].map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+writeFileSync(join(out, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', '/mac.html', '/datenschutz.html', '/impressum.html'].map((p) => `  <url><loc>${SITE}${p}</loc></url>`).join('\n')}\n</urlset>\n`);
 console.log(`✓ dist-site/ (${Object.keys(pages).length} Seiten)${STORE_URL ? '' : ' – Hinweis „Bald im Microsoft Store“'}`);

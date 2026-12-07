@@ -341,3 +341,18 @@
   window.addEventListener('resize', onScroll);
   onScroll();
 })();
+
+// Knopf „Befehl kopieren“ (Seite „Für Mac“)
+(function () {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
+    b.addEventListener('click', function () {
+      var src = document.getElementById(b.getAttribute('data-copy')), text = src ? src.textContent.trim() : '', label = b.textContent;
+      var done = function (ok) { b.textContent = ok ? 'Kopiert ✓' : 'Bitte markieren und kopieren'; b.classList.toggle('done', ok); setTimeout(function () { b.textContent = label; b.classList.remove('done'); }, 2200); };
+      var select = function () { var r = document.createRange(); r.selectNodeContents(src); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); };
+      if (!text) return;
+      var old = function () { select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } done(ok); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, old);
+      else old();
+    });
+  });
+})();

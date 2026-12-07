@@ -1,6 +1,6 @@
 # Datenschutzrichtlinie – Plenum
 
-**Stand: 2. Dezember 2026**
+**Stand: 7. Dezember 2026**
 
 Plenum ist eine Unterrichts-App für Lehrkräfte: Folien, Aufgaben, Umfragen, Wortwolken,
 offene Antworten und Quizfragen, bei denen die Klasse mit ihren eigenen Geräten im
@@ -129,8 +129,13 @@ ein oder schreibt einen Link in einen Text. Ausnahmen:
   entscheidet allein die Lehrkraft; sie bzw. die Schule prüft, ob die Seite im Unterricht
   verwendet werden darf. Am Beamer zeigt Plenum Adresse und QR-Code; die Seite selbst lädt der
   Computer der Lehrkraft erst nach ihrem Klick.
-- **Installation und Updates** erfolgen über den Microsoft Store; dabei gelten die
-  Datenschutzbestimmungen von Microsoft.
+- **Installation und Updates** erfolgen unter Windows über den Microsoft Store; dabei gelten
+  die Datenschutzbestimmungen von Microsoft. Auf dem **Mac** wird Plenum mit einem
+  Installations-Script eingerichtet: Bei der Installation und bei jedem Start fragt der Mac
+  der Lehrkraft bei *GitHub* nach der neuesten Version und lädt bei Bedarf Plenum (GitHub),
+  Node.js (nodejs.org) und die Bausteine der App (npm, Electron). Dabei wird – wie bei jedem
+  Abruf im Internet – die IP-Adresse des Computers übertragen, sonst nichts: keine Lektion,
+  keine Namen, keine Antworten. Ohne Internet startet die bisherige Version.
 - **Links** (auf einer Quellen-Folie oder von der Lehrkraft in einen Text geschrieben, z. B. in
   eine Aufgabe) öffnen sich nur nach einem Klick in einem neuen Tab bzw. im Standardbrowser –
   auch auf den Geräten der Schüler:innen. Dann verbindet sich das Gerät direkt mit dieser
