@@ -127,6 +127,7 @@ ${body}
       <a href="/datenschutz.html">Datenschutz</a>
       <a href="https://github.com/tobGat/plenum" rel="noopener">Quellcode (GPL 3.0)</a>
       <a href="https://schulapps.at">Weitere Lern-Apps: schulapps.at</a>
+      <a href="https://ko-fi.com/tobiasgatterbauer" target="_blank" rel="noopener">Plenum unterstützen (Ko-fi)</a>
     </nav>
     <p class="copy">© 2026 Tobias Gatterbauer</p>
     <p class="tm">Microsoft und Windows sind Marken der Microsoft-Unternehmensgruppe. Plenum steht in keiner Verbindung zu diesem Unternehmen.</p>

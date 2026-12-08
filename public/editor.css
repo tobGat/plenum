@@ -357,3 +357,10 @@ body.preview{overflow:hidden}
 .pinedit .lpin.moving{cursor:grabbing;transform:translate(-50%,-50%) scale(1.15)}
 .pinhint{display:flex;gap:8px;align-items:flex-start;margin:0 0 8px}.pinhint .ic{flex:none;margin-top:2px}
 .pinnr{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--c);color:#fff;font:800 13px/1 var(--head)}
+
+/* Übersetzungen vorbereiten */
+.trlist{display:grid;gap:8px;margin:14px 0}
+.trrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 14px;border:1px solid var(--line2);border-radius:12px;background:var(--surface)}
+.trrow b{display:block}.trrow small{display:inline-flex;align-items:center;gap:6px;font-size:13.5px}.trok{color:var(--ok)}.trmiss{color:var(--no)}
+.trbtns{display:inline-flex;flex-wrap:wrap;gap:8px}.trbtns .btn{padding:7px 11px;font-size:14px}
+.tradd{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:12px}.tradd .fl{flex:1 1 220px;margin:0}.trfoot{margin-top:14px;font-size:13.5px}

@@ -1,5 +1,6 @@
 // Lektionsformat (.plenum): Prüfen, Reparieren, Versionen, Gliederung für die Klasse
 import { normHandout, handoutMedia } from './handout.js';
+import { normI18n } from './i18n.js';
 import { TYPES, resolveType } from './types/index.js';
 import { normObject, normField } from './fields.js';
 import { COLORS, COLOR_NAMES, ICON_NAMES } from './palette.js';
@@ -177,6 +178,9 @@ export function normalizeLesson(input, opts = {}) {
   // Merkblatt für Schüler:innen (optional); Folienverweise der KI (Nummer oder Titel) werden zu IDs
   const handout = normHandout(L.handout ?? L.merkblatt, { media, slides, r });
   if (handout) lesson.handout = handout;
+  // Übersetzungen für Kinder, die Deutsch erst lernen (optional)
+  const i18n = normI18n(L.i18n);
+  if (i18n) lesson.i18n = i18n;
   // nur Bilder behalten, die eine Folie oder das Merkblatt verwendet
   const usedMedia = new Set([...slides.map((s) => s.graphic && s.graphic.src.startsWith('media:') && s.graphic.src.slice(6)).filter(Boolean), ...handoutMedia(handout)]);
   const keep = Object.fromEntries(Object.entries(media).filter(([id]) => usedMedia.has(id)));

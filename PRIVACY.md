@@ -1,6 +1,6 @@
 # Datenschutzrichtlinie – Plenum
 
-**Stand: 7. Dezember 2026**
+**Stand: 8. Dezember 2026**
 
 Plenum ist eine Unterrichts-App für Lehrkräfte: Folien, Aufgaben, Umfragen, Wortwolken,
 offene Antworten und Quizfragen, bei denen die Klasse mit ihren eigenen Geräten im
@@ -150,6 +150,13 @@ ein oder schreibt einen Link in einen Text. Ausnahmen:
   Dateien nicht. Die Lehrkraft gibt in Plenum nur an, dass sie Material anhängt, und hängt
   es im KI-Chat selbst an. Bitte nur Material verwenden, das an den KI-Dienst weitergegeben
   werden darf, und keine Fotos oder Namen von Schüler:innen.
+- **Übersetzungshilfe:** Für Kinder, die Deutsch erst lernen, kann die Lehrkraft die Texte einer
+  Lektion vorab übersetzen lassen – auf demselben Weg wie bei der KI-Funktion: Der Auftrag für den
+  KI-Chat enthält nur die Texte der Lektion, keine Daten von Schüler:innen. Die Übersetzungen
+  liegen danach in der Lektion; die Geräte der Klasse laden dafür nichts aus dem Internet. Wählt
+  ein Kind am Gerät eine Sprache, merkt sich sein Browser diese Wahl (Local Storage). Der Computer
+  der Lehrkraft kennt sie nur während der Präsentation im Arbeitsspeicher, um die passenden
+  Übersetzungen mitzuschicken; sie wird nicht in Stände gespeichert und der Lehrkraft nicht angezeigt.
 
 ## Aufbewahrung und Löschen
 

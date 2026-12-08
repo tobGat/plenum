@@ -7,6 +7,7 @@ import { overlay, closeOv, initOverlay, prompt } from './core/overlay.js';
 import { shead, colorOf, animWidths, resetSegs, applyTheme, themeCols, withGraphic, lookUp, stampTimer, tickTimers } from './core/parts.js';
 import { CH, chartReset } from './charts.js';
 import { RENDER } from './types/index.js';
+import { applyTr } from './core/trview.js';
 
 const PROTO = 1;
 // Lektionen mit Aufgaben (richtig/falsch) oder Quiz: Das Kind wählt einen Spitznamen
@@ -27,7 +28,7 @@ initOverlay();
 autoFit(content);
 
 const socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 3000, timeout: 8000 });
-let P = null, outline = [], nick = '', freeNicks = false, joined = false, lastId = null, hostIndex = 0, waitTimer = null;
+let P = null, outline = [], langs = [], lang = '', nick = '', freeNicks = false, joined = false, lastId = null, hostIndex = 0, waitTimer = null;
 const local = {};
 const loader = raw('<div class="loader"><i></i><i></i><i></i><i></i></div>');
 
@@ -41,7 +42,7 @@ function join() {
   clearTimeout(waitTimer);
   if (!socket.connected) { socket.connect(); return; } // „connect“ ruft join erneut auf
   const seq = ++joinSeq, sentAt = Date.now();
-  socket.timeout(6000).emit('join', { cid: cid(), proto: PROTO }, (err, r) => {
+  socket.timeout(6000).emit('join', { cid: cid(), proto: PROTO, lang: savedLang() }, (err, r) => {
     if (seq !== joinSeq) return; // von einem neueren Versuch überholt
     if (err) { reconnect(); return; }
     r = r || {};
@@ -60,7 +61,7 @@ function join() {
     }
     // Erneutes Beitreten ohne Änderung (z. B. beim Zurückkehren zur Seite): nichts neu zeichnen, damit Getipptes und offene Dialoge bleiben
     const same = joined && !waitShown && P && JSON.stringify(P) === JSON.stringify(r.slide);
-    joined = true; outline = r.outline || []; nick = r.nick || ''; freeNicks = true;
+    joined = true; outline = r.outline || []; nick = r.nick || ''; freeNicks = true; langs = r.langs || []; lang = r.lang || '';
     $('hchap').textContent = r.title || 'Plenum';
     if (waitShown) { waitShown = false; closeOv(); }
     // Wurde seit dem Absenden dieser Anfrage geantwortet (oder ist eine Antwort noch unterwegs), kennt r.slide sie noch nicht:
@@ -159,12 +160,30 @@ function render(fresh) {
   content.innerHTML = String(withGraphic(p.type === 'title' || p.hidden ? '' : shead(p.data.title, sec), body, p.type === 'title' || p.type === 'label' ? null : p.graphic));
   kept.forEach((k) => { const el = content.querySelector(`[data-keepval][name="${k.n}"]`); if (!el) return; el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.s); } catch { /* egal */ } } });
   if (fresh) { lastId = p.id; content.scrollTop = 0; }
+  if (p.tr && !p.hidden) applyTr(content, p.tr.map, p.tr.lang); // Übersetzung klein unter dem deutschen Text
   fit(content);
   animWidths(content);
 }
+// ---------- Übersetzungshilfe: Sprache wählen (nur, wenn die Lektion Übersetzungen mitbringt) ----------
+const LANG_KEY = 'plenum_lang';
+const savedLang = () => { try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; } };
+const saveLang = (c) => { try { if (c) localStorage.setItem(LANG_KEY, c); else localStorage.removeItem(LANG_KEY); } catch { /* kein Speicher */ } };
+function setLang(code) {
+  socket.timeout(5000).emit('lang', code, (err, r) => {
+    if (err || !r || !r.ok) { toast('Das hat nicht geklappt – bitte nochmal versuchen.', 'err'); return; }
+    lang = r.lang || ''; saveLang(lang); renderRoom();
+  });
+}
+function pickLang() {
+  const box = overlay(html`<div class="ov-ic">${ic('globe')}</div><h2>Sprache · Language</h2>
+    <div class="langlist"><button class="btn${lang ? '' : ' primary'}" data-lang="">Deutsch</button>${langs.map((l) => html`<button class="btn${lang === l.code ? ' primary' : ''}" data-lang="${l.code}" lang="${l.code}" dir="auto">${l.own}</button>`)}</div>`);
+  box.addEventListener('click', (e) => { const b = e.target.closest('[data-lang]'); if (!b) return; closeOv(); setLang(b.dataset.lang); });
+}
+
 function renderRoom() {
   const showNick = outline.some((o) => NAMED.includes(o.type));
   $('hroom').innerHTML = String(html`<span class="livebadge"><span class="pulse"></span>Verbunden</span>
+    ${langs.length ? html`<button class="hbtn langbtn${lang ? ' on' : ''}" data-action="lang" title="Sprache · Language" aria-label="Sprache wählen">${ic('globe')}<span>${lang ? (langs.find((l) => l.code === lang) || {}).own || lang : 'Deutsch'}</span></button>` : ''}
     ${showNick && nick ? html`<button class="hbtn nickbtn" data-action="nick" title="Spitznamen ändern">${ic('user')}<span>${nick}</span></button>` : ''}
     ${P && !P.sync && P.index !== hostIndex ? html`<button class="hbtn" data-action="toHost">${ic('arrow')}<span>Zur Folie vorne</span></button>` : ''}`);
 }
@@ -198,6 +217,7 @@ const actions = {
   prev: () => { const o = outline[P.index - 1]; if (o) socket.emit('goto', o.id); },
   next: () => { const o = outline[P.index + 1]; if (o) socket.emit('goto', o.id); },
   toHost: () => { const o = outline[hostIndex]; if (o) socket.emit('goto', o.id); },
+  lang: () => pickLang(),
   nick: async () => {
     const n = await prompt('Spitznamen ändern', 'Erscheint in der Rangliste. Bitte keinen echten vollen Namen verwenden.', nick, { max: 16, ok: 'Übernehmen' });
     if (n) socket.emit('nick', n, (r) => { if (r && r.ok) { nick = r.nick; saveNick(nick); renderRoom(); } else toast(r?.error || 'Nicht möglich', 'err'); });
@@ -214,7 +234,7 @@ setInterval(() => document.querySelectorAll('[data-countdown]').forEach((el) => 
 socket.on('connect', join);
 socket.on('start', join);
 socket.on('slide', show);
-socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textContent = d.title || 'Plenum'; });
+socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textContent = d.title || 'Plenum'; if (d.langs) { langs = d.langs; if (lang && !langs.some((l) => l.code === lang)) lang = ''; renderRoom(); } });
 socket.on('hostSlide', (i) => { hostIndex = i; renderRoom(); });
 socket.on('nick', (n) => { nick = n || ''; saveNick(nick); renderRoom(); if (!nick && joined && outline.some((o) => NAMED.includes(o.type))) askNick('Bitte wähle einen neuen Spitznamen.'); });
 socket.on('nickRules', (d) => { freeNicks = !!d.freeNicks; renderRoom(); });

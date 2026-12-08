@@ -64,7 +64,22 @@ Plenum ist kostenlos und freie Software (GPL 3.0 oder später). Der Quellcode is
 
 ## Neuerungen in dieser Version
 
-Erste Veröffentlichung.
+Version 1.15.0
+
+Übersetzungshilfe für Kinder, die Deutsch erst lernen
+- Im Editor lässt du die Texte einer Lektion vorab in weitere Sprachen übersetzen – über einen KI-Chat deiner Wahl (Auftrag kopieren, Antwort einfügen).
+- In der Stunde wählt das Kind am eigenen Gerät seine Sprache; die Übersetzung steht dann klein unter dem deutschen Text. Die Geräte brauchen dafür kein Internet.
+- Lösungswörter und der Beamer bleiben deutsch.
+
+Diagramm-Labor zum Mitmachen
+- Die Klasse stellt das Diagramm jetzt am eigenen Gerät ein (y-Achse, Zeitraum, Werte weglassen, Farbe, Form), gibt ihm eine Schlagzeile und gibt es ab.
+- Am Beamer erscheinen die Abgaben anonym als Galerie. Antippen zeigt ein Diagramm groß – mit den verwendeten Tricks und dem Vergleich „tatsächliche Veränderung“ und „so wirkt es“.
+- Zwei Abgaben lassen sich nebeneinander vergleichen, einzelne ausblenden oder zum Weiterdrehen ins eigene Labor übernehmen.
+- Je Folie einstellbar: 1 bis 4 Diagramme pro Kind, zum Beispiel „einmal dramatisch, einmal beruhigend“.
+- Auf Wunsch bleibt das Labor wie bisher nur am Beamer.
+
+Außerdem
+- Plenum gibt es jetzt auch für Mac und Linux (Anleitungen auf plenum.schulapps.at).
 
 ---
 

@@ -97,6 +97,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       <button class="hbtn" data-action="undo" id="bundo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig">${ic('undo')}</button>
       <button class="hbtn flipx" data-action="redo" id="bredo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen">${ic('undo')}</button>
       <button class="hbtn" data-action="aiRevise" title="Lektion von einer KI überarbeiten lassen">${ic('sparkles')}<span>Mit KI überarbeiten</span></button>
+      <button class="hbtn" data-action="translate" id="btr" title="Übersetzungen für Kinder vorbereiten, die Deutsch erst lernen">${ic('globe')}<span>Übersetzen</span></button>
       <button class="hbtn" data-action="pdf" title="Folien als PDF exportieren – nur die Fragen, mit Lösungen oder mit Ergebnissen">${ic('file')}<span>PDF</span></button>
       <button class="hbtn hprimary" data-action="present">${ic('play')}<span>Präsentieren</span></button>
     </header>
@@ -713,11 +714,15 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       await flush();
       socket.emit('host:applyLesson', L.id, (r) => toast(r && r.ok ? 'Änderungen in die Präsentation übernommen' : 'Übernehmen nicht möglich', r && r.ok ? 'ok' : 'err'));
     },
+    translate: async () => {
+      const { showTranslate } = await import('./translate.js');
+      showTranslate({ getLesson: () => L, onApply: (i18n) => { snap(); if (i18n) L.i18n = i18n; else delete L.i18n; changed(true); } });
+    },
     aiRevise: async (o) => {
       await flush();
       const wish0 = o && typeof o.wish === 'string' ? o.wish : '';
       const { showAiRevise } = await import('./ai.js');
-      showAiRevise({ api, lessonId: L.id, lesson: clone(L), seriesId, wish: wish0, onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }; L = nl; if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && sel !== 'handout' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
+      showAiRevise({ api, lessonId: L.id, lesson: clone(L), seriesId, wish: wish0, onApply: (nl) => { snap(); const media = { ...(L.media || {}), ...(nl.media || {}) }, i18n = L.i18n; L = nl; if (i18n && !L.i18n) L.i18n = i18n; /* Übersetzungen bleiben – geänderte Texte gelten als fehlend */ if (Object.keys(media).length) L.media = media; if (sel !== 'lesson' && sel !== 'handout' && !L.slides.some((s) => s.id === sel)) sel = L.slides[0].id; renderAll(); changed(true); toast('Überarbeitung übernommen – mit „Rückgängig“ lässt sie sich zurücknehmen.'); } });
     },
     pvMode: (el) => { mode = el.dataset.v; root.querySelectorAll('[data-action="pvMode"]').forEach((b) => b.classList.toggle('on', b.dataset.v === mode)); layoutPreview(); preview(); },
     pvDemo: () => { demoOn = !demoOn; $('pvdemo').classList.toggle('on', demoOn); preview(); },

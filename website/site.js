@@ -163,7 +163,7 @@
   }
 
   // ---------- Glücksrad ----------
-  var wheel = $('#wheel'), NAMES = ['Anna', 'Ben', 'Clara', 'David', 'Emma', 'Felix', 'Greta', 'Hannes', 'Ida', 'Jonas', 'Klara', 'Leon'];
+  var wheel = $('#wheel'), NAMES = ['Anna', 'Ben', 'Clara', 'Amir', 'Emma', 'Felix', 'Aylin', 'Hannes', 'Ida', 'Jovan', 'Milica', 'Leon'];
   var WCOL = ['#4f46e5', '#0d9488', '#e11d48', '#d97706', '#7c3aed', '#0284c7'];
   var left = NAMES.slice(), turn = 0, spinning = false;
   function spin() {
