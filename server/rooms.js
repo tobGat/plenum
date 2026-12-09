@@ -10,7 +10,7 @@ import { newId, hash, isObj, slug } from '../shared/util.js';
 import { isFlagged } from '../shared/filter.js';
 import { gapAlts } from '../shared/types/content.js';
 import { stateIsBoard } from './store.js';
-import { trFor, lessonLangs, UI_STRINGS } from '../shared/i18n.js';
+import { trFor, lessonLangs, UI_STRINGS, SIMPLE } from '../shared/i18n.js';
 
 // Folientypen mit richtig/falsch: Für sie wählen die Kinder einen Spitznamen, und die Lehrkraft kann eine Auswertung je Spitzname speichern.
 // Umfrage, Skala, Wortwolke und offene Antworten bleiben ohne Zuordnung.
@@ -119,7 +119,9 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     const lock = lockOf(s, cid);
     if (def.shared) ctx.agg = aggOf(s); // Fragen der Klasse: die Geräte sehen die freigegebenen Fragen der anderen
     // Folien ohne Aufgabe bleiben am Beamer, außer die Lektion zeigt sie ausdrücklich auch auf den Geräten
-    const hidden = room.sync && !!def.passive && !room.lesson.studentSlides;
+    // Ausnahme: Geräte mit gewählter Sprache (Übersetzung oder Einfache Sprache) bekommen auch diese Folien – gerade Infotexte brauchen die Hilfe
+    const lang = room.lang && room.lang[cid], dict = lang && room.lesson.i18n && room.lesson.i18n[lang];
+    const hidden = room.sync && !!def.passive && !room.lesson.studentSlides && !dict;
     if (s.type === 'leaderboard') {
       const r = ranking(), me = r.find((x) => x.cid === cid);
       ctx.me = { rank: me ? me.rank : null, total: me ? me.total : 0, nick: nickOf(cid), players: r.length };
@@ -128,8 +130,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       sync: room.sync, section: { name: sec.name, color: sec.color, icon: sec.icon }, theme: room.lesson.theme || 'standard', hidden, graphic: hidden ? null : graphicFor(s), ...(lock ? { lock } : {}), data: !hidden && def.toStudent ? def.toStudent(s, ctx) : { title: s.title } };
     // Übersetzungshilfe: hat das Gerät eine Sprache gewählt, kommen die Übersetzungen der Texte dieser Folie mit –
     // nur zu Texten, die das Gerät ohnehin bekommt
-    const lang = room.lang && room.lang[cid], dict = lang && room.lesson.i18n && room.lesson.i18n[lang];
-    if (dict && !hidden) { const map = trFor(dict.map, [payload.data, UI_STRINGS]); if (Object.keys(map).length) payload.tr = { lang, map }; }
+    if (dict && !hidden) { const map = trFor(dict.map, [payload.data, UI_STRINGS]); if (Object.keys(map).length) payload.tr = { lang, map, ...(lang === SIMPLE ? { replace: true } : {}) }; }
     return payload;
   }
   const studentSockets = () => [...sockS()].map((id) => io.sockets.sockets.get(id)).filter((so) => so && so.data.cid);

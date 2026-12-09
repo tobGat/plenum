@@ -48,3 +48,36 @@ test('Eine Folie bekommt nur Übersetzungen von Texten, die das Gerät ohnehin e
   assert.deepEqual(trFor(map, { title: 'Frage', options: [{ text: 'Ein Stoff' }, { text: 'Ein Tier' }], n: 3 }), { Frage: 'Question', 'Ein Stoff': 'A substance' });
   assert.deepEqual(trFor(map, [{ title: 'anders' }, ['Wasser ist ein Stoff.']]), { 'Wasser ist ein Stoff.': 'Water is a substance.' });
 });
+
+test('Einfache Sprache: eigener Auftrag, ohne Knöpfe; unveränderte Texte zählen; steht in der Auswahl vorne', async () => {
+  const { SIMPLE } = await import('../shared/i18n.js');
+  const L = make(), s = trStrings(L, SIMPLE);
+  assert.ok(!s.includes('Prüfen') && s.includes('Was ist **Wasser**?'));
+  const p = trPrompt(L, 'Einfache Sprache', s, SIMPLE);
+  assert.match(p, /in Einfache Sprache um/); assert.match(p, /unverändert zurück/); assert.doesNotMatch(p, /übersetzt Texte/);
+  const same = Object.fromEntries(s.map((x, i) => [String(i + 1), x]));
+  assert.ok(parseTrAnswer(JSON.stringify(same), s).error, 'als Übersetzung wäre „unverändert“ nichts');
+  const r = parseTrAnswer(JSON.stringify(same), s, { same: true });
+  assert.equal(r.missing, 0);
+  const L2 = make({ i18n: { en: { name: 'Englisch', map: { Frage: 'Question' } }, [SIMPLE]: { name: 'Einfache Sprache', map: r.map } } });
+  assert.deepEqual(lessonLangs(L2).map((x) => x.code), [SIMPLE, 'en']);
+  assert.deepEqual(trStatus(L2).find((x) => x.code === SIMPLE), { code: SIMPLE, name: 'Einfache Sprache', total: s.length, done: s.length });
+  assert.equal(langCode('Einfache Sprache'), SIMPLE);
+});
+
+test('Mit KI erstellen: Auftrag verlangt die gewählten Sprachen; mitgelieferte Fassungen werden den Texten zugeordnet', async () => {
+  const { SIMPLE, i18nPromptBlock, fitI18n } = await import('../shared/i18n.js');
+  const { buildPrompt, buildRevisePrompt } = await import('../shared/prompt.js');
+  assert.equal(i18nPromptBlock([]), '');
+  assert.doesNotMatch(buildPrompt({ topic: 'Wasser' }), /"i18n"/);
+  const p = buildPrompt({ topic: 'Wasser', langs: [{ code: 'tr', name: 'Türkisch' }, { code: SIMPLE, name: 'Einfache Sprache' }] });
+  assert.match(p, /\n\nFASSUNGEN IN WEITEREN SPRACHEN/); assert.match(p, /"tr": \{ "name": "Türkisch", "map"/); assert.match(p, /"de-simple"/);
+  assert.match(p, /"Prüfen"/); assert.match(p, /ersetzt am Gerät/);
+  assert.ok(p.indexOf('FASSUNGEN IN') < p.indexOf('BEISPIEL'));
+  assert.doesNotMatch(buildPrompt({ topic: 'Wasser', langs: [{ code: SIMPLE, name: 'Einfache Sprache' }] }), /"Prüfen"/, 'Knöpfe nur bei Übersetzungen');
+  // Schlüssel ungenau abgeschrieben, ein fremder Text, eine Sprache ohne Treffer
+  const L = fitI18n(make({ i18n: { tr: { name: 'Türkisch', map: { Frage: 'Soru', 'was ist  **Wasser**? ': 'Su nedir?', 'Gibt es nicht': 'Yok', Prüfen: 'Kontrol et' } }, en: { name: 'Englisch', map: { Unsinn: 'Nonsense' } } } }));
+  assert.deepEqual(L.i18n, { tr: { name: 'Türkisch', map: { Frage: 'Soru', Prüfen: 'Kontrol et', 'Was ist **Wasser**?': 'Su nedir?' } } });
+  assert.equal(fitI18n(make({ i18n: { en: { name: 'Englisch', map: { Unsinn: 'x' } } } })).i18n, undefined);
+  assert.doesNotMatch(buildRevisePrompt({ lesson: L, wish: 'kürzer' }), /Su nedir/, 'Überarbeiten schickt die Übersetzungen nicht mit');
+});

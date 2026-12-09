@@ -24,8 +24,10 @@ function lookup(tr) {
 }
 
 const SKIP = 'svg, input, textarea, select, option, script, style, .tr, [data-notr], [data-countdown]';
-// Übersetzungen in den gezeichneten Inhalt einsetzen; liefert die Zahl der eingesetzten Texte
-export function applyTr(root, tr, lang) {
+const INLINE = 'b, i, em, strong, a, u, mark, br';
+// Übersetzungen in den gezeichneten Inhalt einsetzen; liefert die Zahl der eingesetzten Texte.
+// replace (Einfache Sprache): der einfache Text ersetzt den ursprünglichen, statt darunter zu stehen.
+export function applyTr(root, tr, lang, replace = false) {
   if (!tr || !root) return 0;
   const map = lookup(tr);
   let n = 0;
@@ -34,12 +36,23 @@ export function applyTr(root, tr, lang) {
     const key = squeeze(el.textContent);
     if (!key || !map.has(key)) continue;
     // dasselbe steht in genau einem Kind (z. B. <p><b>…</b></p>)? Dann dort einsetzen, wo der Text wirklich steht
-    if ([...el.children].some((c) => squeeze(c.textContent) === key && !c.matches('b, i, em, strong, a, u, mark'))) continue;
+    if ([...el.children].some((c) => squeeze(c.textContent) === key && !c.matches(INLINE))) continue;
+    const text = map.get(key);
+    if (replace) {
+      // nur reine Textstellen ersetzen: Listen und Karten bleiben aufgebaut, ihre Zeilen werden einzeln ersetzt
+      if ([...el.children].some((c) => !c.matches(INLINE))) continue;
+      if (squeeze(plain(text)) === key) continue; // unverändert
+      el.dataset.trd = '1'; el.dataset.trorig = el.textContent;
+      el.innerHTML = String(md(text)).split(String.fromCharCode(10)).join('<br>');
+      n++;
+      continue;
+    }
     const t = document.createElement('span');
-    t.className = 'tr'; t.lang = lang || ''; t.dir = 'auto'; t.textContent = map.get(key);
+    t.className = 'tr'; t.lang = lang || ''; t.dir = 'auto'; t.textContent = text;
     el.dataset.trd = '1';
     el.appendChild(t);
     n++;
   }
   return n;
 }
+

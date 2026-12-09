@@ -5,6 +5,7 @@ import { describeField } from './fields.js';
 import { COLOR_NAMES, ICON_NAMES } from './palette.js';
 import { FORMAT, VERSION, MAX_SLIDES, THEMES, GRAPHIC_POS } from './schema.js';
 import { LIBRARY } from './graphics.js';
+import { i18nPromptBlock } from './i18n.js';
 
 // Eine KI darf keine Video-Adressen erfinden: Mit Adresse gibt es Video-Folien nur für Links, die die Lehrkraft vorgibt.
 // Plant die KI selbst ein Hör- oder Videobeispiel ein (z. B. ein Musikstück), setzt sie eine Video-Folie OHNE Adresse als Platzhalter.
@@ -174,7 +175,7 @@ const EXAMPLE_HANDOUT = { title: 'Wasser im Alltag', intro: 'Wasser brauchen wir
 // Neue Lektion erstellen
 // Die Video-Folie steht immer zur Verfügung: mit vorgegebener Adresse oder als Platzhalter für ein Hör-/Videobeispiel
 const withVideo = (types) => [...(types && types.length ? types : DEFAULT_TYPES).filter((t) => t !== 'video'), 'video'];
-export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [], series = null, handout = true } = {}) {
+export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [], series = null, handout = true, langs = [] } = {}) {
   const vids = cleanVideos(videos);
   // Mit Arbeitsblatt-Material braucht es Arbeitsaufträge („Zuerst am Arbeitsblatt …“)
   const list = pickTypes(withVideo(material && materialUse !== 'orient' && types.length && !types.includes('task') ? [...types, 'task'] : types, vids)), scope = scopeOf({ count, countMode, countMin, countMax });
@@ -196,25 +197,27 @@ export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, 
     ...[...RULES(scope), ...(handout ? [HANDOUT_RULE] : [])].map((r, i) => `${i + 1}. ${r}`),
     '',
     formatBlock(list, handout),
+    i18nPromptBlock(langs),
     '',
     'BEISPIEL – zeigt nur die Form. Inhalt und Thema NICHT übernehmen:',
     '```json',
     JSON.stringify(ex),
     '```',
-  ].filter((x) => x !== '').join('\n').replace(/\n(THEMENSERIE:|So fügt sich die Stunde in die Serie:|MATERIAL:|VIDEOS:|So nutzt du die Videos:|REGELN:|FORMAT DER ANTWORT:|BEISPIEL)/g, '\n\n$1');
+  ].filter((x) => x !== '').join('\n').replace(/\n(THEMENSERIE:|So fügt sich die Stunde in die Serie:|MATERIAL:|VIDEOS:|So nutzt du die Videos:|REGELN:|FORMAT DER ANTWORT:|FASSUNGEN IN WEITEREN SPRACHEN|BEISPIEL)/g, '\n\n$1');
 }
 
 // Bestehende Lektion überarbeiten: IDs bleiben erhalten, damit gespeicherte Stände passen und ein Vergleich möglich ist
-export function buildRevisePrompt({ lesson, wish = '', types = [], material = null, videos = [], series = null } = {}) {
+export function buildRevisePrompt({ lesson, wish = '', types = [], material = null, videos = [], series = null, langs = [] } = {}) {
+  const tr = i18nPromptBlock(langs);
   const used = [...new Set(lesson.slides.map((s) => s.type))], vids = cleanVideos(videos);
   const list = pickTypes([...new Set([...used, ...(types.length ? types : DEFAULT_TYPES), 'video'])]);
   const L = { ...lesson };
-  delete L.createdAt; delete L.updatedAt; delete L.appVersion; delete L.media; delete L.card; // eingebettete Bilder und das Aussehen der Karte bleiben in Plenum
+  delete L.createdAt; delete L.updatedAt; delete L.appVersion; delete L.media; delete L.card; delete L.i18n; // Übersetzungen bleiben ebenfalls in Plenum (sie hängen am deutschen Text); eingebettete Bilder und das Aussehen der Karte bleiben in Plenum
   if (L.handout && Array.isArray(L.handout.blocks)) L.handout = { ...L.handout, blocks: L.handout.blocks.map((b) => { const n = b.slide ? lesson.slides.findIndex((x) => x.id === b.slide) + 1 : 0; const { slide, ...rest } = b; return { ...rest, ...(n ? { slide: n } : {}) }; }) };
   return [
     'Du bist eine erfahrene Lehrkraft. Überarbeite die folgende Unterrichtsstunde für die App „Plenum“ (Folien am Beamer, die Klasse macht auf Handys mit).',
     '',
-    `ÄNDERUNGSWUNSCH: ${wish.trim() || (material ? 'Ergänze die Lektion passend zum angehängten Material.' : vids.length ? `Baue ${vids.length === 1 ? 'das Video' : 'die Videos'} in die Lektion ein.` : 'Verbessere Verständlichkeit und Abwechslung, ohne das Thema zu ändern.')}`,
+    `ÄNDERUNGSWUNSCH: ${wish.trim() || (material ? 'Ergänze die Lektion passend zum angehängten Material.' : vids.length ? `Baue ${vids.length === 1 ? 'das Video' : 'die Videos'} in die Lektion ein.` : tr ? 'Lass alle Folien unverändert und ergänze nur die Fassungen in weiteren Sprachen ("i18n").' : 'Verbessere Verständlichkeit und Abwechslung, ohne das Thema zu ändern.')}`,
     ...(series ? ['', seriesBlock(series, 'revise')] : []),
     ...(material ? ['', materialBlock(material, 'buch', 'revise')] : []),
     ...(vids.length ? ['', videoBlock(vids, 'revise')] : []),
@@ -226,10 +229,12 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
       'Das Merkblatt für die Schüler:innen ("handout") gehört zur Lektion: Übernimm es unverändert, außer der Änderungswunsch betrifft es oder der Inhalt der Stunde ändert sich so, dass es nicht mehr stimmt. Verlangt der Wunsch ein Merkblatt und es fehlt, schreibe es neu. In "handout" steht bei "slide" die Nummer der Folie (1 = erste Folie); "graphic"-Angaben der Blöcke unverändert übernehmen.',
       'Fehlt "description" oder passt sie nach der Überarbeitung nicht mehr, schreibe sie neu: genau zwei kurze Sätze für die Übersicht (worum geht es, was können die Schüler:innen danach).',
       'Behalte "id" der Lektion, der Abschnitte und aller Folien, die du übernimmst oder änderst. Neue Folien und Abschnitte bekommen KEINE "id". Entfernte Folien lässt du einfach weg.',
+      ...(tr ? ['Die Fassungen in weiteren Sprachen stehen ausschließlich in "i18n" (siehe unten): Lege dafür KEINE zusätzlichen Folien an und schreibe keine Übersetzungen oder vereinfachten Texte in die Folien selbst. Die Fassungen gehören zu den Texten der überarbeiteten Lektion.'] : []),
       'Ändere nur, was der Änderungswunsch verlangt. Vorhandene Quellenangaben, "graphic"-Angaben (auch "media:…") und Video-Adressen ("url") unverändert übernehmen.',
     ].map((r, i) => `${i + 1}. ${r}`),
     '',
     formatBlock(list, true),
+    ...(tr ? ['', tr] : []),
     '',
     'AKTUELLE LEKTION:',
     '```json',

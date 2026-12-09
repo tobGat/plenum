@@ -26,7 +26,11 @@ const ANSWER = `Gerne! Hier ist deine Unterrichtsstunde zur Photosynthese:
     {"type": "poll", "section": "Wissen", "title": "Zimmerpflanzen", "question": "Wie viele Zimmerpflanzen habt ihr zu Hause?", "options": ["keine", "1–3", "4–10", "mehr als 10"]},
     {"type": "quiz", "section": "Quiz", "title": "Quiz 1", "question": "Welches Gas geben Pflanzen bei der Photosynthese ab?", "options": [{"text": "Sauerstoff", "correct": true}, {"text": "Kohlendioxid", "correct": false}, {"text": "Stickstoff", "correct": false}], "time": 20},
     {"type": "leaderboard", "section": "Quiz", "title": "Rangliste", "top": 5}
-  ]
+  ],
+  "i18n": {
+    "tr": {"name": "Türkçe", "map": {"Was brauchen Pflanzen?": "Bitkilerin neye ihtiyacı var?", "wo passiert  es?": "Nerede olur?", "Gibt es nicht": "Yok", "Prüfen": "Kontrol et"}},
+    "x-spanisch": {"name": "Spanisch", "map": {"Zellkern": "Núcleo celular"}}
+  }
 }
 \`\`\`
 
@@ -58,6 +62,10 @@ async function main() {
   check((await mode('exact')) === 'exact', 'Modus „Genau“ zeigt falsche Eingaben');
   await js(w, `document.querySelector('.aitypes input[value="sources"]').checked = false`);
 
+  // Sprachen für die Klasse: Türkisch und Einfache Sprache ankreuzen, Spanisch frei eintragen
+  await js(w, `document.querySelectorAll('.ailangs input').forEach(x => { x.checked = x.value === 'tr' || x.value === 'de-simple'; })`);
+  await setVal(w, '#aiLangOther', 'Spanisch, türkisch');
+
   // Material: nur ankreuzen und beschreiben – die Dateien hängt man direkt im KI-Chat an
   check(await js(w, `document.getElementById('matMore').hidden`), 'Material-Felder sollten zunächst verborgen sein');
   await js(w, `(()=>{const c=document.getElementById('matOn'); c.checked=true; c.dispatchEvent(new Event('change',{bubbles:true}));})()`);
@@ -68,6 +76,7 @@ async function main() {
   const prompt = await js(w, `document.querySelector('.aiprompt textarea').value`);
   check(/THEMA: Photosynthese/.test(prompt) && /genau 7 Folien/.test(prompt), 'Prompt enthält Thema/Umfang nicht');
   check(!/"sources" – /.test(prompt), 'Abgewählter Typ steht im Prompt');
+  check(/FASSUNGEN IN WEITEREN SPRACHEN/.test(prompt) && prompt.includes('Einfache Sprache ("de-simple"), Türkisch ("tr"), Spanisch ("x-spanisch").'), 'Gewählte Sprachen fehlen im Prompt (oder Türkisch steht doppelt)');
   check(/Ich hänge dir in diesem Chat Material an[^\n]*Arbeitsblatt Brüche, Aufgaben 2–4/.test(prompt), 'Material fehlt im Prompt');
   check(/Zuerst am Arbeitsblatt/.test(prompt) && /"task" – Arbeitsauftrag/.test(prompt), 'Aufträge zum Material fehlen im Prompt');
   check((await js(w, `document.querySelector('.aisteps li').innerText`)).includes('Material im KI-Chat anhängen'), 'Schritt „Material anhängen“ fehlt');
@@ -89,10 +98,14 @@ async function main() {
   await waitFor(w, `document.querySelector('#ov h2')?.textContent.includes('Wie Pflanzen Energie gewinnen')`, 4000, 'Ergebnis der Prüfung');
   const sub = await js(w, `document.querySelector('#ov .ov-sub')?.textContent || ''`);
   check(/7 Folien in 3 Abschnitten/.test(sub), `Ergebnis: ${sub}`);
+  const lres = await js(w, `[...document.querySelectorAll('.ailangres li')].map(x => x.className + ' ' + x.innerText.trim()).join(' | ')`);
+  check(/miss Einfache Sprache: fehlt in der Antwort/.test(lres) && /miss Türkisch: 3 von 44 Texten/.test(lres) && /miss Spanisch: 1 von/.test(lres), `Stand der Sprachen: ${lres}`);
   await sleep(300); await shot(w, 'k03-ergebnis');
   await mustClick(w, '[data-ai="create"]', 'Lektion anlegen');
   await waitFor(w, `document.querySelectorAll('.eslide').length === 7 && document.getElementById('etitle')?.textContent.includes('Pflanzen')`, 5000, 'Editor mit neuer Lektion');
   await sleep(800); await shot(w, 'k04-editor');
+  const made = await js(w, `fetch('/api/host/lessons/' + location.hash.split('/').pop()).then(r=>r.json())`);
+  check(made.i18n && made.i18n.tr && made.i18n.tr.name === 'Türkisch' && made.i18n.tr.map['Wo passiert es?'] === 'Nerede olur?' && !made.i18n.tr.map['Gibt es nicht'] && made.i18n['x-spanisch'], `Übersetzungen der neuen Lektion: ${JSON.stringify(made.i18n)}`);
 
   // Überarbeiten im Editor
   await mustClick(w, '[data-action="aiRevise"]', 'Mit KI überarbeiten');
@@ -100,22 +113,32 @@ async function main() {
   check((await js(w, `document.querySelector('[data-ai="sug"]').textContent`)) === 'Merkblatt für die Schüler:innen erstellen', 'Vorschlag „Merkblatt … erstellen“ fehlt (die Lektion hat noch keines)');
   check(await js(w, `(()=>{const b=[...document.querySelectorAll('[data-ai="sug"]')].find(x=>x.textContent==='Sprache vereinfachen'); if(!b) return false; b.click(); return true;})()`), 'Vorschlag „Sprache vereinfachen“ fehlt');
   check((await js(w, `document.querySelector('#aiWish').value`)) === 'Sprache vereinfachen', 'Vorschlag nicht übernommen');
+  // Sprachen beim Überarbeiten: Türkisch neu schreiben lassen – Spanisch bleibt, wie es ist
+  check((await js(w, `document.querySelector('.ailangs').parentElement.innerText`)).includes('Vorhanden: Türkisch, Spanisch'), 'Hinweis auf vorhandene Sprachen fehlt');
+  await js(w, `document.querySelector('.ailangs input[value="tr"]').checked = true`);
+  await sleep(200); await shot(w, 'k04b-ueberarbeiten');
   await mustClick(w, '[data-ai="next"]', 'Prompt erstellen');
   await waitFor(w, `document.querySelector('#aiAnswer')`, 3000, 'Prompt-Schritt (Überarbeiten)');
   const rp = await js(w, `document.querySelector('.aiprompt textarea').value`);
   check(/ÄNDERUNGSWUNSCH: Sprache vereinfachen/.test(rp) && /AKTUELLE LEKTION/.test(rp), 'Überarbeitungs-Prompt unvollständig');
+  check(!/Nerede olur/.test(rp), 'Überarbeitungs-Prompt schickt die Übersetzungen mit');
+  check(/FASSUNGEN IN WEITEREN SPRACHEN/.test(rp) && rp.includes('Türkisch ("tr").') && /KEINE zusätzlichen Folien/.test(rp) && rp.indexOf('FASSUNGEN IN') < rp.indexOf('AKTUELLE LEKTION'), 'Überarbeitungs-Prompt verlangt die Sprache nicht');
   const id = await js(w, `location.hash.split('/').pop()`);
-  await js(w, `fetch('/api/host/lessons/${id}').then(r=>r.json()).then(L=>{ L.slides[2].title='Die Formel – einfach erklärt'; L.slides=L.slides.filter(s=>s.type!=='poll'); L.slides.push({type:'open',section:L.sections[1].id,title:'Deine Frage',question:'Was möchtest du noch wissen?'}); const t=document.getElementById('aiAnswer'); t.value='Hier ist die überarbeitete Fassung:\\n\`\`\`json\\n'+JSON.stringify(L,null,1)+'\\n\`\`\`'; return true; })`);
+  await js(w, `fetch('/api/host/lessons/${id}').then(r=>r.json()).then(L=>{ L.slides[2].title='Die Formel – einfach erklärt'; L.slides=L.slides.filter(s=>s.type!=='poll'); L.slides.push({type:'open',section:L.sections[1].id,title:'Deine Frage',question:'Was möchtest du noch wissen?'}); L.i18n={tr:{name:'Türkçe',map:{'Deine Frage':'Senin sorun','Gibt es nicht':'Yok'}},en:{name:'Englisch',map:{'Deine Frage':'Your question'}}}; const t=document.getElementById('aiAnswer'); t.value='Hier ist die überarbeitete Fassung:\\n\`\`\`json\\n'+JSON.stringify(L,null,1)+'\\n\`\`\`'; return true; })`);
   await mustClick(w, '[data-ai="parse"]', 'Antwort prüfen (Überarbeiten)');
   await waitFor(w, `document.querySelector('.dsum')`, 4000, 'Vergleich');
   const dsum = await js(w, `document.querySelector('.dsum').innerText`);
   check(/1 neu/.test(dsum) && /1 geändert/.test(dsum) && /1 entfernt/.test(dsum) && /5 unverändert/.test(dsum), `Vergleich falsch: ${dsum.replace(/\n/g, ' ')}`);
+  const lres2 = await js(w, `[...document.querySelectorAll('.ailangres li')].map(x => x.innerText.trim()).join(' | ')`);
+  check(lres2.startsWith('Türkisch: 4 von 42 Texten'), `Stand der Sprache im Vergleich: ${lres2}`);
   await sleep(300); await shot(w, 'k05-vergleich');
   await mustClick(w, '[data-ai="apply"]', 'Übernehmen');
   await waitFor(w, `[...document.querySelectorAll('.eslide .et')].some(e=>e.textContent==='Deine Frage') && ![...document.querySelectorAll('.eslide .et')].some(e=>e.textContent==='Zimmerpflanzen')`, 3000, 'Editor zeigt Überarbeitung');
   await waitFor(w, `document.getElementById('savestate')?.innerText.includes('Gespeichert')`, 5000, 'Überarbeitung gespeichert');
   const L = await js(w, `fetch('/api/host/lessons/${id}').then(r=>r.json())`);
   check(L.slides.length === 7 && L.slides.some((s) => s.type === 'open') && L.slides[2].title === 'Die Formel – einfach erklärt', 'Gespeicherte Überarbeitung stimmt nicht');
+  check(L.i18n && L.i18n.tr && L.i18n.tr.map['Wo passiert es?'] === 'Nerede olur?' && L.i18n['x-spanisch'], 'Übersetzungen sind nach dem Überarbeiten verloren');
+  check(L.i18n.tr.map['Deine Frage'] === 'Senin sorun' && L.i18n.tr.name === 'Türkisch' && !L.i18n.tr.map['Gibt es nicht'] && !L.i18n.en, `Neue Übersetzungen aus der Überarbeitung: ${JSON.stringify(L.i18n)}`);
   await mustClick(w, '[data-action="undo"]', 'Rückgängig nach Überarbeitung');
   await waitFor(w, `[...document.querySelectorAll('.eslide .et')].some(e=>e.textContent==='Zimmerpflanzen')`, 3000, 'Rückgängig stellt Fassung vor der KI her');
   await sleep(300); await shot(w, 'k06-nach-rueckgaengig');

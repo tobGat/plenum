@@ -16,6 +16,8 @@ const LESSON = { title: 'Der Wasserkreislauf', subject: 'Biologie', grade: '5. S
   { type: 'web', section: 'Wasser', title: 'Im Netz', url: 'https://example.org/wasser', intro: 'Öffne die Seite und lies den ersten Absatz.', tasks: ['Notiere zwei Fakten.'] },
 ] };
 const tr = (s) => `TR·${s}`;
+// „Einfache Sprache“ im Test: lange Texte werden umgeschrieben, kurze bleiben unverändert
+const simple = (s) => (s.length > 24 ? `Leicht: ${s.split(' ').slice(0, 4).join(' ')}.` : s);
 
 async function main() {
   const { srv, base } = await startTestServer(3376);
@@ -69,7 +71,18 @@ async function main() {
   await setAnswer(JSON.stringify(Object.fromEntries(Object.entries(items).map(([k]) => [k, `نص ${k}`]))));
   await mustClick(host, '[data-tr="apply"]', 'Übernehmen');
   await waitFor(host, `document.querySelectorAll('.trrow').length === 2`, 3000, 'zwei Sprachen');
-  await sleep(300); await shot(host, 't02-zwei-sprachen');
+  // Einfache Sprache: eigener Auftrag, ohne Knopf-Beschriftungen; unveränderte Texte gelten als erledigt
+  await js(host, `(()=>{const s=document.getElementById('trLang'); s.value='de-simple'; s.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+  check((await js(host, `document.getElementById('trLang').options[0].textContent`)) === 'Einfache Sprache', 'Einfache Sprache steht nicht an erster Stelle');
+  await mustClick(host, '[data-tr="add"]', 'Einfache Sprache');
+  await waitFor(host, `document.querySelector('#trAnswer') && /vereinfachen/.test(document.querySelector('.ovbox h2').textContent)`, 3000, 'Schritt Einfache Sprache');
+  await mustClick(host, '[data-tr="copy"]', 'Auftrag kopieren'); await sleep(200);
+  const ps = clip.text, itemsS = JSON.parse(ps.slice(ps.indexOf('{', ps.indexOf('Texte:')), ps.lastIndexOf('}') + 1));
+  check(/Einfache Sprache/.test(ps) && /ersetzt dein Text/.test(ps) && !Object.values(itemsS).includes('Prüfen') && Object.values(itemsS).includes('Was macht die Sonne mit dem Wasser?'), 'Auftrag für Einfache Sprache stimmt nicht');
+  await setAnswer(JSON.stringify(Object.fromEntries(Object.entries(itemsS).map(([k, v]) => [k, simple(v)]))));
+  await mustClick(host, '[data-tr="apply"]', 'Übernehmen');
+  await waitFor(host, `document.querySelectorAll('.trrow').length === 3 && document.querySelectorAll('.trrow .trok').length === 3`, 3000, 'Einfache Sprache vollständig (unveränderte Texte zählen)');
+  await sleep(300); await shot(host, 't02-sprachen');
   await mustClick(host, '[data-tr="close"]', 'Schließen');
   await waitFor(host, `/Gespeichert|gespeichert/.test(document.getElementById('savestate').textContent)`, 6000, 'gespeichert');
   let saved = await js(host, `fetch('/api/host/lessons/${L.id}').then(r=>r.json())`);
@@ -98,7 +111,7 @@ async function main() {
   await waitFor(A, `document.querySelector('.langbtn') && /Sonne/.test(document.getElementById('content').textContent)`, 6000, 'Sprachknopf am Gerät');
   check((await js(A, trs)).length === 0, 'Ohne gewählte Sprache erscheinen Übersetzungen');
   await mustClick(A, '.langbtn', 'Sprache wählen');
-  await waitFor(A, `document.querySelectorAll('.langlist [data-lang]').length === 3`, 3000, 'Auswahl: Deutsch und zwei Sprachen');
+  await waitFor(A, `document.querySelectorAll('.langlist [data-lang]').length === 4`, 3000, 'Auswahl: Deutsch, Einfache Sprache und zwei Sprachen');
   await sleep(300); await shot(A, 't03-sprachwahl');
   await mustClick(A, '.langlist [data-lang="tr"]', 'Türkçe');
   await waitFor(A, `document.querySelectorAll('#content .tr').length >= 5`, 4000, 'Übersetzungen auf der Folie');
@@ -149,8 +162,29 @@ async function main() {
   await mustClick(A, '.langbtn', 'Sprache wählen');
   await mustClick(A, '.langlist [data-lang=""]', 'Deutsch');
   await waitFor(A, `document.querySelectorAll('#content .tr').length === 0 && !document.querySelector('.langbtn.on')`, 4000, 'zurück zu Deutsch');
+  // Einfache Sprache: der einfache Text ersetzt den ursprünglichen (nichts steht doppelt)
+  await mustClick(A, '.langbtn', 'Sprache wählen');
+  check((await js(A, `[...document.querySelectorAll('.langlist [data-lang]')].map(b=>b.textContent).slice(0,2).join('|')`)) === 'Deutsch|Einfache Sprache', 'Einfache Sprache steht in der Auswahl nicht gleich nach Deutsch');
+  await mustClick(A, '.langlist [data-lang="de-simple"]', 'Einfache Sprache');
+  await waitFor(A, `!!document.querySelector('#content [data-trorig]')`, 4000, 'einfacher Text am Gerät');
+  const sp = await js(A, `({ tr: document.querySelectorAll('#content .tr').length, repl: [...document.querySelectorAll('#content [data-trorig]')].map(e=>e.textContent), text: document.getElementById('content').textContent, btn: document.querySelector('.langbtn').textContent.trim() })`);
+  check(sp.tr === 0 && sp.repl.includes(simple('Öffne die Seite und lies den ersten Absatz.')) && !/Öffne die Seite und lies den ersten Absatz\./.test(sp.text) && /Notiere zwei Fakten\./.test(sp.text) && sp.btn === 'Einfache Sprache', `Einfache Sprache am Gerät: ${JSON.stringify(sp)}`);
+  await sleep(400); await shot(A, 't07-einfache-sprache');
+  // Folie ohne Aufgabe (Info): Geräte mit gewählter Sprache bekommen sie trotzdem – alle anderen sehen „Schau nach vorne“
+  for (let i = 0; i < LESSON.slides.length - 1; i++) { await mustClick(host, '[data-action="prev"]', 'Zurück'); await sleep(250); }
+  await waitFor(B, `!document.querySelector('.lookup') && [...document.querySelectorAll('#content .tr')].length >= 3 && /Wasser ist immer unterwegs/.test(document.getElementById('content').textContent)`, 5000, 'Info-Folie mit Übersetzung am Handy (Arabisch)');
+  const ib = await js(B, over);
+  check(ib.x <= 1, `Info-Folie am Handy zu breit (${ib.x}px)`);
+  await waitFor(A, `!document.querySelector('.lookup') && /Wasser ist immer unterwegs/.test(document.getElementById('content').textContent)`, 5000, 'Info-Folie am Tablet (Einfache Sprache)');
+  await sleep(400); await shot(B, 't08-info-arabisch-handy'); await shot(A, 't08-info-einfach');
+  await mustClick(A, '.langbtn', 'Sprache wählen');
+  await mustClick(A, '.langlist [data-lang=""]', 'Deutsch');
+  await waitFor(A, `!!document.querySelector('.lookup')`, 4000, '„Schau nach vorne“ ohne gewählte Sprache');
+  await mustClick(A, '.langbtn', 'Sprache wählen');
+  await mustClick(A, '.langlist [data-lang="tr"]', 'Türkçe');
+  await waitFor(A, `!document.querySelector('.lookup') && [...document.querySelectorAll('#content .tr')].some(e=>e.textContent===${JSON.stringify(tr('Wasser ist immer unterwegs'))})`, 4000, 'Info-Folie erscheint nach der Sprachwahl');
   // der Beamer bleibt deutsch
-  check(!(await js(host, `!!document.querySelector('#content .tr')`)), 'Beamer zeigt Übersetzungen');
+  check(!(await js(host, `!!document.querySelector('#content .tr, #content [data-trorig]')`)), 'Beamer zeigt Übersetzungen');
   finish(srv);
 }
 app.whenReady().then(() => main().catch((e) => { console.error(e); app.exit(2); }));

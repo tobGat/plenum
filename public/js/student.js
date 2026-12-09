@@ -160,7 +160,7 @@ function render(fresh) {
   content.innerHTML = String(withGraphic(p.type === 'title' || p.hidden ? '' : shead(p.data.title, sec), body, p.type === 'title' || p.type === 'label' ? null : p.graphic));
   kept.forEach((k) => { const el = content.querySelector(`[data-keepval][name="${k.n}"]`); if (!el) return; el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.s); } catch { /* egal */ } } });
   if (fresh) { lastId = p.id; content.scrollTop = 0; }
-  if (p.tr && !p.hidden) applyTr(content, p.tr.map, p.tr.lang); // Übersetzung klein unter dem deutschen Text
+  if (p.tr && !p.hidden) applyTr(content, p.tr.map, p.tr.lang, !!p.tr.replace); // Übersetzung klein unter dem deutschen Text
   fit(content);
   animWidths(content);
 }

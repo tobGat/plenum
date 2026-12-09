@@ -10,6 +10,28 @@ import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
 import { normalizeLesson } from '/shared/schema.js';
 import { buildPrompt, buildRevisePrompt, templateJson, DEFAULT_TYPES, NO_FILES_REPLY, parseVideos } from '/shared/prompt.js';
 import { videoInfo } from '/shared/types/content.js';
+import { LANGS, MAX_LANGS, SIMPLE, langCode, langInfo, trStatus, fitI18n } from '/shared/i18n.js';
+
+// ---------- Sprachen: Übersetzungen und Einfache Sprache gleich mitliefern lassen ----------
+// codes: angekreuzte Sprachen · other: frei eingegebene Namen, mit Komma getrennt → [{ code, name }]
+const pickedLangs = (codes, other) => {
+  const out = (codes || []).filter((c) => LANGS.some((l) => l.code === c)).map((c) => ({ code: c, name: langInfo(c).name }));
+  for (const n of String(other || '').split(/[,;\n]/).map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => x.length > 1)) { const code = langCode(n); if (!out.some((l) => l.code === code)) out.push({ code, name: langInfo(code, n).name.slice(0, 40) }); }
+  return out.slice(0, MAX_LANGS);
+};
+const langSection = (P, extra = '') => html`<div class="fl span2"><span class="fl-l">Sprachen für die Klasse <small class="muted">– optional: Die KI liefert die Texte gleich in diesen Fassungen mit, die Kinder wählen am eigenen Gerät</small></span>
+  <div class="ailangs">${LANGS.map((l) => html`<label class="chipcheck"><input type="checkbox" value="${l.code}" ${P.langs.includes(l.code) ? 'checked' : ''}><span>${l.code === SIMPLE ? ic('book') : ''}${l.name}</span></label>`)}</div>
+  <input class="field" id="aiLangOther" maxlength="120" value="${P.langOther}" placeholder="Andere Sprachen, mit Komma getrennt – z. B. Spanisch, Chinesisch" aria-label="Andere Sprachen">
+  <small class="muted">${extra}Übersetzungen stehen am Gerät klein unter dem deutschen Text, Einfache Sprache ersetzt ihn. Jede Sprache macht die Antwort des KI-Chats deutlich länger; fehlt danach etwas, ergänzt du es im Editor über „Übersetzen“.</small></div>`;
+// Stand der mitgelieferten Fassungen nach dem Einlesen
+const langResult = (L, langs) => {
+  if (!L || !langs.length) return '';
+  const st = trStatus(L);
+  return html`<ul class="ailangres">${langs.map((l) => { const x = st.find((s) => s.code === l.code), miss = x ? x.total - x.done : 0;
+    return html`<li class="${x && !miss ? 'ok' : 'miss'}">${ic(x && !miss ? 'check' : 'alert')}<span><b>${l.name}:</b> ${!x ? 'fehlt in der Antwort' : miss ? `${x.done} von ${x.total} Texten – ${miss} ${miss === 1 ? 'fehlt' : 'fehlen'}` : `alle ${x.total} Texte`}</span></li>`; })}</ul>
+    ${langs.some((l) => { const x = st.find((s) => s.code === l.code); return !x || x.done < x.total; }) ? html`<p class="muted small">Fehlende Texte holst du im Editor über „Übersetzen“ → „Fehlende ergänzen“ nach.</p>` : ''}
+    <p class="muted small">Bitte lies die Fassungen gegen oder lass sie von jemandem prüfen, der die Sprache spricht.</p>`;
+};
 
 // ---------- Videos: Links, die die KI als Video-Folien einplanen soll ----------
 const videoSection = (text) => html`<label class="fl span2"><span class="fl-l">Video-Links <small class="muted">– optional, ein Link pro Zeile (z. B. YouTube); dahinter kannst du eine Notiz schreiben</small></span>
@@ -98,9 +120,11 @@ const unreadable = (answer) => (answer.includes(NO_FILES_REPLY.slice(0, -1))
 const seriesNote = (ctx) => { const before = ctx.topics.filter((t) => t.nr < ctx.index).length, have = ctx.topics.filter((t) => t.lesson && !t.current).length; return `Thema ${ctx.index} von ${ctx.total}${have ? ` · ${have} ${have === 1 ? 'Lektion' : 'Lektionen'} der Serie ${have === 1 ? 'ist' : 'sind'} schon vorhanden` : ''}${before ? '' : ' · erstes Thema'}`; };
 export function showAiCreate({ api, onImported, preset = null, series = null }) {
   let useSeries = !!series;
-  const P = { topic: '', subject: '', grade: '', count: 12, countMode: 'exact', countMin: 8, countMax: 15, types: DEFAULT_TYPES, notes: '', handout: true, ...loadPrefs(), ...(preset || {}) };
+  const P = { topic: '', subject: '', grade: '', count: 12, countMode: 'exact', countMin: 8, countMax: 15, types: DEFAULT_TYPES, notes: '', handout: true, langs: [], langOther: '', ...loadPrefs(), ...(preset || {}) };
+  if (!Array.isArray(P.langs)) P.langs = [];
+  P.langOther = typeof P.langOther === 'string' ? P.langOther : '';
   const M = createMaterial();
-  let answer = '', videoText = '', videos = [];
+  let answer = '', videoText = '', videos = [], langs = [];
 
   function form() {
     const box = overlay(html`<div class="ov-ic">${ic('sparkles')}</div><h2>Mit KI erstellen</h2>
@@ -117,6 +141,7 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
         </div></div>
         ${series ? html`<label class="fl fl-check span2"><input type="checkbox" id="aiSeries" ${useSeries ? 'checked' : ''}><span class="sw"></span><span><b>Themenserie „${series.title}“ berücksichtigen</b> <span class="muted">– ${seriesNote(series)}. Der Auftrag nennt die anderen Themen der Serie: Was davor behandelt wird, gilt als bekannt, was danach kommt, wird nicht vorweggenommen.</span></span></label>` : ''}
         <label class="fl fl-check span2"><input type="checkbox" id="aiHandout" ${P.handout ? 'checked' : ''}><span class="sw"></span><span><b>Merkblatt für Schüler:innen mitliefern</b> <span class="muted">– das Wichtigste der Stunde zum Einkleben ins Heft (A5), im Editor nachbearbeitbar</span></span></label>
+        ${langSection(P)}
         ${materialSection(M)}
         ${videoSection(videoText)}
         <div class="fl span2"><span class="fl-l">Folientypen</span><div class="aitypes">${GROUPS.map((g) => html`<div class="aig"><small>${g}</small><div>${TYPE_LIST.filter((t) => t.group === g && t.type !== 'video').map((t) => html`<label class="chipcheck"><input type="checkbox" value="${t.type}" ${t.type === 'title' ? 'checked disabled' : P.types.includes(t.type) ? 'checked' : ''}><span>${ic(t.icon)}${t.label}</span></label>`)}</div></div>`)}</div></div>
@@ -138,6 +163,8 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
         P.types = ['title', ...[...box.querySelectorAll('.aitypes input:checked:not(:disabled)')].map((x) => x.value)];
         if (series) useSeries = box.querySelector('#aiSeries').checked;
         P.handout = box.querySelector('#aiHandout').checked;
+        P.langs = [...box.querySelectorAll('.ailangs input:checked')].map((x) => x.value); P.langOther = v('#aiLangOther');
+        langs = pickedLangs(P.langs, P.langOther);
         videoText = box.querySelector('#aiVideos').value; videos = parseVideos(videoText);
         if (videoText.trim() && !videos.length) { toast('Bei den Video-Links wurde keine Adresse erkannt – sie muss mit https:// beginnen', 'err'); box.querySelector('#aiVideos').focus(); return; }
         if (!P.topic && !M.on && !videos.length) { toast('Bitte ein Thema angeben, Material ankreuzen oder einen Video-Link eintragen', 'err'); box.querySelector('#aiTopic').focus(); return; }
@@ -147,7 +174,7 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
     });
   }
   function step2() {
-    const opts = { ...P, material: forPrompt(M), materialUse: M.use, videos, series: useSeries ? series : null };
+    const opts = { ...P, material: forPrompt(M), materialUse: M.use, videos, langs, series: useSeries ? series : null };
     promptStep({ title: 'Prompt kopieren und Antwort einfügen', prompt: buildPrompt(opts), answer, template: templateJson(opts), material: forPrompt(M),
       onBack: (a) => { answer = a; form(); }, onParse: (a) => { answer = a; check(); } });
   }
@@ -156,12 +183,14 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
     try { r = await api('/import/parse', { method: 'POST', body: { text: answer } }); } catch (e) { return toast(e.message, 'err'); }
     if (r.bundle) r = { errors: ['Das ist eine Sicherung mit mehreren Lektionen – bitte über „Importieren“ öffnen.'], repairs: [] };
     const L = r.lesson;
-    const types = L ? [...new Set(L.slides.map((s) => s.type))] : [];
+    if (L) { fitI18n(L); for (const l of langs) if (L.i18n && L.i18n[l.code]) L.i18n[l.code].name = l.name; }
+    const types = L ?[...new Set(L.slides.map((s) => s.type))] : [];
     const box = overlay(html`<div class="ov-ic">${ic(L ? 'check' : 'alert')}</div><h2>${L ? L.title : 'Die Antwort konnte nicht gelesen werden'}</h2>
       ${L ? html`<p class="ov-sub">${L.slides.length} Folien in ${L.sections.length} Abschnitten${L.subject ? ` · ${L.subject}` : ''}${L.grade ? ` · ${L.grade}` : ''}</p>
         <div class="aitypes result">${types.map((t) => html`<span class="chip">${ic(TYPES[t].icon)}${TYPES[t].label} × ${L.slides.filter((s) => s.type === t).length}</span>`)}</div>` : unreadable(answer)}
       ${problemsHtml(r)}
       ${videoMissHtml(missingVideos(L, videos))}
+      ${langResult(L, langs)}
       ${L ? html`<p class="muted small">Zahlen, Fakten und Quellen aus KI-Antworten bitte vor dem Unterricht prüfen.</p>` : ''}
       <div class="ov-actions"><button class="btn" data-ai="back">${ic('arrowl')}Zurück</button>${L ? html`<button class="btn primary" data-ai="create">${ic('check')}Lektion anlegen und bearbeiten</button>` : ''}</div>`, { wide: true });
     on(box, {
@@ -196,7 +225,8 @@ export function diffLessons(oldL, newL) {
 const SERIES_WISH = 'Überschneidungen mit den anderen Themen der Serie entfernen und an die Reihenfolge anpassen';
 const MERK_SUGGEST = 'Merkblatt für die Schüler:innen erstellen';
 export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onImported = null, seriesId = '', wish: wish0 = '' }) {
-  let L0 = lesson, wish = wish0, answer = '', videoText = '', videos = [];
+  let L0 = lesson, wish = wish0, answer = '', videoText = '', videos = [], langs = [];
+  const RL = { langs: [], langOther: '' }; // Sprachen, deren Fassungen die KI mitliefern soll
   let inSeries = null, pickSeries = seriesId, ctx = null; // Serien der Lektion, gewählte Serie ('' = keine), ihr Kontext
   const M = createMaterial();
   const SUGGEST = ['Sprache vereinfachen', 'Zwei Quizfragen mit Rangliste ergänzen', 'Mehr Live-Umfragen einbauen', 'Für eine jüngere Klasse anpassen', 'Rechtschreibung und Zeichensetzung prüfen', 'Einen Arbeitsauftrag für Gruppen ergänzen', 'Aufgaben zum angehängten Arbeitsblatt ergänzen'];
@@ -209,7 +239,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
       <textarea class="field" id="aiWish" rows="3" maxlength="800" placeholder="Was soll die KI ändern?">${wish}</textarea>
       <div class="aisuggest">${[...(inSeries.length ? [SERIES_WISH] : []), ...(L0.handout ? [] : [MERK_SUGGEST]), ...SUGGEST].map((t) => html`<button class="chip click" data-ai="sug">${t}</button>`)}</div>
       ${inSeries.length ? html`<label class="fl"><span class="fl-l">Themenserie berücksichtigen <small class="muted">– der Auftrag nennt die anderen Themen der Serie, damit sich nichts überschneidet</small></span><select class="field" id="aiSeries">${inSeries.map((x) => html`<option value="${x.id}" ${x.id === pickSeries ? 'selected' : ''}>„${x.title}“</option>`)}<option value="" ${pickSeries ? '' : 'selected'}>nicht berücksichtigen</option></select></label>` : ''}
-      <div class="aiform one">${materialSection(M, { withUse: false })}${videoSection(videoText)}</div>
+      <div class="aiform one">${langSection(RL, L0.i18n ? `Vorhanden: ${Object.values(L0.i18n).map((e) => e.name).join(', ')} – kreuze eine Sprache an, um sie zur überarbeiteten Lektion neu schreiben zu lassen. ` : 'Ohne Änderungswunsch bleiben die Folien, wie sie sind, und die KI ergänzt nur die Fassungen. ')}${materialSection(M, { withUse: false })}${videoSection(videoText)}</div>
       <div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><button class="btn primary" data-ai="next">${ic('arrow')}Prompt erstellen</button></div>`, { wide: true });
     const ta = box.querySelector('#aiWish');
     ta.focus();
@@ -218,6 +248,8 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
       sug: (b) => { ta.value = ta.value.trim() ? `${ta.value.trim()}\n${b.textContent}` : b.textContent; ta.focus(); },
       next: async () => {
         wish = ta.value.trim(); videoText = box.querySelector('#aiVideos').value; videos = parseVideos(videoText);
+        RL.langs = [...box.querySelectorAll('.ailangs input:checked')].map((x) => x.value); RL.langOther = box.querySelector('#aiLangOther').value.trim();
+        langs = pickedLangs(RL.langs, RL.langOther);
         if (videoText.trim() && !videos.length) { toast('Bei den Video-Links wurde keine Adresse erkannt – sie muss mit https:// beginnen', 'err'); box.querySelector('#aiVideos').focus(); return; }
         const sel = box.querySelector('#aiSeries');
         pickSeries = sel ? sel.value : '';
@@ -228,13 +260,19 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
     });
   }
   function step2() {
-    promptStep({ title: 'Prompt kopieren und Antwort einfügen', prompt: buildRevisePrompt({ lesson: L0, wish, material: forPrompt(M), videos, series: ctx }), answer, material: forPrompt(M),
+    promptStep({ title: 'Prompt kopieren und Antwort einfügen', prompt: buildRevisePrompt({ lesson: L0, wish, material: forPrompt(M), videos, series: ctx, langs }), answer, material: forPrompt(M),
       onBack: (a) => { answer = a; start(); }, onParse: (a) => { answer = a; check(); } });
   }
   async function check() {
     let r;
     try { r = await api('/import/parse', { method: 'POST', body: { text: answer, baseLessonId: L0.id } }); } catch (e) { return toast(e.message, 'err'); }
-    const N = r.lesson && !r.bundle ? { ...r.lesson, id: L0.id, createdAt: L0.createdAt, ...(L0.card ? { card: L0.card } : {}) } : null; // Farbe und Bild der Karte bleiben
+    const N = r.lesson && !r.bundle ? { ...r.lesson, id: L0.id, createdAt: L0.createdAt, ...(L0.card ? { card: L0.card } : {}), } : null;
+    if (N) { // Fassungen: gewünschte Sprachen aus der Antwort, alle anderen bleiben, wie sie waren
+      fitI18n(N);
+      const got = N.i18n || {}, i18n = { ...(L0.i18n || {}) };
+      for (const l of langs) if (got[l.code]) i18n[l.code] = { name: l.name, map: { ...((i18n[l.code] || {}).map || {}), ...got[l.code].map } };
+      if (Object.keys(i18n).length) N.i18n = i18n; else delete N.i18n;
+    } // Farbe und Bild der Karte bleiben
     const d = N ? diffLessons(L0, N) : null;
     const row = (s, kind) => html`<li class="dr ${kind}"><span class="dk">${kind === 'add' ? 'neu' : kind === 'chg' ? 'geändert' : 'entfernt'}</span>${ic(TYPES[s.type] ? TYPES[s.type].icon : 'file')}<span>${s.title}</span></li>`;
     const box = overlay(html`<div class="ov-ic">${ic(N ? 'check' : 'alert')}</div><h2>${N ? 'Vergleich vor dem Übernehmen' : 'Die Antwort konnte nicht gelesen werden'}</h2>
@@ -244,6 +282,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
       ${N && JSON.stringify(N.handout || null) !== JSON.stringify(L0.handout || null) ? html`<p class="ov-sub">${ic('notebook')} Merkblatt für Schüler:innen: <b>${!N.handout ? 'entfernt' : L0.handout ? 'geändert' : `neu (${N.handout.blocks.length} ${N.handout.blocks.length === 1 ? 'Block' : 'Blöcke'})`}</b></p>` : ''}
       ${problemsHtml(r)}
       ${videoMissHtml(missingVideos(N, videos))}
+      ${langResult(N, langs)}
       <div class="ov-actions"><button class="btn" data-ai="back">${ic('arrowl')}Zurück</button>${N ? html`<button class="btn primary" data-ai="apply">${ic('check')}Übernehmen</button>` : ''}</div>`, { wide: true });
     on(box, {
       back: step2,
