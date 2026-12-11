@@ -140,15 +140,15 @@ export function normalizeLesson(input, opts = {}) {
   };
 
   const media = normMedia(L.media, r);
-  const slides = [];
+  const slides = [], byNumber = []; // byNumber: Folie je Nummer der Eingabe (für Verweise aus dem Merkblatt)
   const ids = new Set();
   if (rawSlides.length > MAX_SLIDES) { r.note(`Mehr als ${MAX_SLIDES} Folien – der Rest wurde weggelassen`); rawSlides = rawSlides.slice(0, MAX_SLIDES); }
   rawSlides.forEach((raw, i) => {
     const p = `Folie ${i + 1}`;
     if (!isObj(raw)) { r.note(`${p}: kein Objekt – übersprungen`); return; }
     const type = resolveType(raw.type ?? raw.typ);
-    if (!type) { r.error(`${p}: unbekannter Typ „${str(raw.type)}“ – übersprungen`); return; }
-    if (type !== raw.type) r.note(`${p}: Typ „${str(raw.type)}“ als „${type}“ gelesen`);
+    if (!type) { r.error(`${p}: unbekannter Typ „${str(raw.type ?? raw.typ)}“ – übersprungen`); return; }
+    if (type !== (raw.type ?? raw.typ)) r.note(`${p}: Typ „${str(raw.type ?? raw.typ)}“ als „${type}“ gelesen`);
     // Rätsel: „Wortsuche“ als Typname oder deutsche Angaben bei „variant“/„art“ bestimmen die Art
     if (type === 'puzzle') { const v = `${str(raw.variant ?? raw.art)} ${raw.variant == null && raw.art == null ? str(raw.type ?? raw.typ) : ''}`.toLowerCase(); raw = { ...raw, variant: /such|search|salat/.test(v) ? 'wordsearch' : 'crossword' }; }
     const def = TYPES[type];
@@ -156,9 +156,12 @@ export function normalizeLesson(input, opts = {}) {
     const s = { id: okId(raw.id) && !ids.has(raw.id) ? raw.id : newId('s'), type };
     if (raw.id && s.id !== raw.id) r.note(`${p}: doppelte oder ungültige ID ersetzt`);
     ids.add(s.id);
-    let sec = findSection(raw.section ?? raw.abschnitt);
-    if (!sec && (raw.section || raw.abschnitt)) {
-      sec = { id: newId('S'), name: str(raw.section ?? raw.abschnitt).slice(0, 40), color: COLOR_NAMES[sections.length % (COLOR_NAMES.length - 1)], icon: 'compass' };
+    // Abschnitt als Name, ID, Nummer oder Objekt { name }; eine Nummer außerhalb der Liste legt keinen Abschnitt „7“ an
+    let secRef = raw.section ?? raw.abschnitt;
+    if (isObj(secRef)) secRef = secRef.name ?? secRef.title ?? secRef.id ?? '';
+    let sec = findSection(secRef);
+    if (!sec && typeof secRef === 'string' && secRef.trim()) {
+      sec = { id: newId('S'), name: secRef.trim().slice(0, 40), color: COLOR_NAMES[sections.length % (COLOR_NAMES.length - 1)], icon: 'compass' };
       sections.push(sec);
       r.note(`Abschnitt „${sec.name}“ angelegt`);
     }
@@ -169,14 +172,14 @@ export function normalizeLesson(input, opts = {}) {
     if (def.repair) def.repair(s, sr, `${p} (${def.label})`);
     r.repairs.push(...sr.repairs);
     if (sr.errors.length) { r.errors.push(...sr.errors.map((e) => e + (opts.keepBroken ? '' : ' – Folie übersprungen'))); if (!opts.keepBroken) return; s._invalid = sr.errors; }
-    slides.push(s);
+    slides.push(s); byNumber[i] = s;
   });
   if (!sections.length) sections.push({ id: newId('S'), name: 'Allgemein', color: 'indigo', icon: 'compass' });
   lesson.sections = sections.filter((sec) => slides.some((s) => s.section === sec.id) || opts.keepEmptySections);
   if (!lesson.sections.length) lesson.sections = [sections[0]];
   lesson.slides = slides;
   // Merkblatt für Schüler:innen (optional); Folienverweise der KI (Nummer oder Titel) werden zu IDs
-  const handout = normHandout(L.handout ?? L.merkblatt, { media, slides, r });
+  const handout = normHandout(L.handout ?? L.merkblatt, { media, slides, byNumber, r });
   if (handout) lesson.handout = handout;
   // Übersetzungen für Kinder, die Deutsch erst lernen (optional)
   const i18n = normI18n(L.i18n);

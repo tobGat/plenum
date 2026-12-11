@@ -178,7 +178,7 @@ const withVideo = (types) => [...(types && types.length ? types : DEFAULT_TYPES)
 export function buildPrompt({ topic = '', subject = '', grade = '', count = 12, countMode = 'exact', countMin, countMax, types = [], notes = '', material = null, materialUse = 'buch', videos = [], series = null, handout = true, langs = [] } = {}) {
   const vids = cleanVideos(videos);
   // Mit Arbeitsblatt-Material braucht es Arbeitsaufträge („Zuerst am Arbeitsblatt …“)
-  const list = pickTypes(withVideo(material && materialUse !== 'orient' && types.length && !types.includes('task') ? [...types, 'task'] : types, vids)), scope = scopeOf({ count, countMode, countMin, countMax });
+  const list = pickTypes(withVideo(material && materialUse !== 'orient' && types.length && !types.includes('task') ? [...types, 'task'] : types)), scope = scopeOf({ count, countMode, countMin, countMax });
   const ex = exampleLesson(list, vids);
   if (handout) ex.handout = EXAMPLE_HANDOUT;
   return [
@@ -245,7 +245,7 @@ export function buildRevisePrompt({ lesson, wish = '', types = [], material = nu
 
 // Vorlage als Datei: leere Lektion mit Anleitung und je einer Musterfolie pro Typ – für Chatbots mit Datei-Upload
 export function templateJson({ types = [], count = 12, countMode = 'exact', countMin, countMax, topic = '', material = null, videos = [] } = {}) {
-  const vids = cleanVideos(videos), ex = exampleLesson(withVideo(types, vids), vids);
+  const vids = cleanVideos(videos), ex = exampleLesson(withVideo(types), vids);
   return {
     _anleitung: `Fülle diese Vorlage für eine Plenum-Unterrichtsstunde${topic ? ` zum Thema „${topic}“` : ''} aus – Umfang: ${scopeOf({ count, countMode, countMin, countMax }).short}. ` +
       (material ? `Richte dich nach den weiteren angehängten Dateien${material.desc ? ` (${String(material.desc).trim()})` : ''}; Aufgaben aus dem Material bekommen eine eigene Folie vom Typ "task". ` : '') +

@@ -59,7 +59,7 @@ deklarativ: `chart: { type, title, labels, series: [{ name, values }], unit, sou
 
 Der Lehrkraft-Bereich ist nur am eigenen Computer erreichbar (Loopback, Host-/Origin-Prüfung,
 zufälliger Schlüssel je Start als Cookie), dazu eine strenge Content-Security-Policy.
-Schülergeräte erhalten nur die aktuelle Folie, Quizlösungen erst bei der Auflösung.
+Schülergeräte erhalten den Inhalt nur der aktuellen Folie (dazu die Überschriften als Gliederung), Quizlösungen erst bei der Auflösung.
 Details: [PRIVACY.md](PRIVACY.md).
 
 ## Lizenz
@@ -69,7 +69,7 @@ Drittsoftware: [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
 
 ## Website (plenum.schulapps.at)
 
-Statische Infoseite mit Impressum und Datenschutzerklärung, ohne JavaScript, externe Schriften oder Tracker.
+Statische Infoseite mit Impressum und Datenschutzerklärung – ein kleines eigenes Skript, keine externen Schriften, keine Tracker.
 Quelle: `website/` (Seiten in `pages/`, Bilder in `img/`, Datenschutz aus `PRIVACY.md` plus `content/datenschutz-website.md`).
 
 1. `npm run build:site` baut nach `dist-site/`. Der Store-Link steht in `website/build.mjs` (`STORE_URL`); leer = „Bald im Microsoft Store“.

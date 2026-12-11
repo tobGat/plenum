@@ -176,10 +176,10 @@ export const short = {
   toStudent: (s, ctx) => ({ title: s.title, question: s.question, hint: s.hint, answers: s.answers, explanation: s.explanation, chart: s.chart, source: s.source, mine: ctx.mine ?? null }),
   accept(s, d) { const t = d && typeof d.text === 'string' ? d.text.replace(/\s+/g, ' ').trim().slice(0, 60) : ''; return t || null; },
   aggregate(s, subs) {
-    const v = Object.values(subs).filter((x) => typeof x === 'string'), wrong = {};
+    const v = Object.values(subs).filter((x) => typeof x === 'string'), wrong = new Map(); // Map: die Texte kommen von Geräten („__proto__“ darf kein Schlüssel eines Objekts werden)
     let ok = 0;
-    for (const t of v) { if (shortOk(s, t)) ok++; else { const k = shortNorm(t); (wrong[k] || (wrong[k] = { text: t, n: 0 })).n++; } }
-    return { n: v.length, students: v.length, done: v.length, ok, total: v.length, wrong: Object.values(wrong).sort((a, b) => b.n - a.n).slice(0, 6) };
+    for (const t of v) { if (shortOk(s, t)) ok++; else { const k = shortNorm(t), e = wrong.get(k) || { text: t, n: 0 }; e.n++; wrong.set(k, e); } }
+    return { n: v.length, students: v.length, done: v.length, ok, total: v.length, wrong: [...wrong.values()].sort((a, b) => b.n - a.n).slice(0, 6) };
   },
   fingerprint: (s) => fp(s.answers),
 };
@@ -192,7 +192,7 @@ export const puzzle = {
   desc: 'Kreuzworträtsel ("variant": "crossword") oder Wortsuche ("variant": "wordsearch") aus 4–12 Fachbegriffen der Stunde – gut zur Wiederholung am Ende. "word": genau EIN Wort mit 2–14 Buchstaben, ohne Leerzeichen und Bindestrich. "clue": kurze Umschreibung, die das Wort nicht nennt (beim Kreuzworträtsel Pflicht). Das Gitter baut Plenum selbst; für ein Kreuzworträtsel Wörter wählen, die Buchstaben gemeinsam haben.',
   fields: [F.title, F.questionOpt,
     { key: 'variant', kind: 'select', label: 'Art', options: [{ value: 'crossword', label: 'Kreuzworträtsel' }, { value: 'wordsearch', label: 'Wortsuche' }], default: 'crossword' },
-    { key: 'words', kind: 'objlist', label: 'Wörter', min: 4, max: 12, fields: [
+    { key: 'words', kind: 'objlist', label: 'Wörter', min: 3, max: 12, fields: [
       { key: 'word', kind: 'text', label: 'Wort (ein Wort, 2–14 Buchstaben)', max: 24, required: true },
       { key: 'clue', kind: 'text', label: 'Hinweis (Umschreibung)', max: 120, optional: true }] },
     { key: 'hide', kind: 'bool', label: 'Wortsuche: nur die Hinweise zeigen, nicht die Wörter (schwerer)', default: false },

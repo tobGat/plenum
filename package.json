@@ -1,6 +1,7 @@
 {
   "name": "plenum",
   "productName": "Plenum",
+  "desktopName": "plenum.desktop",
   "version": "1.16.0",
   "description": "Interaktiv durch den Unterricht: Folien, Aufgaben, Umfragen, Wortwolken und Quiz – die Klasse macht im lokalen Netz mit.",
   "author": "Tobias Gatterbauer",
@@ -104,6 +105,7 @@
       "artifactName": "${productName} ${version}.${ext}"
     },
     "linux": {
+      "syncDesktopName": true,
       "target": [
         {
           "target": "deb",

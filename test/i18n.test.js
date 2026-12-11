@@ -27,7 +27,7 @@ test('Auftrag und Antwort: Nummern ordnen die Übersetzungen zu', () => {
   assert.equal(r.missing, 0); assert.equal(r.map['Was ist **Wasser**?'], 'T1');
   delete full['2']; full['3'] = '   '; full['4'] = s[3]; // vergessen, leer, unübersetzt zurückgegeben
   r = parseTrAnswer(JSON.stringify({ uebersetzungen: full }), s);
-  assert.equal(r.missing, 3);
+  assert.equal(r.missing, 2, 'ein gleichlautender Eintrag (Eigenname) zählt als übersetzt');
   assert.ok(parseTrAnswer('kein JSON', s).error); assert.ok(parseTrAnswer('{"1": "x"', s).error); assert.ok(parseTrAnswer('{"a":"b"}', s).error);
 });
 

@@ -36,14 +36,18 @@ const fileArg = (argv) => argv.slice(1).find((a) => /\.plenum$/i.test(a) && fs.e
 function importFile(file) {
   try {
     const r = parseImport(fs.readFileSync(file, 'utf8'), { appVersion: app.getVersion() });
-    if (!r.lesson) throw new Error(r.errors.join(' '));
-    const L = srv.store.save(srv.store.has(r.lesson.id) ? withNewIds(r.lesson) : r.lesson);
+    if (!r.lesson) throw new Error(r.bundle ? 'Das ist eine Sicherung oder Themenserie – bitte in Plenum über „Importieren“ öffnen.' : (r.errors || []).join(' ') || 'Keine Lektion gefunden.');
+    // Datei aus dem eigenen Lektionsordner: nur öffnen, keine Kopie anlegen
+    const own = srv.store.fileOf(r.lesson.id), same = !!own && path.resolve(own).toLowerCase() === path.resolve(file).toLowerCase();
+    const L = same ? r.lesson : srv.store.save(srv.store.has(r.lesson.id) ? withNewIds(r.lesson) : r.lesson);
     if (win) win.webContents.send('open-lesson', L.id);
   } catch (e) { log('Import fehlgeschlagen', file, e); dialog.showErrorBox('Plenum', `Die Datei konnte nicht geöffnet werden:\n${e.message}`); }
 }
 
+// Rechtschreibprüfung: Windows und macOS nutzen die des Systems. Unter Linux würde Chromium dafür Wörterbücher
+// aus dem Internet nachladen – Plenum stellt von sich aus keine Verbindung her, deshalb ist sie dort aus.
 function windowDefaults() {
-  return { icon: ICON, backgroundColor: '#f4f5f9', autoHideMenuBar: true, webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true } };
+  return { icon: ICON, backgroundColor: '#f4f5f9', autoHideMenuBar: true, webPreferences: { preload: PRELOAD, contextIsolation: true, sandbox: true, spellcheck: process.platform !== 'linux' } };
 }
 // Tastenkürzel ohne Menüleiste: F11 Vollbild, Esc beendet Vollbild, Strg +/−/0 Zoom, F5 neu laden
 function shortcuts(w) {
@@ -79,7 +83,7 @@ async function start() {
       lessonsDir: lessonsDirDefault(), dataDir: app.getPath('userData'), appVersion: app.getVersion() });
   } catch (e) {
     log('Serverstart', e);
-    dialog.showErrorBox('Plenum', `Plenum konnte nicht starten, weil kein freier Netzwerk-Port (3080–3089) gefunden wurde.\n\n${e.message}`);
+    dialog.showErrorBox('Plenum', e && e.code && e.code !== 'EADDRINUSE' ? `Plenum konnte nicht starten.\n\n${e.message}` : `Plenum konnte nicht starten, weil kein freier Netzwerk-Port (3080–3089) gefunden wurde.\n\n${e.message}`);
     app.quit();
     return;
   }
@@ -181,7 +185,15 @@ async function start() {
     }
     win.maximize(); win.show();
   });
-  win.on('closed', () => { win = null; });
+  // Hauptfenster zu = Plenum beenden: Sonst liefe es mit einem Nebenfenster (Moderation, Hilfe) unsichtbar weiter und ließe sich nicht neu starten
+  // Schließen kurz nach einer Änderung: erst den Editor speichern lassen (höchstens 3 s), dann schließen
+  let closing = false;
+  win.on('close', (e) => {
+    if (closing || SMOKE) return;
+    e.preventDefault(); closing = true;
+    Promise.race([win.webContents.executeJavaScript('Promise.resolve(window.plenumFlush ? window.plenumFlush() : null).then(() => true)', true), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => { if (win) win.close(); });
+  });
+  win.on('closed', () => { win = null; BrowserWindow.getAllWindows().forEach((w) => { try { w.close(); } catch { /* schon zu */ } }); });
   win.loadURL(`${base}/host`);
   const f = fileArg(process.argv);
   if (f) win.webContents.once('did-finish-load', () => importFile(f));

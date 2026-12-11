@@ -18,13 +18,14 @@ export const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 export const asArr = (v) => (Array.isArray(v) ? v : v == null ? [] : [v]);
 export const str = (v) => (v == null ? '' : typeof v === 'string' ? v : typeof v === 'number' || typeof v === 'boolean' ? String(v) : '');
 
-// Zahl aus Texten wie „12,5“, „1.234“, „45 %“, „3 Mio.“
+// Zahl aus Texten wie „12,5“, „1.234“, „45 %“
 export function toNum(v) {
   if (typeof v === 'number') return Number.isFinite(v) ? v : NaN;
   let s = str(v).trim().replace(/\s|%|€| /g, '');
   if (!s) return NaN;
-  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 1.234,5
-  else if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) s = s.replace(/,/g, ''); // 1,234.5
+  // Tausenderpunkte nur, wenn die Zahl nicht mit 0 beginnt: „0,125“ und „0.125“ sind Dezimalzahlen
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // 1.234,5
+  else if (/^-?[1-9]\d{0,2}(,\d{3}){2,}(\.\d+)?$/.test(s) || /^-?[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(s)) s = s.replace(/,/g, ''); // 1,234,567 und 1,234.5 – „12,345“ allein ist im Deutschen eine Dezimalzahl
   else s = s.replace(',', '.');
   const n = parseFloat(s);
   return Number.isFinite(n) ? n : NaN;

@@ -333,7 +333,7 @@ body.print .labtricks{display:none}
 .labtabs .labseg button{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;font-size:15px}
 .labtabs .btn{padding:7px 12px;font-size:14px}.labtools{display:inline-flex;gap:8px}.labmodbtn{margin-left:auto}
 .labwall{display:grid;gap:12px;grid-template-columns:repeat(var(--lw,4),minmax(0,1fr))}
-.labwall.w3{--lw:3;--lh:24vh}.labwall.w4{--lw:4;--lh:19vh}.labwall.w5{--lw:5;--lh:10vh}
+.labwall.w3{--lw:3;--lh:24vh}.labwall.w4{--lw:4;--lh:19vh}.labwall.w5{--lw:5;--lh:17vh}
 .labtile{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 10px 9px;border-radius:14px;border:2px solid transparent;background:var(--surface);box-shadow:var(--sh);font:inherit;color:var(--ink);text-align:center;cursor:pointer}
 .labtile:hover{border-color:var(--c-l)}.labtile.on{border-color:var(--c);background:var(--c-s)}
 .labtile .labchart{display:block;height:var(--lh,19vh);min-height:70px}.labtile .labchart svg.chart{width:100%;height:100%}

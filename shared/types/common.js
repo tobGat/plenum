@@ -30,7 +30,6 @@ export const TIMER_FIELD = { key: 'minutes', kind: 'int', label: 'Timer in Minut
 // Gültige Anordnung von n Einträgen
 export const isPerm = (v, n) => Array.isArray(v) && v.length === n && v.every((x) => Number.isInteger(x) && x >= 0 && x < n) && new Set(v).size === n;
 export const okInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
-export const countBy = (vals) => vals.reduce((m, v) => { m[v] = (m[v] || 0) + 1; return m; }, {});
 
 // Sperre gegen ständiges Umstimmen: Was zählt als Änderung einer schon abgegebenen Antwort?
 // changedAny: die Antwort ist eine andere · changedSlot: eine schon gegebene Teilantwort wurde überschrieben

@@ -43,6 +43,7 @@ export async function startServer(opts) {
   const store = createStore({ lessonsDir, dataDir, samplesDir, appVersion });
   store.ensureSamples();
   const app = express();
+  app.set('env', 'production'); // Fehlerseiten ohne Stacktrace und Dateipfade – sie gehen auch an Geräte der Klasse
   const server = http.createServer(app);
   const io = new Server(server, { maxHttpBufferSize: 1e5 });
   // Fernbedienung: gilt für eine Präsentation. Endet sie (oder beginnt eine andere Lektion), ist das Smartphone getrennt.
@@ -355,7 +356,6 @@ export async function startServer(opts) {
       on('host:quiz', (d) => rooms.quiz(d?.slideId, d?.action));
       on('host:moderate', (d) => rooms.moderate(d?.slideId, d?.action, d?.key));
       on('host:timer', (d) => rooms.timer(d?.slideId, d?.action));
-      on('host:freeNicks', (v) => rooms.setFreeNicks(v));
       on('host:nick', (d) => rooms.setNick(d?.cid, d?.name ?? null, true));
       on('host:clearRanking', () => rooms.clearRanking());
       on('host:states', () => rooms.listStates());
@@ -378,7 +378,7 @@ export async function startServer(opts) {
     }
     on('remote:pair', (v) => {
       if (!rooms.room) return { ok: false, error: 'none' };
-      const r = remote.pair(v);
+      const r = remote.pair(v, socket.handshake.address);
       if (!r.ok) return r;
       io.to('r').emit('remote:closed'); io.socketsLeave('r'); // ein früher gekoppeltes Gerät verliert den Zugang
       socket.data.remote = r.secret; socket.join('r');

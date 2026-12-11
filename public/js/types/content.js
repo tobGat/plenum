@@ -278,7 +278,7 @@ const labSend = (V) => ({ ymin: V.ymin, ymax: V.ymax, from: V.L.from, to: V.L.to
 const labHead = (x) => (x.head ? html`<b class="labhead">„${x.head}“</b>` : html`<b class="labhead none">ohne Schlagzeile</b>`);
 // Was die Abgaben-Ansicht am Beamer gerade zeigt – ändert sich daran nichts, wird bei einer neuen Abgabe nur der Zähler
 // aktualisiert (keepHost): das Vorzeigen im Labor und die Galerie bleiben ruhig, auch wenn eine ganze Klasse gleichzeitig abgibt.
-const LAB_PAGE = 15; // höchstens 15 Kacheln (5 × 3) bleiben am Beamer lesbar – mehr Abgaben blättern in Seiten
+const LAB_PAGE = 10; // höchstens 10 Kacheln (5 × 2) bleiben am Beamer lesbar – mehr Abgaben blättern in Seiten
 function labSig(s, c) {
   const all = (c.agg || {}).items || [], items = all.filter((x) => x.visible), lo = c.local, size = `${innerWidth}x${innerHeight}`;
   const tab = s.devices !== false && !c.print ? lo.labTab || (items.length ? 'subs' : 'lab') : 'lab';
@@ -290,11 +290,14 @@ function labSig(s, c) {
 export const lab = {
   host(s, c) {
     const ch = s.chart, a = c.agg || {}, all = a.items || [], items = all.filter((x) => x.visible);
-    const dev = s.devices !== false && !c.print, lo = c.local;
+    const dev = s.devices !== false && !c.print && !c.board, lo = c.local; // an der Tafel gibt es keine Abgaben
     if (dev && !lo.labTab) lo.labTab = items.length ? 'subs' : 'lab'; // bleibt, bis die Lehrkraft umschaltet – neue Abgaben reißen nicht aus dem Vorzeigen
     lo.labSig = labSig(s, c); delete lo.labDirty;
-    const tab = dev ? lo.labTab : 'lab', held = all.length - items.length;
-    const PAGE = LAB_PAGE, pages = Math.ceil(items.length / PAGE), pg = Math.max(0, Math.min(pages - 1, lo.labPage || 0));
+    // PDF „mit Ergebnissen“: alle sichtbaren Abgaben als Galerie, ohne Umschalter und Seiten
+    const gallery = !!c.print && s.devices !== false && !c.board && items.length > 0;
+    const tab = dev ? lo.labTab : gallery ? 'subs' : 'lab', held = all.length - items.length;
+    const PAGE = gallery ? items.length : LAB_PAGE, pages = Math.ceil(items.length / PAGE), pg = Math.max(0, Math.min(pages - 1, lo.labPage || 0));
+    lo.labPage = pg; // gemerkte Seite an die tatsächliche Seitenzahl anpassen (z. B. nach dem Ausblenden von Abgaben)
     const pager = pages > 1 && !lo.labOpen && !lo.labCmp ? html`<span class="labpager"><button type="button" class="btn" data-action="t:labPage" data-d="-1" aria-label="Vorige Seite" ${pg ? '' : 'disabled'}>${ic('arrowl')}</button><span>Seite ${pg + 1} von ${pages}</span><button type="button" class="btn" data-action="t:labPage" data-d="1" aria-label="Nächste Seite" ${pg < pages - 1 ? '' : 'disabled'}>${ic('arrow')}</button></span>` : '';
     const tabs = dev ? html`<div class="labtabs anim"><span class="labseg" role="group"><button type="button" class="${tab === 'subs' ? 'on' : ''}" data-action="t:labTab" data-v="subs">${ic('users')}<span>Abgaben (<span class="labn">${items.length}</span>)</span></button><button type="button" class="${tab === 'lab' ? 'on' : ''}" data-action="t:labTab" data-v="lab">${ic('eye')}Labor</button></span>
       ${tab === 'subs' && items.length ? html`<span class="labtools">${items.length > 1 && !lo.labCmp ? html`<button type="button" class="btn${lo.labPick ? ' primary' : ''}" data-action="t:labPick">${ic('bars')}${lo.labPick ? 'Wähle zwei Diagramme …' : 'Zwei vergleichen'}</button>` : ''}${lo.labOpen || lo.labCmp ? html`<button type="button" class="btn" data-action="t:labBack">${ic('arrowl')}Alle Abgaben</button>` : ''}</span>` : ''}
@@ -305,7 +308,7 @@ export const lab = {
       return html`<div class="grid2 labgrid"><div><div class="chartbox anim">${ch.title ? html`<h4>${ch.title}</h4>` : ''}<div class="labchart ${V.L.shape}">${raw(labChart(ch, V, 'lab'))}</div>${srcLine(ch.source || s.source)}</div>
         ${labTricks(V)}
         ${s.task ? html`<div class="hint anim" style="--i:3">${ic('users')}<span>${md(s.task)}</span></div>` : ''}</div><div>
-      ${tabs}${labControls(ch, V, { presets: true, title: 'Stellt das Diagramm ein' })}
+      ${tabs}${lo.labMod ? html`<div class="modlist labmodlist anim">${all.map((x) => html`<button class="modchip${x.visible ? ' vis' : ''}${x.flagged ? ' flag' : ''}" data-action="moderate" data-mod="${x.visible ? 'hide' : 'show'}" data-key="${x.id}" title="${x.visible ? 'Ausblenden' : 'Anzeigen'}">${ic(x.flagged ? 'alert' : x.visible ? 'eye' : 'eyeoff')}Diagramm ${x.no}${x.head ? `: ${x.head}` : ''}</button>`)}</div>` : ''}${labControls(ch, V, { presets: true, title: 'Stellt das Diagramm ein' })}
       ${labKpis(V)}</div></div>`;
     }
     const mod = lo.labMod ? html`<div class="modlist labmodlist anim">${all.map((x) => html`<button class="modchip${x.visible ? ' vis' : ''}${x.flagged ? ' flag' : ''}" data-action="moderate" data-mod="${x.visible ? 'hide' : 'show'}" data-key="${x.id}" title="${x.visible ? 'Ausblenden' : 'Anzeigen'}">${ic(x.flagged ? 'alert' : x.visible ? 'eye' : 'eyeoff')}Diagramm ${x.no}${x.head ? `: ${x.head}` : ''}</button>`)}</div>` : '';
@@ -368,17 +371,18 @@ export const lab = {
         ${labTricks(V)}</div><div>
         ${labControls(ch, V, { presets: false, title: n > 1 ? `Stell Diagramm ${slot + 1} ein` : 'Stell das Diagramm ein' })}
         <form class="card labform anim" style="--i:2" data-action="t:labSubmit"><label for="lab_head">Schlagzeile zu ${n > 1 ? `Diagramm ${slot + 1}` : 'deinem Diagramm'}</label>
-          <input class="field" id="lab_head" name="head${slot}" data-keepval maxlength="${LAB_HEAD_MAX}" required autocomplete="off" placeholder="z. B. Besucherzahlen explodieren!" value="${mine ? mine.head : ''}">
-          <div class="formrow"><small class="muted" role="status">${mine ? (same ? html`${ic('check')}Abgegeben – du kannst noch ändern und erneut abgeben.` : 'Geändert – noch nicht abgegeben.') : 'Dein Diagramm erscheint vorne ohne deinen Namen.'}</small>${c.canChange || !mine ? html`<button class="btn primary">${ic('send')}${mine ? 'Erneut abgeben' : n > 1 ? `Diagramm ${slot + 1} abgeben` : 'Abgeben'}</button>` : ''}</div></form></div></div>`;
+          <input class="field" id="lab_head" name="head${slot}" data-keepval maxlength="${LAB_HEAD_MAX}" required autocomplete="off" placeholder="z. B. Besucherzahlen explodieren!" value="${c.local[`head${slot}`] ?? (mine ? mine.head : '')}">
+          <div class="formrow"><small class="muted" role="status">${mine ? (!c.canChange ? html`${ic('check')}Abgegeben – dieses Diagramm lässt sich nicht mehr ändern.` : same ? html`${ic('check')}Abgegeben – du kannst noch ändern und erneut abgeben.` : 'Geändert – noch nicht abgegeben.') : 'Dein Diagramm erscheint vorne ohne deinen Namen.'}</small>${c.canChange || !mine ? html`<button class="btn primary">${ic('send')}${mine ? 'Erneut abgeben' : n > 1 ? `Diagramm ${slot + 1} abgeben` : 'Abgeben'}</button>` : ''}</div></form></div></div>`;
   },
   studentActions: {
     ...labActions,
-    labSlot(el, c) { c.local.labSlot = +el.dataset.i || 0; c.render(); },
+    labSlot(el, c) { const f = document.getElementById('lab_head'); if (f) c.local[`head${c.local.labSlot || 0}`] = f.value; /* getippte Schlagzeile des bisherigen Platzes merken */ c.local.labSlot = +el.dataset.i || 0; c.render(); },
     async labSubmit(el, c) {
       const d = c.p.data, slot = Math.min((d.count || 1) - 1, c.local.labSlot || 0), head = el.querySelector('#lab_head').value.replace(/\s+/g, ' ').trim();
       if (!head) return;
       const r = await c.submit({ slot, L: labSend(labView(d.chart, c.local[`lab${slot}`] || (d.mine && d.mine[slot] && d.mine[slot].L))), head });
       if (r && r.ok) {
+        delete c.local[`head${slot}`];
         if (Array.isArray(r.mine)) d.mine = r.mine.map((x) => (x ? { L: x.L, head: x.head } : null));
         // mehrere Diagramme: nach dem Abgeben gleich zum nächsten offenen Platz
         const next = (d.mine || []).findIndex((x, i) => !x && i < (d.count || 1));

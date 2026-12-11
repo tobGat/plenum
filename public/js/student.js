@@ -11,7 +11,7 @@ import { applyTr } from './core/trview.js';
 
 const PROTO = 1;
 // Lektionen mit Aufgaben (richtig/falsch) oder Quiz: Das Kind wählt einen Spitznamen
-const NAMED = ['mc', 'truefalse', 'sort', 'order', 'match', 'short', 'puzzle', 'gap', 'quiz', 'leaderboard'];
+const NAMED = ['mc', 'truefalse', 'sort', 'order', 'match', 'short', 'puzzle', 'gap', 'label', 'quiz', 'leaderboard'];
 function cid() {
   let c;
   try { c = localStorage.getItem('plenum_cid'); if (!c) { const a = new Uint8Array(12); crypto.getRandomValues(a); c = 'c' + Array.from(a, (b) => (b % 36).toString(36)).join(''); localStorage.setItem('plenum_cid', c); } }
@@ -28,7 +28,7 @@ initOverlay();
 autoFit(content);
 
 const socket = io({ transports: ['websocket', 'polling'], reconnectionDelay: 500, reconnectionDelayMax: 3000, timeout: 8000 });
-let P = null, outline = [], langs = [], lang = '', nick = '', freeNicks = false, joined = false, lastId = null, hostIndex = 0, waitTimer = null;
+let P = null, outline = [], langs = [], lang = '', nick = '', joined = false, lastId = null, hostIndex = 0, waitTimer = null;
 const local = {};
 const loader = raw('<div class="loader"><i></i><i></i><i></i><i></i></div>');
 
@@ -42,7 +42,7 @@ function join() {
   clearTimeout(waitTimer);
   if (!socket.connected) { socket.connect(); return; } // „connect“ ruft join erneut auf
   const seq = ++joinSeq, sentAt = Date.now();
-  socket.timeout(6000).emit('join', { cid: cid(), proto: PROTO, lang: savedLang() }, (err, r) => {
+  socket.timeout(6000).emit('join', { cid: cid(), proto: PROTO, lang: lang || savedLang() }, (err, r) => {
     if (seq !== joinSeq) return; // von einem neueren Versuch überholt
     if (err) { reconnect(); return; }
     r = r || {};
@@ -61,7 +61,7 @@ function join() {
     }
     // Erneutes Beitreten ohne Änderung (z. B. beim Zurückkehren zur Seite): nichts neu zeichnen, damit Getipptes und offene Dialoge bleiben
     const same = joined && !waitShown && P && JSON.stringify(P) === JSON.stringify(r.slide);
-    joined = true; outline = r.outline || []; nick = r.nick || ''; freeNicks = true; langs = r.langs || []; lang = r.lang || '';
+    joined = true; outline = r.outline || []; nick = r.nick || ''; langs = r.langs || []; lang = r.lang || '';
     $('hchap').textContent = r.title || 'Plenum';
     if (waitShown) { waitShown = false; closeOv(); }
     // Wurde seit dem Absenden dieser Anfrage geantwortet (oder ist eine Antwort noch unterwegs), kennt r.slide sie noch nicht:
@@ -128,6 +128,7 @@ function show(p, keepLocal = false) {
   if (!p) return;
   stampTimer(p.data);
   const prevSame = P && P.id === p.id;
+  const mineBefore = prevSame ? JSON.stringify((P.data && P.data.mine) ?? null) : '', lockNow = !!(p.lock && p.lock.locked);
   if (keepLocal && prevSame && p.data && p.data.mine == null && P.data && P.data.mine != null) p.data.mine = P.data.mine;
   P = p; hostIndex = p.hostIndex;
   const L = local[p.id] || (local[p.id] = {});
@@ -135,6 +136,9 @@ function show(p, keepLocal = false) {
   // … oder die Antwort ist fixiert (zu oft geändert) → die gezählte Antwort vom Server zeigen
   // … oder die Eingabe stammt aus einer früheren Runde (der Dienst kennt keine Antwort mehr)
   if (!keepLocal && ((p.data.mine == null && L._sub) || (prevSame && ((p.lock && p.lock.locked) || (p.type === 'quiz' && (p.data.phase === 'ready' || p.data.phase === 'idle')))))) for (const k in L) delete L[k];
+  // Dieselbe Folie kommt noch einmal, ohne dass sich an der eigenen Abgabe etwas geändert hat („Alle folgen“ umgeschaltet,
+  // Änderungen übernommen, Sprache gewechselt): Getipptes bleibt stehen
+  if (prevSame && !lockNow && JSON.stringify(p.data.mine ?? null) === mineBefore) keepTyped = Date.now() + 1000;
   render(p.id !== lastId);
 }
 
@@ -155,10 +159,15 @@ function render(fresh) {
   if (locked) body = html`${body}<div class="locknote anim" role="status">${ic('lock')}<span>${p.lock.max > 0 ? html`<b>Deine Antwort ist jetzt fixiert.</b> Du hast sie schon ${{ 1: 'einmal', 2: 'zweimal', 3: 'dreimal', 5: 'fünfmal' }[p.lock.max] || `${p.lock.max}-mal`} geändert. Bei der nächsten Aufgabe kannst du wieder mitmachen.` : html`<b>Deine Antwort ist gespeichert.</b> Sie lässt sich bei dieser Aufgabe nicht mehr ändern.`}</span></div>`;
   content.classList.toggle('locked', locked);
   content.classList.toggle('enter', !!fresh);
-  if (!fresh && !p.hidden && R.keep && R.keep(content, p.data)) return; // eingebettete Website nicht neu laden
-  const kept = fresh ? [] : [...content.querySelectorAll('[data-keepval][name]')].map((el) => ({ n: el.name, v: el.value, f: document.activeElement === el, s: el.selectionStart }));
+  // eingebettete Website nicht neu laden – außer die Sprache wurde gewechselt (dann müssen Auftrag und Schritte neu gezeichnet werden)
+  const trSig = p.tr ? `${p.tr.lang}|${Object.keys(p.tr.map).length}` : '', trSame = trSig === lastTrSig;
+  lastTrSig = trSig;
+  if (!fresh && !p.hidden && trSame && R.keep && R.keep(content, p.data)) return;
+  const typed = Date.now() < keepTyped; keepTyped = 0;
+  const KEEP = typed ? 'textarea[name], input[name]:not([type=radio]):not([type=checkbox]):not([type=hidden])' : '[data-keepval][name]';
+  const kept = fresh ? [] : [...content.querySelectorAll(KEEP)].map((el) => ({ n: el.name, v: el.value, f: document.activeElement === el, s: el.selectionStart }));
   content.innerHTML = String(withGraphic(p.type === 'title' || p.hidden ? '' : shead(p.data.title, sec), body, p.type === 'title' || p.type === 'label' ? null : p.graphic));
-  kept.forEach((k) => { const el = content.querySelector(`[data-keepval][name="${k.n}"]`); if (!el) return; el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.s); } catch { /* egal */ } } });
+  kept.forEach((k) => { const el = [...content.querySelectorAll(KEEP)].find((x) => x.name === k.n); if (!el) return; el.value = k.v; if (k.f) { el.focus(); try { el.setSelectionRange(k.s, k.s); } catch { /* egal */ } } });
   if (fresh) { lastId = p.id; content.scrollTop = 0; }
   if (p.tr && !p.hidden) applyTr(content, p.tr.map, p.tr.lang, !!p.tr.replace); // Übersetzung klein unter dem deutschen Text
   fit(content);
@@ -168,7 +177,10 @@ function render(fresh) {
 const LANG_KEY = 'plenum_lang';
 const savedLang = () => { try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; } };
 const saveLang = (c) => { try { if (c) localStorage.setItem(LANG_KEY, c); else localStorage.removeItem(LANG_KEY); } catch { /* kein Speicher */ } };
+let lastTrSig = '';
+let keepTyped = 0; // bis zu diesem Zeitpunkt übersteht Getipptes das Neuzeichnen (Sprachwechsel mitten im Schreiben)
 function setLang(code) {
+  keepTyped = Date.now() + 5000;
   socket.timeout(5000).emit('lang', code, (err, r) => {
     if (err || !r || !r.ok) { toast('Das hat nicht geklappt – bitte nochmal versuchen.', 'err'); return; }
     lang = r.lang || ''; saveLang(lang); renderRoom();
@@ -233,11 +245,10 @@ setInterval(() => document.querySelectorAll('[data-countdown]').forEach((el) => 
 
 socket.on('connect', join);
 socket.on('start', join);
-socket.on('slide', show);
+socket.on('slide', (p) => show(p, pendingSubs > 0 && !(p.lock && p.lock.locked))); // eine Antwort ist noch unterwegs: die eigene Eingabe nicht verwerfen
 socket.on('lesson', (d) => { outline = d.outline || outline; $('hchap').textContent = d.title || 'Plenum'; if (d.langs) { langs = d.langs; if (lang && !langs.some((l) => l.code === lang)) lang = ''; renderRoom(); } });
 socket.on('hostSlide', (i) => { hostIndex = i; renderRoom(); });
 socket.on('nick', (n) => { nick = n || ''; saveNick(nick); renderRoom(); if (!nick && joined && outline.some((o) => NAMED.includes(o.type))) askNick('Bitte wähle einen neuen Spitznamen.'); });
-socket.on('nickRules', (d) => { freeNicks = !!d.freeNicks; renderRoom(); });
 socket.on('stopped', () => { joined = false; for (const k in local) delete local[k]; // Eingaben gehören zur beendeten Präsentation
   waiting('Die Präsentation ist beendet', 'Sobald die Lehrkraft wieder startet, verbindet sich diese Seite automatisch.'); });
 socket.on('disconnect', (reason) => {

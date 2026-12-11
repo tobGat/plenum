@@ -64,7 +64,7 @@ export function showAiPlan({ api, onCreated }) {
     try { r = await api('/plans/plan', { method: 'POST', body: { text: answer, subject: P.subject, grade: P.grade } }); } catch (e) { return toast(e.message, 'err'); }
     const ok = !!r.plan, topics = ok ? r.series.reduce((n, s) => n + s.topics.length, 0) : 0;
     const box = overlay(html`<div class="ov-ic">${ic(ok ? 'check' : 'alert')}</div><h2>${ok ? r.plan.title : 'Die Antwort konnte nicht gelesen werden'}</h2>
-      ${ok ? html`<p class="ov-sub">${r.series.length} ${r.series.length === 1 ? 'Themenserie' : 'Themenserien'} mit zusammen ${topics} Themen als Platzhalter${r.plan.subject ? ` · ${r.plan.subject}` : ''}${r.plan.grade ? ` · ${r.plan.grade}` : ''}</p>
+      ${ok ? html`<p class="ov-sub">${r.series.length} ${r.series.length === 1 ? 'Themenserie' : 'Themenserien'} mit zusammen ${topics} ${topics === 1 ? 'Thema' : 'Themen'} als Platzhalter${r.plan.subject ? ` · ${r.plan.subject}` : ''}${r.plan.grade ? ` · ${r.plan.grade}` : ''}</p>
         ${r.hint ? html`<div class="hint">${ic('info')}<span><b>Hinweis der KI zum Lehrplan:</b> ${r.hint}</span></div>` : ''}
         <ol class="planlist yearlist">${r.series.map((s) => html`<li><b>${s.title}</b>${s.span ? html` <span class="etag">${s.span}</span>` : ''}<small>${s.topics.length} ${s.topics.length === 1 ? 'Thema' : 'Themen'}: ${s.topics.join(' · ')}</small>${s.curriculum ? html`<small class="pl-scope"><b>Lehrplan:</b> ${s.curriculum}</small>` : html`<small class="pl-scope"><b>Lehrplan:</b> kein Bezug genannt</small>`}</li>`)}</ol>
         <p class="muted small">Bitte gleiche die Planung mit dem Lehrplan ab – Plenum kann das nicht prüfen. Reihenfolge, Zeiträume und Themen lassen sich danach in der Übersicht ändern.</p>`

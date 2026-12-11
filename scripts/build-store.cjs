@@ -18,10 +18,6 @@ if (!checkOnly) {
   if (!args.includes('--skip-tests')) node('--test', 'test/*.test.js');
   if (!args.includes('--skip-assets')) node('main/launch.cjs', 'scripts/gen-assets.cjs');
   node('scripts/notices.cjs');
-  if (pkg.build.appx.identityName === 'tobGat.Plenum') {
-    console.log('\n⚠ build.appx.identityName ist noch der Platzhalter „tobGat.Plenum“.');
-    console.log('  Für die Einreichung die Werte aus Partner Center → Produktidentität eintragen (siehe docs/MICROSOFT-STORE.md).\n');
-  }
   fs.rmSync(path.join(ROOT, 'dist'), { recursive: true, force: true });
   node(path.join('node_modules', 'electron-builder', 'cli.js'), '--win', 'appx', '--x64', '--publish', 'never');
 }

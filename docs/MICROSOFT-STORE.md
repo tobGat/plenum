@@ -6,7 +6,7 @@ Einreichen selbst. Die Projektkonfiguration ist vorbereitet (`package.json` → 
 
 > Auf diesem PC blockiert die Windows-Anwendungssteuerung (Smart App Control) selbst gebaute,
 > unsignierte Programme. Das betrifft nur den **lokalen Test** des Pakets – der Store-Build
-> selbst funktioniert. Installationstest deshalb über eine **private Einreichung** (Schritt 5).
+> selbst funktioniert. Installationstest deshalb über eine **private Einreichung** (Abschnitt 4, Punkt 8).
 
 ---
 
@@ -18,9 +18,9 @@ Einreichen selbst. Die Projektkonfiguration ist vorbereitet (`package.json` → 
 2. Partner Center → Plenum → **Produktverwaltung → Produktidentität**. Die drei Werte in
    `package.json` unter `build.appx` eintragen:
 
-| Partner Center                              | `build.appx`           | derzeit (Platzhalter/Daskala-Konto) |
+| Partner Center                              | `build.appx`           | eingetragen                          |
 |---------------------------------------------|------------------------|--------------------------------------|
-| Package/Identity/**Name**                   | `identityName`         | `tobGat.Plenum` ← **ersetzen**        |
+| Package/Identity/**Name**                   | `identityName`         | `tobGat.Plenum`                       |
 | Package/Identity/**Publisher**              | `publisher`            | `CN=0C5A2E0E-4361-400B-B114-BF0C3369C879` |
 | Package/Properties/**PublisherDisplayName** | `publisherDisplayName` | `tobGat`                              |
 
@@ -80,8 +80,8 @@ Einreichung braucht eine **höhere** Version als die zuletzt veröffentlichte �
    - Kein Chat mit Fremden, keine Standortweitergabe, keine Käufe, keine Werbung.
 5. **Store-Eintrag** (Deutsch): Texte aus [STORE-LISTING.md](STORE-LISTING.md), mindestens ein
    Screenshot (1366 × 768 oder größer), Store-Logo `build/store-logo-300.png`.
-6. **Datenschutzrichtlinie (URL):** `https://plenum.schulapps.at/datenschutz.html` – Inhalt identisch mit der
-   Seite „Datenschutz“ in der App. Website: `https://plenum.schulapps.at`.
+6. **Datenschutzrichtlinie (URL):** `https://plenum.schulapps.at/datenschutz.html` – inhaltlich gleich wie die
+   Seite „Datenschutz“ in der App (dort als Kurzfassung). Website: `https://plenum.schulapps.at`.
 7. **Anmerkungen für die Zertifizierung** (Feld „Notes for certification“): englischer Text aus
    [STORE-LISTING.md](STORE-LISTING.md), Abschnitt „Hinweise für die Zertifizierung“.
 

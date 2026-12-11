@@ -66,11 +66,11 @@ export function yearFromPlan(data, { subject = '', grade = '' } = {}) {
   const raw = isObj(data) ? asArr(data.serien ?? data.themenserien ?? data.kapitel ?? data.series).filter(isObj) : [];
   if (!raw.length) { errors.push('In der Antwort wurden keine Themenserien gefunden (erwartet wird ein JSON-Objekt mit „serien“).'); return { plan: null, series: [], hint: '', errors, notes }; }
   if (raw.length > YEAR_SERIES_MAX) notes.push(`Mehr als ${YEAR_SERIES_MAX} Themenserien – der Rest wurde weggelassen`);
-  const sub = text(data.fach ?? data.subject, 40) || text(subject, 40), grd = text(grade, 40) || text(data.schulstufe ?? data.grade ?? data.klasse, 40);
+  const sub = text(subject, 40) || text(data.fach ?? data.subject, 40), grd = text(grade, 40) || text(data.schulstufe ?? data.grade ?? data.klasse, 40);
   const series = [];
   raw.slice(0, YEAR_SERIES_MAX).forEach((s, i) => {
     const title = text(s.titel ?? s.title ?? s.thema, 90), curriculum = text(s.lehrplan ?? s.lehrplanbezug ?? s.curriculum, 200), desc = text(s.beschreibung ?? s.description, 300);
-    const r = seriesFromPlan({ titel: title || `Themenserie ${i + 1}`, fach: sub, schulstufe: grd, beschreibung: [desc, curriculum ? `Lehrplan: ${curriculum}` : ''].filter(Boolean).join(' '), themen: s.themen ?? s.topics ?? s.einheiten ?? [] }, { subject: sub, grade: grd });
+    const r = seriesFromPlan({ titel: title || `Themenserie ${i + 1}`, fach: sub, schulstufe: grd, beschreibung: [curriculum ? desc.slice(0, Math.max(0, 388 - curriculum.length)).trim() : desc, curriculum ? `Lehrplan: ${curriculum}` : ''].filter(Boolean).join(' '), themen: s.themen ?? s.topics ?? s.einheiten ?? [] }, { subject: sub, grade: grd });
     if (!r.series) { notes.push(`„${title || `Themenserie ${i + 1}`}“ hat keine Themen und wurde weggelassen`); return; }
     r.notes.forEach((n) => notes.push(`${r.series.title}: ${n}`));
     r.series.subject = sub; r.series.grade = grd;

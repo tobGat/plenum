@@ -8,7 +8,7 @@ import { outline, fingerprint, sectionOf } from '../shared/schema.js';
 import { QUIZ_READY_MS } from '../shared/types/quiz.js';
 import { newId, hash, isObj, slug } from '../shared/util.js';
 import { isFlagged } from '../shared/filter.js';
-import { gapAlts } from '../shared/types/content.js';
+import { gapAlts, labSettings, labList } from '../shared/types/content.js';
 import { stateIsBoard } from './store.js';
 import { trFor, lessonLangs, UI_STRINGS, SIMPLE } from '../shared/i18n.js';
 
@@ -40,6 +40,7 @@ function shapeOk(s, v) {
     case 'puzzle': return Array.isArray(v) && v.length === s.words.length && v.every((x) => x === null || typeof x === 'string');
     case 'task': return v === true;
     case 'gap': return Array.isArray(v) && v.length === gapAlts(s.text).length && v.every((x) => x === null || typeof x === 'string');
+    case 'lab': { const l = labList(v); return l.length > 0 && l.length <= 4 && l.some(Boolean) && l.every((x) => x === null || (isObj(x) && typeof x.id === 'string' && typeof x.head === 'string' && !!labSettings(s, x.L))); }
     default: return false;
   }
 }
@@ -111,6 +112,8 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   }
   // Grafik für Geräte: eigene Bilder als Adresse (werden einzeln geladen und zwischengespeichert)
   const graphicFor = (s) => (s.graphic ? { ...s.graphic, src: s.graphic.src.startsWith('media:') ? `/media/${room.lesson.id}/${s.graphic.src.slice(6)}` : s.graphic.src } : null);
+  // Übersetzungen einer Sprache – nur eigene Schlüssel der Lektion (ein Gerät könnte „constructor“ o. Ä. als Sprache schicken)
+  const dictOf = (code) => { const all = room && room.lesson.i18n; const e = typeof code === 'string' && code && isObj(all) && Object.hasOwn(all, code) ? all[code] : null; return isObj(e) && isObj(e.map) ? e : null; };
   function payloadFor(cid) {
     const sid = room.sync ? room.slideId : room.pos[cid] || room.slideId;
     const s = slideOf(sid) || room.lesson.slides[0];
@@ -120,7 +123,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     if (def.shared) ctx.agg = aggOf(s); // Fragen der Klasse: die Geräte sehen die freigegebenen Fragen der anderen
     // Folien ohne Aufgabe bleiben am Beamer, außer die Lektion zeigt sie ausdrücklich auch auf den Geräten
     // Ausnahme: Geräte mit gewählter Sprache (Übersetzung oder Einfache Sprache) bekommen auch diese Folien – gerade Infotexte brauchen die Hilfe
-    const lang = room.lang && room.lang[cid], dict = lang && room.lesson.i18n && room.lesson.i18n[lang];
+    const lang = room.lang && room.lang[cid], dict = dictOf(lang);
     const hidden = room.sync && !!def.passive && !room.lesson.studentSlides && !dict;
     if (s.type === 'leaderboard') {
       const r = ranking(), me = r.find((x) => x.cid === cid);
@@ -134,7 +137,8 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     return payload;
   }
   const studentSockets = () => [...sockS()].map((id) => io.sockets.sockets.get(id)).filter((so) => so && so.data.cid);
-  const pushStudent = (so) => so.emit('slide', payloadFor(so.data.cid));
+  // je Gerät abgesichert: Ein Fehler bei einem Gerät darf die Folie für die anderen nicht aufhalten
+  const pushStudent = (so) => { try { so.emit('slide', payloadFor(so.data.cid)); } catch (e) { console.error('Folie für ein Gerät', e); } };
   const pushAll = () => studentSockets().forEach(pushStudent);
   const pushOnSlide = (sid) => studentSockets().forEach((so) => { if ((room.sync ? room.slideId : room.pos[so.data.cid] || room.slideId) === sid) pushStudent(so); });
   function pushAgg(s) {
@@ -203,7 +207,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       room.subs[sid] = cleanSubs(s, per);
       if (fps[sid] && fps[sid] !== fingerprint(s)) room.changed.push(sid);
     }
-    if (isObj(d.meta)) for (const [sid, m] of Object.entries(d.meta)) if (slideOf(sid) && isObj(m)) room.meta[sid] = m;
+    if (isObj(d.meta)) for (const [sid, m] of Object.entries(d.meta)) if (slideOf(sid) && isObj(m)) { const mm = { ...m }; for (const k of ['hidden', 'approved']) if (k in mm && !Array.isArray(mm[k])) delete mm[k]; room.meta[sid] = mm; }
     room.order = {};
     if (isObj(d.order)) for (const [cid, n] of Object.entries(d.order)) if (okCid(cid) && Number.isInteger(n) && n >= 0) room.order[cid] = n;
     room.nextIdx = Object.values(room.order).reduce((m, n) => Math.max(m, n + 1), 0);
@@ -229,7 +233,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       if (!lesson || !lesson.slides.length) return { error: 'Lektion nicht gefunden oder leer' };
       if (room) { flush(); stopTimers(); }
       room = { lesson, slideId: lesson.slides[0].id, sync: true, subs: {}, meta: {}, chg: {}, cids: new Set(), order: {}, nextIdx: 0, nicks: {}, pos: {},
-        slot: null, changed: [], orphans: {}, orphanFps: {}, timers: {}, saveTimer: null, freeNicks: true, autoSaved: false,
+        slot: null, changed: [], orphans: {}, orphanFps: {}, timers: {}, saveTimer: null, autoSaved: false,
         board: board ? { teams: [...new Set((Array.isArray(board.teams) ? board.teams : []).map(cleanTeam).filter(Boolean))].slice(0, 4), turn: 0, seq: 0 } : null };
       if (stateId && /^[\w-]{1,40}$/.test(String(stateId))) loadState(String(stateId));
       if (room.board) { seedTeams(); for (const so of studentSockets()) { so.leave('s'); so.join('w'); } } // im Tafelmodus sind keine Geräte dabei
@@ -291,6 +295,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       const cur = { id: s.id, type: s.type, label: def.label, title: s.title, notes: s.notes || '', self: !!(def.selfCheck && def.live), done: a && def.accept && s.type !== 'quiz' ? (a.done ?? a.n ?? a.students ?? 0) : null };
       if (s.type === 'quiz') cur.quiz = { phase: (a && a.phase) || 'idle', n: (a && a.n) || 0 };
       if (s.type === 'wordcloud' && a) cur.mod = (a.words || []).map((w) => ({ key: w.key, text: w.text, n: w.n, visible: !!w.visible, flagged: !!w.flagged }));
+      if (s.type === 'lab' && a) cur.mod = (a.items || []).map((x) => ({ key: x.id, text: `Diagramm ${x.no}${x.head ? `: ${x.head}` : ''}`, n: 1, visible: !!x.visible, flagged: !!x.flagged }));
       if ((s.type === 'open' || s.type === 'ask') && a) cur.mod = (a.items || []).map((x) => ({ key: x.id, text: x.text, n: 1, visible: !!x.visible, flagged: !!x.flagged }));
       return { presenting: true, title: room.lesson.title, board: !!room.board, sync: room.sync, online: online(), index: room.lesson.slides.indexOf(s), slides: room.lesson.slides.map((x) => ({ id: x.id, title: x.title })), cur };
     },
@@ -324,7 +329,6 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       dirty(); pushAgg(s);
       if (TYPES[s.type].shared) pushOnSlide(sid); // freigegebene Fragen erscheinen auf den Geräten
     },
-    setFreeNicks(on) { if (!room) return; room.freeNicks = !!on; io.to('s').emit('nickRules', { freeNicks: room.freeNicks }); },
     setNick(cid, name, byHost) {
       if (!room || !okCid(cid)) return { ok: false };
       if (!byHost && (room.board || !room.cids.has(cid))) return { ok: false }; // nur Geräte, die dabei sind – im Tafelmodus gibt es keine
@@ -350,7 +354,12 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       name = String(name || '').trim().slice(0, 40);
       if (!/[a-z0-9äöüß]/i.test(name)) return { ok: false, error: 'Bitte einen Namen mit Buchstaben oder Ziffern eingeben.' };
       if (!room.slot && room.autoSaved) { store.deleteState(room.lesson.id, '_auto'); room.autoSaved = false; }
-      room.slot = { id: slug(name, 40), name };
+      // Stände von Geräten und Tafelmodus teilen sich einen Ordner, die Liste zeigt aber nur den eigenen Modus:
+      // ein gleichnamiger Stand des anderen Modus darf nicht unbemerkt überschrieben werden
+      let id = slug(name, 40);
+      const other = store.loadState(room.lesson.id, id);
+      if (other && stateIsBoard(other) !== !!room.board) id = `${slug(name, 32)}-${room.board ? 'tafel' : 'geraete'}`;
+      room.slot = { id, name };
       saveNow();
       return { ok: true, slot: room.slot };
     },
@@ -388,7 +397,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     },
     // Lektion während der Präsentation geändert („Änderungen übernehmen“): Antworten geänderter Folien verwerfen
     applyLesson(lesson) {
-      if (!room || lesson.id !== room.lesson.id) return { ok: false };
+      if (!room || lesson.id !== room.lesson.id || !Array.isArray(lesson.slides) || !lesson.slides.length) return { ok: false };
       const oldFp = Object.fromEntries(room.lesson.slides.map((s) => [s.id, fingerprint(s)]));
       room.lesson = lesson;
       // auch Folien ohne Antworten: Eine aufgelöste Quizfrage darf nach einer Änderung nicht sofort die neue Lösung zeigen
@@ -415,23 +424,24 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       socket.data.cid = d.cid;
       if (!room) { socket.join('w'); return { ok: false, wait: true }; }
       if (room.board) { socket.join('w'); return { ok: false, board: true }; } // läuft an der Tafel, ohne Geräte
-      if (!room.cids.has(d.cid) && room.cids.size >= MAX_CLIENTS) return { ok: false, full: true };
+      // voll ist die Klasse, wenn so viele Geräte gerade verbunden sind – frühere Kennungen (neu geladen, Privatmodus) zählen nicht
+      if (!room.cids.has(d.cid) && (new Set(studentSockets().map((so) => so.data.cid)).size >= MAX_CLIENTS || room.cids.size >= MAX_CLIENTS * 20)) return { ok: false, full: true };
       room.cids.add(d.cid);
       // gemerkte Sprache der Übersetzungshilfe (das Gerät schickt sie beim Beitreten mit)
       room.lang = room.lang || {};
-      if (typeof d.lang === 'string' && d.lang && room.lesson.i18n && room.lesson.i18n[d.lang]) room.lang[d.cid] = d.lang; else if (d.lang !== undefined) delete room.lang[d.cid];
+      if (typeof d.lang === 'string' && d.lang && dictOf(d.lang)) room.lang[d.cid] = d.lang; else if (d.lang !== undefined) delete room.lang[d.cid];
       if (!(d.cid in room.order)) room.order[d.cid] = room.nextIdx++;
       socket.leave('w'); socket.join('s');
       toHost('online', online());
       pushAway();
       toHost('players', players());
-      return { ok: true, title: room.lesson.title, theme: room.lesson.theme || 'standard', outline: outline(room.lesson), nick: nickOf(d.cid), needNick: hasQuiz() && !nickOf(d.cid), freeNicks: true, langs: lessonLangs(room.lesson), lang: room.lang[d.cid] || '', slide: payloadFor(d.cid) };
+      return { ok: true, title: room.lesson.title, theme: room.lesson.theme || 'standard', outline: outline(room.lesson), nick: nickOf(d.cid), needNick: hasQuiz() && !nickOf(d.cid), langs: lessonLangs(room.lesson), lang: room.lang[d.cid] || '', slide: payloadFor(d.cid) };
     },
     // Sprache der Übersetzungshilfe für dieses Gerät ('' = nur Deutsch); gilt, solange die Präsentation läuft
     setLang(socket, code) {
       const cid = socket.data.cid;
       if (!room || !cid || !room.cids.has(cid)) return { ok: false };
-      const ok = typeof code === 'string' && !!code && !!(room.lesson.i18n && room.lesson.i18n[code]);
+      const ok = !!dictOf(code);
       room.lang = room.lang || {};
       if (ok) room.lang[cid] = code; else delete room.lang[cid];
       pushStudent(socket);

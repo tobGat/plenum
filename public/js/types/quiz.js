@@ -30,7 +30,7 @@ export const quiz = {
       return html`<div class="qopt${right ? ' right' : ''}${dim ? ' dim' : ''}${picked ? ' picked' : ''}" style="--qc:${QCOLORS[i % QCOLORS.length]}"><span class="qshape">${SHAPES[i % SHAPES.length]}</span><span class="qtext">${o.text}</span>${closed && !c.board ? html`<span class="qcnt">${v}</span>` : ''}${picked ? html`<span class="qpick">gewählt</span>` : ''}${right ? ic('check', 'mk') : ''}
         ${closed && !c.board ? html`<div class="ebar qdist">${seg(`${s.id}|q${i}`, v, a.n || 0, QCOLORS[i % QCOLORS.length], '')}</div>` : ''}</div>`;
     });
-    return html`<div class="quiz-head anim"><div class="qq">${md(s.question)}</div>${ph === 'running' ? countdown(a.remainingMs, s.time * 1000) : html`<div class="qdone">${ic(revealed ? 'check' : 'clock')}${revealed ? 'Aufgelöst' : 'Zeit um'}</div>`}</div>
+    return html`<div class="quiz-head anim"><div class="qq">${md(s.question)}</div>${ph === 'running' ? countdown(a.endsAt ? Math.max(0, a.endsAt - Date.now()) : a.remainingMs, s.time * 1000) : html`<div class="qdone">${ic(revealed ? 'check' : 'clock')}${revealed ? 'Aufgelöst' : 'Zeit um'}</div>`}</div>
       <div class="qopts anim" style="--i:1">${opts}</div>
       <div class="quiz-foot">${c.board ? html`<span class="part-n small"><small>${ph === 'running' ? (c.board.teams.length ? `${c.board.teams[c.board.turn]} ist dran – Antwort an der Tafel antippen` : 'Antwort an der Tafel antippen') : a.n ? 'Antwort abgegeben' : 'Keine Antwort'}</small></span>` : html`<span class="part-n small">${a.n}<small> von ${c.online} haben geantwortet</small></span>`}
         ${ph === 'running' ? ctl('stop', 'Frage beenden', 'stop') : ph === 'closed' ? ctl('reveal', 'Auflösen', 'eye', true) : ctl('start', 'Nochmal starten', 'refresh')}</div>

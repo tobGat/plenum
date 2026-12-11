@@ -4,7 +4,8 @@ import { hash } from './util.js';
 
 export const PUZZLE_MIN = 2, PUZZLE_MAX = 14; // Buchstaben je Wort
 // Wort fürs Gitter: Großbuchstaben, nur Buchstaben (ß → SS; Leerzeichen und Bindestriche entfallen)
-export const puzzleWord = (w) => String(w ?? '').toUpperCase().replace(/[^A-ZÄÖÜ]/g, '');
+// Akzentbuchstaben werden zum Grundbuchstaben (CAFÉ → CAFE), statt wegzufallen
+export const puzzleWord = (w) => String(w ?? '').toUpperCase().replace(/[^A-ZÄÖÜ]/g, (c) => c.normalize('NFD')[0]).replace(/[^A-ZÄÖÜ]/g, '');
 
 function rng(seed) {
   let s = parseInt(hash(String(seed)), 36) || 1;
@@ -114,8 +115,23 @@ export function wordsearch(list, seed = '') {
     }
     if (skipped.length && size < PUZZLE_MAX) continue;
     const pool = FILL + words.join('');
-    return { size, rows: g.map((row) => row.map((c) => c || pool[Math.floor(rnd() * pool.length)])), placed: placed.sort((a, b) => a.i - b.i), skipped: [...skipped, ...words.map((_, i) => i).filter((i) => words[i].length < PUZZLE_MIN)] };
+    // Füllbuchstaben dürfen kein gesuchtes Wort ein zweites Mal ergeben (das Kind fände es – und nichts geschähe): notfalls neu würfeln
+    let rows;
+    for (let t = 0; t < 40; t++) { rows = g.map((row) => row.map((c) => c || pool[Math.floor(rnd() * pool.length)])); if (placed.every((p) => countWord(rows, p.word) <= 1)) break; }
+    return { size, rows, placed: placed.sort((a, b) => a.i - b.i), skipped: [...skipped, ...words.map((_, i) => i).filter((i) => words[i].length < PUZZLE_MIN)] };
   }
+}
+// Wie oft steht ein Wort im Gitter (alle acht Richtungen; ein Palindrom zählt je Stelle einmal)?
+function countWord(rows, w) {
+  const n = rows.length, pal = w === [...w].reverse().join('');
+  let c = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) {
+    if (!dx && !dy) continue;
+    let k = 0;
+    while (k < w.length) { const r = rows[y + dy * k]; if (!r || r[x + dx * k] !== w[k]) break; k++; }
+    if (k === w.length) c++;
+  }
+  return pal ? c / 2 : c;
 }
 // Felder eines gefundenen Wortes der Wortsuche
 export const wsCells = (p) => Array.from({ length: p.word.length }, (_, k) => [p.x + p.dx * k, p.y + p.dy * k]);

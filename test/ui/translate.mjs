@@ -104,6 +104,8 @@ async function main() {
   await js(host, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
   const A = makeWin(1180, 820, 'persist:tr1', 'Tablet A'), B = makeWin(390, 800, 'persist:tr2', 'Handy B');
   await A.loadURL(`${base}/`); await B.loadURL(`${base}/`);
+  // gemerkte Sprache aus einem früheren Testlauf vergessen (die Sitzungen der Testfenster bleiben erhalten)
+  for (const w of [A, B]) { await js(w, `localStorage.removeItem('plenum_lang')`); await w.loadURL(`${base}/`); }
   await waitFor(host, `/2/.test((document.querySelector('.online, [data-online]')||document.body).textContent)`, 4000, 'zwei Geräte');
   const next = async () => { await mustClick(host, '[data-action="next"]', 'Weiter'); await sleep(450); };
   const trs = `[...document.querySelectorAll('#content .tr')].map(e=>e.textContent)`;

@@ -2,19 +2,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalizeLesson, newLesson, withNewIds, normCard, slideTodo } from '../shared/schema.js';
-import { slug, isObj } from '../shared/util.js';
+import { slug, isObj, hash, newId } from '../shared/util.js';
 import { normalizePlan, newPlan } from '../shared/plan.js';
-import { normalizeSeries, newSeries, seriesWithNewIds, normLook, orderedCards, MAX_CARDS, MAX_ROW } from '../shared/series.js';
-import { hash, newId } from '../shared/util.js';
+import { normalizeSeries, newSeries, seriesWithNewIds, normLook, MAX_CARDS } from '../shared/series.js';
 
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const okId = (v) => typeof v === 'string' && /^[\w-]{1,40}$/.test(v);
 
-// Atomar schreiben; OneDrive & Virenscanner sperren Dateien kurz → mehrfach versuchen
 // Stand aus dem Tafelmodus? Ältere Stände tragen kein Kennzeichen – dort verraten es die virtuellen Teilnehmer.
 export const stateIsBoard = (d) => (isObj(d) && typeof d.board === 'boolean' ? d.board
   : isObj(d) && isObj(d.subs) && Object.values(d.subs).some((per) => isObj(per) && Object.keys(per).some((c) => /^(tafel|team|hand|wort)-/.test(c))));
 
+// Atomar schreiben; OneDrive & Virenscanner sperren Dateien kurz → mehrfach versuchen
 export function writeAtomic(file, text) {
   const tmp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, text);
@@ -57,13 +56,19 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
   let settings = {};
   try { settings = readJson(settingsFile); } catch { settings = {}; }
   let dir = settings.lessonsDir || lessonsDir;
+  // Eigener Lektionsordner nicht erreichbar (USB-Stick, Netzlaufwerk fehlt): mit dem Standardordner starten statt gar nicht.
+  // Die Einstellung bleibt – beim nächsten Start mit Laufwerk gilt wieder der eigene Ordner.
+  let dirMissing = '';
+  if (dir !== lessonsDir) { try { fs.mkdirSync(dir, { recursive: true }); fs.readdirSync(dir); } catch { dirMissing = dir; dir = lessonsDir; } }
   const index = new Map(); // id -> { file, meta }
 
   function ensureDir() { fs.mkdirSync(dir, { recursive: true }); }
   function scan() {
     ensureDir();
     index.clear();
-    for (const f of fs.readdirSync(dir)) {
+    // kürzeste Namen zuerst: Bei doppelter Kennung behält „thema.plenum“ die Identität, die Konfliktkopie
+    // („thema-PC.plenum“, „thema (1).plenum“) bekommt neue Kennungen – Stände und Serien bleiben beim Original
+    for (const f of fs.readdirSync(dir).sort((a, b) => a.length - b.length || a.localeCompare(b))) {
       if (!f.toLowerCase().endsWith('.plenum')) continue;
       const file = path.join(dir, f);
       try {
@@ -131,7 +136,9 @@ export function createStore({ lessonsDir, dataDir, samplesDir, appVersion = '' }
 
   const store = {
     get lessonsDir() { return dir; },
-    setLessonsDir(d) { dir = d; settings.lessonsDir = d; store.saveSettings(); scan(); },
+    get lessonsDirMissing() { return dirMissing; },
+    // erst prüfen, dann übernehmen: Bei einem unbrauchbaren Ordner bleibt alles beim alten
+    setLessonsDir(d) { const old = dir; dir = d; try { scan(); } catch (e) { dir = old; scan(); throw e; } dirMissing = ''; settings.lessonsDir = d; store.saveSettings(); },
     list() {
       scan();
       return [...index.values()].map((x) => ({ ...x.meta, lastState: store.latestState(x.meta.id) })).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

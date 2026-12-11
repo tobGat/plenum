@@ -265,7 +265,7 @@ html:not(.js) .story-step{min-height:0;padding:18px 0}
 .wheel-wrap{position:relative;width:min(100%,360px);aspect-ratio:1;margin:0 auto}
 .wheel{width:100%;height:100%;border-radius:50%;border:8px solid #fff;box-shadow:0 30px 60px -30px rgba(15,23,42,.6),0 0 0 1px var(--line);transition:transform 4.2s cubic-bezier(.12,.72,.1,1)}
 .wheel svg{display:block;width:100%;height:100%;border-radius:50%}
-.wheel text{font-family:Lexend,sans-serif;font-weight:600;font-size:15px;fill:#fff}
+.wheel text{font-family:Lexend,sans-serif;font-weight:600;font-size:10.5px;fill:#fff}
 .wheel-pin{position:absolute;left:50%;top:-10px;z-index:2;width:0;height:0;margin-left:-14px;border:14px solid transparent;border-top:26px solid var(--ink);filter:drop-shadow(0 4px 4px rgba(0,0,0,.25))}
 .wheel-hub{position:absolute;left:50%;top:50%;width:92px;height:92px;margin:-46px 0 0 -46px;border:6px solid #fff;border-radius:50%;background:var(--ink);color:#fff;font-family:Lexend,sans-serif;font-weight:700;cursor:pointer;box-shadow:0 10px 24px -8px rgba(15,23,42,.7);transition:transform .15s}
 .wheel-hub:hover{transform:scale(1.06)}

@@ -1,6 +1,8 @@
 // Darstellung: Multiple Choice, Richtig/Falsch, Zuordnen, Reihenfolge, Paare verbinden, Kurzantwort (mit Auswertung) und Arbeitsauftrag
 import { html, raw, md, richLines, fmt, pct } from '../core/dom.js';
 import { ic } from '../core/icons.js';
+// Erklärung als eigenes Element – so findet die Übersetzungshilfe den Text auch hinter „Richtig!“
+const expl = (t) => (t ? html`<span>${t}</span>` : '');
 import { withChart, fb, ring, seg, eRow, OKC, NOCS, srcLine, timerHtml, timerBar, gfxHtml } from '../core/parts.js';
 import { shuffled } from '/shared/types/common.js';
 import { mixed, shortOk, mcRight, mcMulti, mcOk } from '/shared/types/exercises.js';
@@ -35,14 +37,14 @@ export const mc = {
       return withChart(d.chart, c.key, html`<div class="qbox anim">${md(d.question)}</div>${MULTI_TIP}<div class="opts">${d.options.map((o, i) => {
         const on = sel.includes(i), right = d.right.includes(i), cl = done ? (right ? (on ? 'ok' : 'ok miss') : on ? 'no' : '') : on ? 'sel' : '';
         return html`<button class="opt anim ${cl}" style="--i:${i + 1}" ${done ? 'disabled' : ''} data-action="t:toggle" data-i="${i}" aria-pressed="${String(on)}"><span class="bd${on ? ' on' : ''}">${L6[i]}</span><span class="ot">${o}</span>${done && right ? ic('check', 'mk') : done && on ? ic('x', 'mk') : ''}</button>`;
-      })}</div>${done ? fb(all, `${all ? 'Richtig! ' : 'Noch nicht ganz – grün sind die richtigen Antworten. '}${d.explanation || ''}`)
+      })}</div>${done ? fb(all, html`${all ? 'Richtig! ' : 'Noch nicht ganz – grün sind die richtigen Antworten. '}${expl(d.explanation)}`)
         : html`<div class="taprow"><small class="muted">${sel.length ? `${sel.length} gewählt` : 'Wähle alle richtigen Antworten.'}</small><button type="button" class="btn primary big" data-action="t:check" ${sel.length ? '' : 'disabled'}>${ic('check')}Prüfen</button></div>`}`, d.source);
     }
     const st = c.local.mc ?? d.mine, done = st != null;
     return withChart(d.chart, c.key, html`<div class="qbox anim">${md(d.question)}</div><div class="opts">${d.options.map((o, i) => {
       const cl = done ? (i === d.correct ? 'ok' : i === st ? 'no' : '') : '';
       return html`<button class="opt anim ${cl}" style="--i:${i + 1}" ${done ? 'disabled' : ''} data-action="t:pick" data-i="${i}"><span class="bd">${L6[i]}</span><span class="ot">${o}</span>${cl === 'ok' ? ic('check', 'mk') : cl === 'no' ? ic('x', 'mk') : ''}</button>`;
-    })}</div>${done ? fb(st === d.correct, `${st === d.correct ? 'Richtig! ' : 'Leider nicht. '}${d.explanation || ''}`) : ''}`, d.source);
+    })}</div>${done ? fb(st === d.correct, html`${st === d.correct ? 'Richtig! ' : 'Leider nicht. '}${expl(d.explanation)}`) : ''}`, d.source);
   },
   studentActions: {
     pick(el, c) { if ((c.local.mc ?? c.p.data.mine) != null) return; c.local.mc = +el.dataset.i; c.render(); c.submit({ choice: +el.dataset.i }); },
@@ -139,7 +141,7 @@ export const order = {
     if (d.timeline) { // Ereignisse antippen – sie rücken der Reihe nach auf den Zeitstrahl; eine Stelle antippen nimmt sie wieder herunter
       const byI = new Map(d.items.map((it) => [it.i, it.text])), ok = st.seq.filter((x, i) => x === i).length, rest = d.items.filter((it) => !st.seq.includes(it.i));
       const head = html`<div class="qbox anim">${md(d.question)}</div>`;
-      if (st.done) return html`${head}${tline(n, d.dates, (k) => html`<div class="tl-card ${st.seq[k] === k ? 'ok' : 'no'}">${byI.get(st.seq[k])}${st.seq[k] === k ? '' : html`<small>${ic('arrow')}richtig: <b>${byI.get(k)}</b></small>`}</div>`)}${scoreBox(ok, n)}${d.explanation ? fb(ok === n, `${ok === n ? 'Richtig! ' : 'Noch nicht ganz. '}${d.explanation}`) : ''}${srcLine(d.source)}`;
+      if (st.done) return html`${head}${tline(n, d.dates, (k) => html`<div class="tl-card ${st.seq[k] === k ? 'ok' : 'no'}">${byI.get(st.seq[k])}${st.seq[k] === k ? '' : html`<small>${ic('arrow')}richtig: <b>${byI.get(k)}</b></small>`}</div>`)}${scoreBox(ok, n)}${d.explanation ? fb(ok === n, html`${ok === n ? 'Richtig! ' : 'Noch nicht ganz. '}${expl(d.explanation)}`) : ''}${srcLine(d.source)}`;
       return html`${head}<p class="taphint anim">${ic('info')}Tippe die Ereignisse der Reihe nach an – zuerst, was am frühesten war.</p>
         ${tline(n, d.dates, (k) => (st.seq[k] !== undefined ? html`<button type="button" class="tl-card set" data-action="t:slot" data-k="${k}" title="Antippen nimmt den Eintrag wieder herunter">${byI.get(st.seq[k])}</button>` : html`<div class="tl-card empty${k === st.seq.length ? ' next' : ''}"></div>`))}
         <div class="sortpool tl-pool">${rest.map((it, j) => html`<button type="button" class="sortcard tap anim" style="--i:${j}" data-action="t:tap" data-i="${it.i}">${it.text}</button>`)}</div>
@@ -148,7 +150,7 @@ export const order = {
     if (st.done) {
       const byI = new Map(d.items.map((it) => [it.i, it.text])), ok = st.seq.filter((x, i) => x === i).length;
       return html`<div class="qbox anim">${md(d.question)}</div><div class="items">${st.seq.map((x, i) => html`<div class="item anim ${x === i ? 'ok' : 'no'}" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx">${byI.get(x)}</div><span class="imk">${ic(x === i ? 'check' : 'x')}</span>${x === i ? '' : html`<div class="ex">${ic('arrow')}<span>Richtig an dieser Stelle: <b>${byI.get(i)}</b></span></div>`}</div>`)}</div>
-        ${scoreBox(ok, n)}${d.explanation ? fb(ok === n, `${ok === n ? 'Richtig! ' : 'Noch nicht ganz. '}${d.explanation}`) : ''}${srcLine(d.source)}`;
+        ${scoreBox(ok, n)}${d.explanation ? fb(ok === n, html`${ok === n ? 'Richtig! ' : 'Noch nicht ganz. '}${expl(d.explanation)}`) : ''}${srcLine(d.source)}`;
     }
     return html`<div class="qbox anim">${md(d.question)}</div><p class="taphint anim">${ic('info')}Tippe die Einträge der Reihe nach an – zuerst, was am Anfang steht.</p>
       <div class="items">${d.items.map((it, j) => { const pos = st.seq.indexOf(it.i);
@@ -283,7 +285,7 @@ export const short = {
     if (!done) return withChart(d.chart, c.key, html`${q}<form class="card wordform anim" data-action="t:send"><input class="field big" name="t" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Deine Antwort …" aria-label="Deine Antwort">
       <div class="formrow"><small class="muted">Du hast einen Versuch.</small><button class="btn primary">${ic('check')}Prüfen</button></div></form>`, d.source);
     return withChart(d.chart, c.key, html`${q}<div class="item anim ${ok ? 'ok' : 'no'}"><span class="inr">${ic(ok ? 'check' : 'x')}</span><div class="tx">Deine Antwort: <b>${st}</b></div></div>
-      ${fb(ok, html`${ok ? 'Richtig! ' : html`Leider nicht. Richtig ist: <b>${d.answers[0]}</b>. `}${d.explanation || ''}`)}`, d.source);
+      ${fb(ok, html`${ok ? 'Richtig! ' : html`Leider nicht. Richtig ist: <b>${d.answers[0]}</b>. `}${expl(d.explanation)}`)}`, d.source);
   },
   studentActions: {
     send(el, c) {

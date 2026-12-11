@@ -37,6 +37,7 @@ async function boot() {
   async function showEditor(id, keep, fresh = false) {
     const back = keep === true ? fromSeries : null;
     destroy(); setHash(`#/edit/${id}`); kind = 'editor'; fromSeries = back;
+    try { info = await api('/info'); } catch { /* dann mit dem Stand vom Start */ } // läuft gerade eine Präsentation? (ändert sich seit dem Start)
     const { createEditor } = await import('./editor/editor.js');
     view = createEditor({ root, api, socket, info, lessonId: id, onClose: goBack, onPresent: present, seriesId: fromSeries || '', fresh });
   }
@@ -99,6 +100,6 @@ async function boot() {
     if (kind === 'present' && st && st.presenting) view.update(st); // nach Verbindungsabbruch Zustand neu holen
   }));
   // Doppelklick auf eine .plenum-Datei, während Plenum läuft
-  window.plenumApp?.onOpenLesson?.((id) => { toast('Lektion importiert'); if (kind === 'library') showLibrary(); else if (kind !== 'present') showLibrary(); });
+  window.plenumApp?.onOpenLesson?.((id) => { toast(kind === 'library' ? 'Lektion importiert' : 'Lektion importiert – sie liegt in der Bibliothek'); if (kind === 'library') showLibrary(); }); // Editor und offene Dialoge bleiben, wie sie sind
 }
 boot();

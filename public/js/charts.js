@@ -27,7 +27,7 @@ export function svgBar(o){const key=chartKey(o,'b'),prev=CH.prev[key]||{},next={
  o.labels.forEach((l,i)=>{const gx=ml+gw*i+gw/2;
   o.series.forEach((se,j)=>{const v=se.values[i]||0,x=gx-bw*k/2+bw*j+2,w=bw-4,yy=y(v),h=base-yy,id=`${l}|${j}`,p=prev[id],isNew=p===undefined,d=isNew?(i*k+j)*55:0,col=(se.colors&&se.colors[i])||se.color;next[id]=h;
    if(h>0.5)s+=`<path class="br" style="--f:${growFrom(p,h).toFixed(3)};--d:${d}ms" d="${topBar(x,yy,w,h,6)}" fill="${col}"/>`;
-   const ly=yy-8;s+=`<text class="vl${isNew?'':' mv'}" style="--d:${d}ms;--t:${isNew?0:((base-p-8)-ly).toFixed(1)}px" x="${x+w/2}" y="${ly}" text-anchor="middle"${k>1?' font-size="14.5"':''}>${fmt(v)}${o.unit||''}</text>`});
+   const ly=yy-8;s+=`<text class="vl${isNew?'':' mv'}" style="--d:${d}ms;--t:${isNew?0:((base-p-8)-ly).toFixed(1)}px" x="${x+w/2}" y="${ly}" text-anchor="middle"${k>1?' font-size="14.5"':''}>${fmt(v)}${esc(o.unit||'')}</text>`});
   s+=`<text class="cl" x="${gx}" y="${base+25}" text-anchor="middle">${XL.rows[i].map((x,q)=>`<tspan x="${gx}"${q?' dy="20"':''}>${esc(x)}</tspan>`).join('')}<title>${esc(l)}</title></text>`});
  s+=`<line class="bl" x1="${ml}" x2="${W-mr}" y1="${base}" y2="${base}"/>`;
  if(k>1)s+=legend(o.series,ml,H-12);CH.prev[key]=next;return s+'</svg>'}
@@ -52,7 +52,7 @@ export function svgHBar(o){const key=chartKey(o,'h'),prev=CH.prev[key]||{},next=
  o.labels.forEach((l,i)=>{const y0=mt+rowH*i+6;const ls=LB.rows[i],cy=y0+(rowH-12)/2+5;s+=`<text class="cl" x="${ml-12}" y="${ls.length>1?cy-10:cy}" text-anchor="end">${ls.map((x,q)=>`<tspan x="${ml-12}"${q?' dy="20"':''}>${esc(x)}</tspan>`).join('')}<title>${esc(l)}</title></text>`;
   o.series.forEach((se,j)=>{const v=se.values[i]||0,w=Math.max(0,v/xmax*pw),id=`${l}|${j}`,p=prev[id],isNew=p===undefined,d=isNew?(i*k+j)*45:0,col=(se.colors&&se.colors[i])||se.color,yy=y0+bh*j+1;next[id]=w;
    if(w>0.5)s+=`<path class="bh" style="--f:${growFrom(p,w).toFixed(3)};--d:${d}ms" d="${rightBar(ml,yy,w,bh-2,6)}" fill="${col}"/>`;
-   s+=`<text class="vl${isNew?'':' mvx'}" style="--d:${d}ms;--t:${isNew?0:(p-w).toFixed(1)}px" x="${ml+w+8}" y="${yy+(bh-2)/2+6}"${k>1?' font-size="14.5"':''}>${fmt(v)}${o.unit||''}</text>`})});
+   s+=`<text class="vl${isNew?'':' mvx'}" style="--d:${d}ms;--t:${isNew?0:(p-w).toFixed(1)}px" x="${ml+w+8}" y="${yy+(bh-2)/2+6}"${k>1?' font-size="14.5"':''}>${fmt(v)}${esc(o.unit||'')}</text>`})});
  s+=`<line class="bl" x1="${ml}" x2="${ml}" y1="${mt}" y2="${mt+rowH*n}"/>`;
  if(k>1)s+=legend(o.series,ml,H-12);CH.prev[key]=next;return s+'</svg>'}
 

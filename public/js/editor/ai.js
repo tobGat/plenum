@@ -10,7 +10,7 @@ import { TYPES, TYPE_LIST, GROUPS } from '/shared/types/index.js';
 import { normalizeLesson } from '/shared/schema.js';
 import { buildPrompt, buildRevisePrompt, templateJson, DEFAULT_TYPES, NO_FILES_REPLY, parseVideos } from '/shared/prompt.js';
 import { videoInfo } from '/shared/types/content.js';
-import { LANGS, MAX_LANGS, SIMPLE, langCode, langInfo, trStatus, fitI18n } from '/shared/i18n.js';
+import { LANGS, MAX_LANGS, SIMPLE, langCode, langInfo, trStatus, trStrings, fitI18n } from '/shared/i18n.js';
 
 // ---------- Sprachen: Übersetzungen und Einfache Sprache gleich mitliefern lassen ----------
 // codes: angekreuzte Sprachen · other: frei eingegebene Namen, mit Komma getrennt → [{ code, name }]
@@ -29,7 +29,7 @@ const langResult = (L, langs) => {
   const st = trStatus(L);
   return html`<ul class="ailangres">${langs.map((l) => { const x = st.find((s) => s.code === l.code), miss = x ? x.total - x.done : 0;
     return html`<li class="${x && !miss ? 'ok' : 'miss'}">${ic(x && !miss ? 'check' : 'alert')}<span><b>${l.name}:</b> ${!x ? 'fehlt in der Antwort' : miss ? `${x.done} von ${x.total} Texten – ${miss} ${miss === 1 ? 'fehlt' : 'fehlen'}` : `alle ${x.total} Texte`}</span></li>`; })}</ul>
-    ${langs.some((l) => { const x = st.find((s) => s.code === l.code); return !x || x.done < x.total; }) ? html`<p class="muted small">Fehlende Texte holst du im Editor über „Übersetzen“ → „Fehlende ergänzen“ nach.</p>` : ''}
+    ${langs.some((l) => { const x = st.find((s) => s.code === l.code); return !x || x.done < x.total; }) ? html`<p class="muted small">Fehlendes holst du im Editor über „Übersetzen“ nach: „Fehlende ergänzen“ – oder die Sprache dort neu anlegen, wenn sie ganz fehlt.</p>` : ''}
     <p class="muted small">Bitte lies die Fassungen gegen oder lass sie von jemandem prüfen, der die Sprache spricht.</p>`;
 };
 
@@ -117,7 +117,7 @@ const unreadable = (answer) => (answer.includes(NO_FILES_REPLY.slice(0, -1))
 // ---------- Neue Lektion ----------
 // preset: Vorgaben für Thema, Fach und Schulstufe (z. B. aus einer Platzhalter-Karte einer Themenserie)
 // series: Platz des Themas in seiner Themenserie (seriesContext) – der Auftrag nennt dann die anderen Themen, damit sich nichts überschneidet
-const seriesNote = (ctx) => { const before = ctx.topics.filter((t) => t.nr < ctx.index).length, have = ctx.topics.filter((t) => t.lesson && !t.current).length; return `Thema ${ctx.index} von ${ctx.total}${have ? ` · ${have} ${have === 1 ? 'Lektion' : 'Lektionen'} der Serie ${have === 1 ? 'ist' : 'sind'} schon vorhanden` : ''}${before ? '' : ' · erstes Thema'}`; };
+const seriesNote = (ctx) => { const before = ctx.topics.filter((t) => t.row < ctx.row).length, have = ctx.topics.filter((t) => t.lesson && !t.current).length; return `Thema ${ctx.index} von ${ctx.total}${have ? ` · ${have} ${have === 1 ? 'Lektion' : 'Lektionen'} der Serie ${have === 1 ? 'ist' : 'sind'} schon vorhanden` : ''}${before ? '' : ' · erstes Thema'}`; };
 export function showAiCreate({ api, onImported, preset = null, series = null }) {
   let useSeries = !!series;
   const P = { topic: '', subject: '', grade: '', count: 12, countMode: 'exact', countMin: 8, countMax: 15, types: DEFAULT_TYPES, notes: '', handout: true, langs: [], langOther: '', ...loadPrefs(), ...(preset || {}) };
@@ -168,7 +168,7 @@ export function showAiCreate({ api, onImported, preset = null, series = null }) 
         videoText = box.querySelector('#aiVideos').value; videos = parseVideos(videoText);
         if (videoText.trim() && !videos.length) { toast('Bei den Video-Links wurde keine Adresse erkannt – sie muss mit https:// beginnen', 'err'); box.querySelector('#aiVideos').focus(); return; }
         if (!P.topic && !M.on && !videos.length) { toast('Bitte ein Thema angeben, Material ankreuzen oder einen Video-Link eintragen', 'err'); box.querySelector('#aiTopic').focus(); return; }
-        savePrefs(P);
+        savePrefs({ ...P, topic: '', notes: '' }); // gemerkt werden die Einstellungen, nicht Thema und Wünsche der letzten Lektion
         step2();
       },
     });
@@ -271,6 +271,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
       fitI18n(N);
       const got = N.i18n || {}, i18n = { ...(L0.i18n || {}) };
       for (const l of langs) if (got[l.code]) i18n[l.code] = { name: l.name, map: { ...((i18n[l.code] || {}).map || {}), ...got[l.code].map } };
+      for (const l of langs) if (got[l.code]) { const keep = new Set(trStrings(N, l.code)); i18n[l.code].map = Object.fromEntries(Object.entries(i18n[l.code].map).filter(([k]) => keep.has(k))); } // Fassungen zu Texten, die es nicht mehr gibt, fallen weg
       if (Object.keys(i18n).length) N.i18n = i18n; else delete N.i18n;
     } // Farbe und Bild der Karte bleiben
     const d = N ? diffLessons(L0, N) : null;
@@ -278,7 +279,7 @@ export function showAiRevise({ api, lessonId, lesson = null, onApply = null, onI
     const box = overlay(html`<div class="ov-ic">${ic(N ? 'check' : 'alert')}</div><h2>${N ? 'Vergleich vor dem Übernehmen' : 'Die Antwort konnte nicht gelesen werden'}</h2>
       ${d ? html`<div class="dsum"><span class="chip add">${d.added.length} neu</span><span class="chip chg">${d.changed.length} geändert</span><span class="chip rem">${d.removed.length} entfernt</span><span class="chip">${d.same.length} unverändert</span>${d.moved ? html`<span class="chip">Reihenfolge geändert</span>` : ''}${d.meta ? html`<span class="chip">Titel/Abschnitte geändert</span>` : ''}</div>
         ${d.added.length + d.changed.length + d.removed.length ? html`<ul class="dlist">${d.added.map((s) => row(s, 'add'))}${d.changed.map((s) => row(s, 'chg'))}${d.removed.map((s) => row(s, 'rem'))}</ul>` : html`<p class="ov-sub">Keine Folie wurde verändert.</p>`}
-        ${d.removed.length ? html`<p class="muted small">Gespeicherte Ergebnisse zu entfernten oder inhaltlich geänderten Folien passen danach eventuell nicht mehr.</p>` : ''}` : unreadable(answer)}
+        ${d.removed.length || d.changed.length ? html`<p class="muted small">Gespeicherte Ergebnisse zu entfernten oder inhaltlich geänderten Folien passen danach eventuell nicht mehr.</p>` : ''}` : unreadable(answer)}
       ${N && JSON.stringify(N.handout || null) !== JSON.stringify(L0.handout || null) ? html`<p class="ov-sub">${ic('notebook')} Merkblatt für Schüler:innen: <b>${!N.handout ? 'entfernt' : L0.handout ? 'geändert' : `neu (${N.handout.blocks.length} ${N.handout.blocks.length === 1 ? 'Block' : 'Blöcke'})`}</b></p>` : ''}
       ${problemsHtml(r)}
       ${videoMissHtml(missingVideos(N, videos))}

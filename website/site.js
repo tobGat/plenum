@@ -181,7 +181,7 @@
     NAMES.forEach(function (name, i) {
       var a0 = (i / n) * 2 * Math.PI - Math.PI / 2, a1 = ((i + 1) / n) * 2 * Math.PI - Math.PI / 2, mid = ((i + 0.5) / n) * 360 - 90;
       el('path', { d: 'M0 0L' + (100 * Math.cos(a0)).toFixed(2) + ' ' + (100 * Math.sin(a0)).toFixed(2) + 'A100 100 0 0 1 ' + (100 * Math.cos(a1)).toFixed(2) + ' ' + (100 * Math.sin(a1)).toFixed(2) + 'Z', fill: WCOL[i % WCOL.length] }, ws);
-      el('text', { x: 92, y: 4, 'text-anchor': 'end', transform: 'rotate(' + mid.toFixed(2) + ')', style: 'font-size:10.5px' }, ws, name);
+      el('text', { x: 92, y: 4, 'text-anchor': 'end', transform: 'rotate(' + mid.toFixed(2) + ')' }, ws, name);
     });
     $('#wheel-go').addEventListener('click', spin);
   }

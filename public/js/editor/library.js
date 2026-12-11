@@ -6,7 +6,7 @@ import { download } from '../core/api.js';
 import { colorOf, iconGfx } from '../core/parts.js';
 import { LIBRARY, libSvg } from '/shared/graphics.js';
 import { COLORS, COLOR_NAMES, ICON_NAMES } from '/shared/palette.js';
-import { norm, de, byGrade, SORTS, AUTO_COLORS as AUTO, sortLessons, distinct as distinctOf } from './libutil.js';
+import { norm, de, byGrade, SORTS, AUTO_COLORS as AUTO, sortLessons } from './libutil.js';
 import { miniMap } from './seriesmap.js';
 import { stackHtml, openHtml, flyOpen, flyClose } from './libstack.js';
 import { planCardHtml, planOpenHtml, attachPlanDrag } from './libplan.js';
@@ -502,9 +502,9 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       return;
     }
     if (r.bundle) {
-      const ns = (r.series || []).length;
-      overlay(html`<h2>Sicherung importieren</h2><p class="ov-sub">${r.bundle.length} Lektionen${ns ? ` und ${ns} ${ns === 1 ? 'Themenserie' : 'Themenserien'}` : ''} gefunden. Vorhandene Lektionen werden nicht überschrieben (Kopien).</p><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><button class="btn primary" data-action="commitBundle">Importieren</button></div>`);
-      pending = { bundle: r.bundle.map((x) => x.lesson), series: (r.series || []).length ? r.series : null, backup: true };
+      const ns = (r.series || []).length, np = (r.plans || []).length;
+      overlay(html`<h2>Sicherung importieren</h2><p class="ov-sub">${[`${r.bundle.length} ${r.bundle.length === 1 ? 'Lektion' : 'Lektionen'}`, ns ? `${ns} ${ns === 1 ? 'Themenserie' : 'Themenserien'}` : '', np ? `${np} ${np === 1 ? 'Jahresplan' : 'Jahrespläne'}` : ''].filter(Boolean).join(', ')} gefunden. Vorhandene Lektionen werden nicht überschrieben (Kopien).</p><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button><button class="btn primary" data-action="commitBundle">Importieren</button></div>`);
+      pending = { bundle: r.bundle.map((x) => x.lesson), series: (r.series || []).length ? r.series : null, plans: (r.plans || []).length ? r.plans : null, backup: true };
       return;
     }
     pending = { lesson: r.lesson };
@@ -587,13 +587,14 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       overlay(html`<h2>Zu Jahresplan hinzufügen</h2><p class="ov-sub">„${S.title}“ wird hinten an den Jahresplan angehängt. Über „Plan bearbeiten“ lässt sie sich danach verschieben.</p><div class="menu">${plans.map((p) => html`<button class="btn" data-action="toPlanGo" data-id="${S.id}" data-plan="${p.id}">${ic('calendar')}${p.title}</button>`)}<button class="btn" data-action="toPlanGo" data-id="${S.id}" data-plan="">${ic('plus')}Neuer Jahresplan mit dieser Serie</button></div><div class="ov-actions"><button class="btn" data-action="close">Abbrechen</button></div>`); },
     toPlanGo: async (el) => {
       closeOv();
+      await planStop(false); // ein offener Plan wird erst gespeichert – sonst überschriebe seine Arbeitskopie die Änderung gleich wieder
       try {
         if (!el.dataset.plan) { const P = await api('/plans', { method: 'POST', body: { plan: { items: [{ series: el.dataset.id }] } } }); await load(); return planStart(P.id); }
         const P = await api(`/plans/${el.dataset.plan}`); P.items.push({ series: el.dataset.id });
         await api(`/plans/${P.id}`, { method: 'PUT', body: P }); toast(`Liegt jetzt im Jahresplan „${P.title}“`); view.plan = P.id; view.open = ''; saveView(); load();
       } catch (e) { toast(e.message, 'err'); }
     },
-    fromPlan: async (el) => { closeOv(); const p = planOfSeries(el.dataset.id); if (!p) return; try { const P = await api(`/plans/${p.id}`); P.items = P.items.filter((x) => x.series !== el.dataset.id); await api(`/plans/${P.id}`, { method: 'PUT', body: P }); toast('Aus dem Jahresplan genommen'); if (view.open === el.dataset.id) view.open = ''; saveView(); load(); } catch (e) { toast(e.message, 'err'); } },
+    fromPlan: async (el) => { closeOv(); await planStop(false); const p = planOfSeries(el.dataset.id); if (!p) return; try { const P = await api(`/plans/${p.id}`); P.items = P.items.filter((x) => x.series !== el.dataset.id); await api(`/plans/${P.id}`, { method: 'PUT', body: P }); toast('Aus dem Jahresplan genommen'); if (view.open === el.dataset.id) view.open = ''; saveView(); load(); } catch (e) { toast(e.message, 'err'); } },
     // Planungsansicht (seriesedit.js)
     // Eben neu angelegt und nichts verändert: speichern oder verwerfen?
     seDone: async () => {
@@ -685,6 +686,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
       try {
         const body = { lessons: pending.bundle, mode: pending.backup ? 'copy' : 'new' };
         if (pending.series) body.series = pending.series;
+        if (pending.plans) body.plans = pending.plans;
         const done = await api('/import/commit', { method: 'POST', body });
         closeOv(); toast(pending.backup ? 'Sicherung importiert' : 'Themenserie importiert');
         if (pending.series && !pending.backup) { query = ''; view.kind = 'all'; if (done && done.series && done.series[0]) view.open = done.series[0].id; saveView(); } // die importierte Serie gleich aufgefächert zeigen
@@ -702,7 +704,7 @@ export function createLibrary({ root, api, socket, info, onPresent, onEdit, onRe
     fSubject: (el) => { view.subject = el.value; saveView(); render(); },
     fGrade: (el) => { view.grade = el.value; saveView(); render(); },
     fSort: (el) => { view.sort = el.value; saveView(); render(); },
-    importFile: (el) => { const f = el.files && el.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => parseAndPreview(String(rd.result)); rd.readAsText(f); },
+    importFile: (el) => { const f = el.files && el.files[0]; if (!f) return; lastImportText = ''; const rd = new FileReader(); rd.onload = () => parseAndPreview(String(rd.result)); rd.readAsText(f); },
   };
   undel.push(delegate(document.body, 'click', actions), delegate(document.body, 'change', change, 'change'));
   load();

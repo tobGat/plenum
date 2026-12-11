@@ -711,8 +711,12 @@ test('Fernbedienung: Kopplung, Rechte, Trennen', async () => {
   assert.equal(R.pair(o.key).error, 'expired', 'Schlüssel gilt nur einmal');
   o = R.open(); t = REMOTE_TTL + 1; assert.equal(R.pair(o.key).error, 'expired', 'abgelaufen');
   o = R.open(); for (let i = 1; i < REMOTE_TRIES; i++) assert.equal(R.pair('nein').error, 'wrong');
-  assert.equal(R.pair('nein').error, 'locked'); assert.equal(R.pair(o.key).error, 'expired', 'nach der Sperre hilft auch der richtige Schlüssel nicht');
+  assert.equal(R.pair('nein').error, 'locked'); assert.equal(R.pair(o.key).error, 'locked', 'das gesperrte Gerät kommt auch mit dem richtigen Schlüssel nicht mehr hinein');
   assert.ok(R.check(p.secret), 'eine misslungene neue Kopplung trennt das gekoppelte Gerät nicht');
+  assert.equal(R.pair(o.code, 'anderes-geraet').ok, true, 'ein anderes Gerät kann die Kopplung der Lehrkraft nicht ungültig machen');
+  o = R.open(); for (let i = 0; i < 40; i++) R.pair('000000x', `g${i}`);
+  assert.equal(R.pair(o.code, 'neu').error, 'wrong', 'nach vielen Fehlversuchen im Netz gilt der Code nicht mehr');
+  assert.equal(R.pair(o.key, 'neu2').ok, true, '… der Schlüssel aus dem QR-Code schon');
   R.close(); assert.ok(!R.check(p.secret));
 
   // Im Dienst

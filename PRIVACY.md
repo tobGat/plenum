@@ -1,6 +1,6 @@
 # Datenschutzrichtlinie – Plenum
 
-**Stand: 8. Dezember 2026**
+**Stand: 11. Dezember 2026**
 
 Plenum ist eine Unterrichts-App für Lehrkräfte: Folien, Aufgaben, Umfragen, Wortwolken,
 offene Antworten und Quizfragen, bei denen die Klasse mit ihren eigenen Geräten im
@@ -14,7 +14,8 @@ werden – und welche **nicht**.
 - Es gibt **kein Benutzerkonto**, **keinen Cloud-Dienst**, **keine Telemetrie**, **kein
   Tracking** und **keine Werbung**.
 - Ins Internet geht nur, was die Lehrkraft ausdrücklich nutzt: ein verlinktes Video, die
-  Bildsuche oder eine Website-Folie (siehe „Verbindungen ins Internet“).
+  Bildsuche oder eine Website-Folie. Am Mac prüft der Starter beim Start zusätzlich bei GitHub,
+  ob es eine neue Version gibt (siehe „Verbindungen ins Internet“).
 - Der Anbieter erhält **keine** Daten von Lehrkräften oder Schüler:innen.
 
 ## Verantwortlicher
@@ -33,8 +34,9 @@ verantwortlich.
    Eigene Bilder auf Folien werden verkleinert in diese Datei eingebettet; die Geräte der
    Klasse erhalten sie nur, solange die Lektion präsentiert wird.
 2. **Antworten der Klasse** – Stimmen bei Umfragen, Skalenwerte, Begriffe für die
-   Wortwolke, offene Antworten (Freitext), Lösungen von Aufgaben und Quizantworten mit
-   Punkten. Sie werden während der Präsentation verarbeitet und als **„Stand“** auf dem
+   Wortwolke, offene Antworten und Fragen der Klasse (Freitext), Rangfolgen, im Diagramm-Labor
+   abgegebene Diagramme mit Schlagzeile (einzeln gezeigt, aber ohne Namen), Lösungen von
+   Aufgaben und Quizantworten mit Punkten. Sie werden während der Präsentation verarbeitet und als **„Stand“** auf dem
    Computer der Lehrkraft gespeichert (automatisch und auf Wunsch unter einem Namen), damit
    eine Stunde später fortgesetzt werden kann. Stände enthalten keine Namen und keine
    Spitznamen. Exportiert die Lehrkraft Folien „mit Ergebnissen“ als PDF, enthält diese
@@ -47,7 +49,7 @@ verantwortlich.
    Antworten nach dem Neuladen der Seite zugeordnet. Die Kennung enthält **keinen Namen**
    und keine Gerätedaten.
 4. **Spitznamen und Auswertung je Spitzname** – enthält eine Lektion Aufgaben mit richtig
-   oder falsch (Multiple Choice, Richtig/Falsch, Zuordnen, Lückentext) oder Quizfragen,
+   oder falsch (z. B. Multiple Choice, Richtig/Falsch, Zuordnen, Lückentext, Rätsel) oder Quizfragen,
    wählen die Schüler:innen beim Beitreten selbst einen Spitznamen (2–16 Zeichen, mit
    Wortfilter; die Lehrkraft kann ihn ändern oder entfernen). Die Seite bittet darum, nicht
    den vollen Namen zu verwenden. Der Spitzname erscheint in der Rangliste des Quiz. Die
@@ -90,8 +92,8 @@ gespeichert**.
   Netzwerk könnten Dritte den Datenverkehr grundsätzlich mitlesen. Empfehlung: ein
   geschütztes Schul-WLAN oder einen Hotspot mit Passwort verwenden und in offenen
   Antworten keine sensiblen persönlichen Daten erfragen.
-- Die Geräte der Klasse erhalten **nur die gerade gezeigte Folie** – nicht die ganze
-  Lektion und bei Quizfragen keine Lösung vor der Auflösung.
+- Die Geräte der Klasse erhalten **den Inhalt nur der gerade gezeigten Folie**, dazu die Überschriften
+  der Folien als Gliederung – nicht die ganze Lektion und bei Quizfragen keine Lösung vor der Auflösung.
 - Der Lehrkraft-Bereich (Bearbeiten, Präsentieren, Auswertungen) ist **nur am Computer der
   Lehrkraft** erreichbar und durch einen bei jedem Programmstart neu erzeugten, zufälligen
   Schlüssel geschützt.
@@ -113,7 +115,7 @@ ein oder schreibt einen Link in einen Text. Ausnahmen:
   den **Suchbegriff** an *Wikimedia Commons* (Wikimedia Foundation) bzw. *Openverse*
   (WordPress Foundation) und lädt Vorschaubilder und das gewählte Bild von dort bzw. von der
   Quelle, die Openverse nennt (z. B. Flickr). Dabei werden – wie bei jedem Abruf im Internet –
-  die IP-Adresse des Computers und eine neutrale Programmkennung („Plenum“) übertragen, sonst
+  die IP-Adresse des Computers und eine neutrale Programmkennung („Plenum“ mit Versionsnummer) übertragen, sonst
   nichts: keine Lektion, keine Namen, keine Antworten. Das Bild wird verkleinert in die
   Lektion eingebettet; die Geräte der Klasse bekommen es vom Computer der Lehrkraft. Vor der
   ersten Suche weist Plenum darauf hin; in den Einstellungen lässt sich die Bildsuche

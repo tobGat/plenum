@@ -38,7 +38,7 @@ Die Schüler:innen öffnen einen kurzen Link oder scannen den QR-Code – ohne A
 
 DU BEHÄLTST DIE FÜHRUNG
 • Alle Geräte zeigen die Folie, die gerade dran ist – oder die Klasse arbeitet im eigenen Tempo
-• Folien ohne Aufgabe bleiben auf Wunsch nur am Beamer: Am Gerät steht „Schau nach vorne“
+• Folien ohne Aufgabe bleiben am Beamer: Am Gerät steht „Schau nach vorne“ – auf Wunsch erscheinen sie auch auf den Geräten
 • Offene Antworten und Wortwolken mit Freigabe und Wortfilter
 • Moderationsfenster am Laptop, während der Beamer die Folie zeigt
 • Ergebnisse als „Stand“ speichern und in der nächsten Stunde weitermachen – auch pro Klasse
@@ -56,7 +56,7 @@ ORDNUNG IN DER BIBLIOTHEK
 Lektionen nach Fach und Schulstufe filtern und sortieren, duplizieren, als .plenum-Datei weitergeben und per Doppelklick öffnen. Eine Beispiellektion mit echten Daten aus Österreich ist dabei.
 
 DATENSCHUTZ
-Kein Konto, keine Cloud, keine Werbung, kein Tracking. Alle Daten bleiben auf deinem Computer und im lokalen Netz. Ins Internet geht nur, was du ausdrücklich nutzt: Ein verlinktes Video (z. B. von YouTube) lädt dein Computer nach deinem Klick von dessen Anbieter. Die Bildsuche sendet deinen Suchbegriff an Wikimedia Commons bzw. Openverse. Und nur über eine Website-Folie oder einen Link, den du selbst in einen Text schreibst, öffnen die Geräte der Klasse eine Seite im Internet – sonst laden sie nichts von dort. Die Klasse braucht keine Namen – Spitznamen für das Quiz vergibt Plenum automatisch.
+Kein Konto, keine Cloud, keine Werbung, kein Tracking. Alle Daten bleiben auf deinem Computer und im lokalen Netz. Ins Internet geht nur, was du ausdrücklich nutzt: Ein verlinktes Video (z. B. von YouTube) lädt dein Computer nach deinem Klick von dessen Anbieter. Die Bildsuche sendet deinen Suchbegriff an Wikimedia Commons bzw. Openverse. Und nur über eine Website-Folie oder einen Link, den du selbst in einen Text schreibst, öffnen die Geräte der Klasse eine Seite im Internet – sonst laden sie nichts von dort. Die Klasse braucht keine echten Namen – bei Aufgaben und Quiz wählen die Kinder selbst einen Spitznamen.
 
 Plenum ist kostenlos und freie Software (GPL 3.0 oder später). Der Quellcode ist öffentlich: https://github.com/tobGat/plenum
 
@@ -64,22 +64,21 @@ Plenum ist kostenlos und freie Software (GPL 3.0 oder später). Der Quellcode is
 
 ## Neuerungen in dieser Version
 
-Version 1.15.0
+Version 1.16.0
 
-Übersetzungshilfe für Kinder, die Deutsch erst lernen
-- Im Editor lässt du die Texte einer Lektion vorab in weitere Sprachen übersetzen – über einen KI-Chat deiner Wahl (Auftrag kopieren, Antwort einfügen).
-- In der Stunde wählt das Kind am eigenen Gerät seine Sprache; die Übersetzung steht dann klein unter dem deutschen Text. Die Geräte brauchen dafür kein Internet.
-- Lösungswörter und der Beamer bleiben deutsch.
+Einfache Sprache
+- Neben den Übersetzungen gibt es jetzt eine Fassung in Einfacher Sprache: kurze, klare deutsche Sätze, Inhalt und Aufgabe bleiben gleich.
+- Das Kind wählt sie am eigenen Gerät; der einfache Text ersetzt dort den ursprünglichen. Das hilft auch Kindern, denen das Lesen schwerfällt.
 
-Diagramm-Labor zum Mitmachen
-- Die Klasse stellt das Diagramm jetzt am eigenen Gerät ein (y-Achse, Zeitraum, Werte weglassen, Farbe, Form), gibt ihm eine Schlagzeile und gibt es ab.
-- Am Beamer erscheinen die Abgaben anonym als Galerie. Antippen zeigt ein Diagramm groß – mit den verwendeten Tricks und dem Vergleich „tatsächliche Veränderung“ und „so wirkt es“.
-- Zwei Abgaben lassen sich nebeneinander vergleichen, einzelne ausblenden oder zum Weiterdrehen ins eigene Labor übernehmen.
-- Je Folie einstellbar: 1 bis 4 Diagramme pro Kind, zum Beispiel „einmal dramatisch, einmal beruhigend“.
-- Auf Wunsch bleibt das Labor wie bisher nur am Beamer.
+Sprachen gleich mit der Lektion
+- Bei „Mit KI erstellen“ und „Mit KI überarbeiten“ kreuzt du unter „Sprachen für die Klasse“ Übersetzungen und Einfache Sprache an – der KI-Chat liefert sie mit der Lektion mit.
+- Nach dem Einfügen der Antwort siehst du je Sprache, wie viele Texte mitgekommen sind. Fehlendes ergänzt du wie bisher im Editor über „Übersetzen“.
+- Beim Überarbeiten bleiben vorhandene Übersetzungen erhalten.
 
-Außerdem
-- Plenum gibt es jetzt auch für Mac und Linux (Anleitungen auf plenum.schulapps.at).
+Mitlesen am eigenen Gerät
+- Kinder, die eine Sprache oder Einfache Sprache gewählt haben, sehen jetzt auch Folien ohne Aufgabe (z. B. Titel und Infotexte) am eigenen Gerät – statt „Schau nach vorne“.
+
+Wie bisher: Plenum sendet dabei nichts ins Internet, die Geräte der Klasse brauchen für die Übersetzungen kein Internet, Lösungswörter und der Beamer bleiben deutsch.
 
 ---
 
@@ -88,7 +87,7 @@ Außerdem
 1. Führt Schritt für Schritt durch die Stunde: Einstieg, Erarbeitung, Sicherung, Abschluss
 2. Beitritt per Link oder QR-Code – ohne App, Konto oder Namen
 3. Läuft im Browser der Laptops und Tablets der Klasse – sie brauchen kein Internet
-4. Live-Umfragen mit animierten Diagrammen, Vergleichswerten und Frage-Experiment
+4. Live-Umfragen mit animierten Diagrammen, Vergleichswerten und Frage-Experiment, Diagramm-Labor mit Abgaben der Klasse
 5. Wortwolke, Skala und offene Antworten mit Freigabe und Wortfilter
 6. Quiz mit Countdown, Punkten und Rangliste
 7. Aufgaben mit sofortiger Rückmeldung: Multiple Choice, Richtig/Falsch, Zuordnen
@@ -104,6 +103,7 @@ Außerdem
 17. Videos am Beamer und Websites wie Scratch auf den Geräten der Klasse – jeweils mit Arbeitsaufträgen
 18. Tafelmodus für Klassen ohne Geräte: Aufgaben am Smartboard lösen, Glücksrad, Handzeichen zählen, Quiz in Teams
 19. Keine Cloud, kein Konto, keine Werbung, kein Tracking
+20. Übersetzungen und Einfache Sprache am Gerät des Kindes – für Kinder, die Deutsch erst lernen
 
 ---
 

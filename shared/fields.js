@@ -114,10 +114,10 @@ export function describeField(f) {
     case 'int': return `Ganzzahl ${f.min ?? ''}–${f.max ?? ''}${opt}`;
     case 'bool': return `true/false${opt}`;
     case 'select': return f.options.length > 12 && f.options[0].value === '' ? `Symbolname wie bei „icon“ oben oder weglassen${opt}` : `einer von: ${f.options.filter((o) => o.value !== '').map((o) => JSON.stringify(o.value)).join(', ')}${f.options[0].value === '' ? ' (oder weglassen)' : ''}${opt}`;
-    case 'strlist': return `Liste von Texten, ${f.min || 0}–${f.max || 'n'} Einträge${opt}`;
+    case 'strlist': return `Liste von Texten, ${f.min || 0}–${f.max || 'n'} Einträge${f.itemMax ? `, je max. ${f.itemMax} Zeichen` : ''}${opt}`;
     case 'objlist': return `Liste (${f.min || 0}–${f.max || 'n'}) von Objekten {${f.fields.map((x) => `${x.key}: ${describeField(x)}`).join('; ')}}${opt}`;
-    case 'choices': return `Liste (${f.min}–${f.max}) von {"text": Text, "correct": true/false}${f.correct === 'one' ? ', genau eine richtig' : f.correct === 'any' ? ', mindestens eine richtig (mehrere möglich)' : ''}${opt}`;
-    case 'chart': return `Diagramm {"type": "bar"|"hbar"|"pie"|"line", "title", "labels": [...], "series": [{"name", "values": [Zahlen]}], "unit", "source"}${opt}`;
+    case 'choices': return `Liste (${f.min}–${f.max}) von {"text": Text${f.itemMax ? ` (max. ${f.itemMax} Zeichen)` : ''}, "correct": true/false}${f.correct === 'one' ? ', genau eine richtig' : f.correct === 'any' ? ', mindestens eine richtig (mehrere möglich)' : ''}${opt}`;
+    case 'chart': return `Diagramm {"type": "bar"|"hbar"|"pie"|"line", "title", "labels": [höchstens 12], "series": [höchstens 3 × {"name", "values": [Zahlen]}], "unit" (max. 8 Zeichen), "source"}${opt}`;
     case 'numlist': return `Liste von Zahlen${opt}`;
     case 'pins': return `Liste (${f.min}–${f.max}) von {"text": Begriff} – die Position im Bild setzt die Lehrkraft im Editor${opt}`;
     default: return f.kind;

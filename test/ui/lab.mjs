@@ -220,7 +220,7 @@ async function main() {
     }
   }
   const tW = Date.now();
-  await waitFor(host, `/Abgaben \\(50\\)/.test(document.querySelector('.labtabs').textContent) && document.querySelectorAll('.labtile').length === 15 && /Seite 1 von 4/.test((document.querySelector('.labpager')||{}).textContent)`, 6000, '50 Abgaben in vier Seiten');
+  await waitFor(host, `/Abgaben \\(50\\)/.test(document.querySelector('.labtabs').textContent) && document.querySelectorAll('.labtile').length === 10 && /Seite 1 von 5/.test((document.querySelector('.labpager')||{}).textContent)`, 6000, '50 Abgaben in fünf Seiten');
   console.log(`  Beamer zeigt 50 Abgaben nach ${Date.now() - tW} ms`); await sleep(900);
   const wall = await js(host, `(()=>{const m=document.getElementById('content'), ts=[...document.querySelectorAll('.labtile')], r=(e)=>e.getBoundingClientRect(), ws=r(document.querySelector('.labwall'));
     return { over: m.scrollHeight-m.clientHeight, overX: m.scrollWidth-m.clientWidth, minW: Math.min(...ts.map(t=>r(t).width)), minChart: Math.min(...ts.map(t=>r(t.querySelector('.labchart')).height)), head: Math.min(...ts.map(t=>parseFloat(getComputedStyle(t.querySelector('.labhead')).fontSize)*(r(t).width/t.offsetWidth))), bottom: Math.max(...ts.map(t=>r(t).bottom)) - r(m).bottom, rows: new Set(ts.map(t=>Math.round(r(t).top))).size, cls: document.querySelector('.labwall').className, cut: ts.filter(t=>r(t).right > ws.right + 1).length }; })()`);
@@ -229,9 +229,9 @@ async function main() {
   check(wall.minChart >= 60 && wall.minW >= 110, `Kacheln mit 50 Abgaben zu klein: ${JSON.stringify(wall)}`);
   check(wall.head >= 11.5, `Schlagzeilen mit 50 Abgaben zu klein (${wall.head}px)`);
   await shot(host, 'l11-klasse-50');
-  for (const p of [2, 3, 4]) await mustClick(host, '.labpager [data-d="1"]', `Seite ${p}`); await sleep(300);
+  for (const p of [2, 3, 4, 5]) await mustClick(host, '.labpager [data-d="1"]', `Seite ${p}`); await sleep(300);
   const last = await js(host, `({ n: document.querySelectorAll('.labtile').length, first: document.querySelector('.labtile .labno').textContent, next: document.querySelector('.labpager [data-d="1"]').disabled, over: (()=>{const m=document.getElementById('content'); return m.scrollHeight-m.clientHeight;})() })`);
-  check(last.n === 5 && last.first === '46' && last.next && last.over <= 2, `Letzte Seite: ${JSON.stringify(last)}`);
+  check(last.n === 10 && last.first === '41' && last.next && last.over <= 2, `Letzte Seite: ${JSON.stringify(last)}`);
   await shot(host, 'l11b-klasse-seite4');
   await mustClick(host, '.labtile', 'Kachel 46 groß');
   await waitFor(host, `document.querySelector('.labbig') && /von 50/.test(document.querySelector('.labnav span').textContent)`, 3000, 'große Ansicht aus 50');

@@ -194,6 +194,8 @@ export const gap = {
     F.chart, F.source, F.notes],
   sample: { type: 'gap', title: 'Lücken füllen', tip: 'Lies zuerst den ganzen Text.', text: 'Das Wasser [[verdunstet]]. Es bilden sich [[Wolken]]. Dann fällt [[Regen|Niederschlag]].', extra: ['Schnee'] },
   repair(s, r, p) {
+    // leere Lücken ([[ ]]) entfernen: Sie hätten keine Lösung und brächten die Zählung der Lücken durcheinander
+    if (/\[\[[\s|]*\]\]/.test(s.text)) { s.text = s.text.replace(/\[\[[\s|]*\]\]/g, '').replace(/ {2,}/g, ' '); r.note(`${p}: leere Lücke entfernt`); }
     if (!gapAlts(s.text).length) r.error(`${p}: Lückentext ohne [[Lücken]]`);
     if (gapAlts(s.text).length > 14) r.note(`${p}: sehr viele Lücken – eventuell unübersichtlich`);
   },
@@ -246,7 +248,7 @@ export const lab = {
     { key: 'devices', kind: 'bool', label: 'Die Klasse stellt das Diagramm am eigenen Gerät ein und gibt es ab (aus: nur am Beamer)', default: true },
     F.source, F.notes],
   sample: { type: 'lab', title: 'Manipulations-Labor', chart: { type: 'bar', title: 'Besucherzahlen', labels: ['2021', '2022', '2023', '2024'], series: [{ name: 'Besuche', values: [410, 432, 425, 447] }], source: 'Beispieldaten (fiktiv)' }, task: 'Stelle das Diagramm so ein, dass der Anstieg dramatisch wirkt – und erfinde eine passende Schlagzeile.', devices: true },
-  repair(s, r, p) { if (!s.chart) r.error(`${p}: Labor braucht ein Diagramm`); else { s.chart.type = 'bar'; s.chart.series = s.chart.series.slice(0, 1); } },
+  repair(s, r, p) { if (!s.chart) r.error(`${p}: Labor braucht ein Diagramm`); else if (!Array.isArray(s.chart.labels) || s.chart.labels.length < 2) r.error(`${p}: Labor braucht ein Diagramm mit mindestens zwei Werten`); else { s.chart.type = 'bar'; s.chart.series = s.chart.series.slice(0, 1); } },
   // Die Geräte bekommen die Daten des Diagramms nur, wenn die Klasse selbst einstellt
   toStudent(s, ctx) {
     if (s.devices === false || !s.chart) return { title: s.title, task: s.task };
@@ -261,7 +263,7 @@ export const lab = {
     if (!L) return null;
     const n = labCount(s), prev = labList(ctx.prev), slot = Number.isInteger(d.slot) && d.slot >= 0 && d.slot < n ? d.slot : 0, old = prev[slot];
     const list = Array.from({ length: n }, (_, i) => prev[i] || null);
-    list[slot] = { id: (old && old.id) || ctx.newId(), L, head: String(d.head ?? '').replace(/\s+/g, ' ').trim().slice(0, LAB_HEAD_MAX), at: (old && old.at) || ctx.now };
+    list[slot] = { id: (old && old.id) || ctx.newId(), L, head: (typeof d.head === 'string' ? d.head : '').replace(/\s+/g, ' ').trim().slice(0, LAB_HEAD_MAX), at: (old && old.at) || ctx.now };
     return list;
   },
   // Vorne: alle Abgaben in der Reihenfolge des ersten Abgebens. Beanstandete Schlagzeilen warten auf die Freigabe.

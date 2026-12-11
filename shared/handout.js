@@ -32,16 +32,17 @@ function graphicOf(g, media) {
   return out;
 }
 // Folienverweis einer KI-Antwort: Nummer (ab 1), ID oder Titel → ID der Folie
-function slideRef(v, slides) {
+// byNumber: Folien in der Zählung der Antwort (übersprungene Folien = Lücke), damit Nummern nicht verrutschen
+function slideRef(v, slides, byNumber) {
   if (v == null || v === '') return '';
-  if (typeof v === 'number' || /^\d{1,3}$/.test(String(v).trim())) { const s = slides[+v - 1]; return s ? s.id : ''; }
+  if (typeof v === 'number' || /^\d{1,3}$/.test(String(v).trim())) { const s = (byNumber || slides)[+v - 1]; return s ? s.id : ''; }
   const t = String(v).trim(), low = t.toLowerCase();
   const s = slides.find((x) => x.id === t) || slides.find((x) => str(x.title).trim().toLowerCase() === low);
   return s ? s.id : '';
 }
 
 // Prüfen und aufräumen. Liefert das Merkblatt oder null (kein Inhalt). r.note(…) für Hinweise beim Import (optional).
-export function normHandout(input, { media = {}, slides = [], r = null } = {}) {
+export function normHandout(input, { media = {}, slides = [], byNumber = null, r = null } = {}) {
   let h = input;
   if (Array.isArray(h)) h = { blocks: h };
   if (!isObj(h)) return null;
@@ -57,7 +58,7 @@ export function normHandout(input, { media = {}, slides = [], r = null } = {}) {
     if (!kind) kind = items0.length ? (items0.some(isObj) ? 'terms' : 'list') : 'text';
     const blk = { kind }, heading = one(b.heading ?? b.ueberschrift ?? b['überschrift'] ?? b.titel ?? b.title, 80);
     if (heading) blk.heading = heading;
-    const slide = slideRef(b.slide ?? b.folie, slides);
+    const slide = slideRef(b.slide ?? b.folie, slides, byNumber);
     if (slide) blk.slide = slide;
     const g = graphicOf(b.graphic ?? b.grafik ?? b.bild, media);
     if (g) blk.graphic = g;

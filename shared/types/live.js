@@ -192,7 +192,7 @@ export const open = {
     { key: 'approval', kind: 'bool', label: 'Antworten erst nach Freigabe zeigen', default: true },
     F.discussion, F.notes],
   sample: { type: 'open', title: 'Deine Idee', question: 'Wie könnte unsere Schule Wasser sparen?', maxLength: 200, maxAnswers: 2, approval: true },
-  toStudent: (s, ctx) => ({ title: s.title, question: s.question, maxLength: s.maxLength, maxAnswers: s.maxAnswers, mine: (ctx.mine || []).map((a) => a.text) }),
+  toStudent: (s, ctx) => ({ title: s.title, question: s.question, maxLength: s.maxLength, maxAnswers: s.maxAnswers, mine: ctx.mine && ctx.mine.length ? ctx.mine.map((a) => a.text) : null }), // null = noch nichts abgegeben (so erkennt das Gerät ein Zurücksetzen)
   accept(s, d, ctx) {
     const text = str(d && d.text).replace(/\s+/g, ' ').trim().slice(0, s.maxLength);
     if (!text) return null;

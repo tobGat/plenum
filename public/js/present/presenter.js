@@ -3,7 +3,7 @@ import { html, raw, esc, delegate, fmt, toast, whenStr, copyText } from '../core
 import { ic, logo } from '../core/icons.js';
 import { fit, autoFit } from '../core/fit.js';
 import { overlay, closeOv, ask, ovOpen } from '../core/overlay.js';
-import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, themeCols, withGraphic, awayBadge, lockBadge, stampTimer, tickTimers } from '../core/parts.js';
+import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, themeCols, withGraphic, awayBadge, lockBadge, stampTimer, tickTimers, timerBar } from '../core/parts.js';
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
 import { TYPES, SELF_TYPES, CHECK_TYPES } from '/shared/types/index.js';
@@ -80,7 +80,8 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   function boardCtx(s) {
     const i = S.lesson.slides.indexOf(s), sec = secOf(s), def = TYPES[s.type];
     const data = def.toStudent ? def.toStudent(s, { cid: 'tafel-0', group: 'a', mine: undefined, now: Date.now() }) : { title: s.title };
-    const p = { id: s.id, type: s.type, index: i, total: S.lesson.slides.length, hostIndex: i, sync: true, section: { name: sec.name, color: sec.color, icon: sec.icon }, theme: S.lesson.theme || 'standard', data };
+    const p = { id: s.id, type: s.type, index: i, total: S.lesson.slides.length, hostIndex: i, sync: true, section: { name: sec.name, color: sec.color, icon: sec.icon }, theme: S.lesson.theme || 'standard', data,
+      graphic: s.graphic ? { ...s.graphic, src: s.graphic.src.startsWith('media:') ? `/media/${S.lesson.id}/${s.graphic.src.slice(6)}` : s.graphic.src } : null }; // „Bild beschriften“ braucht das Bild auch an der Tafel
     const sess = boardSession();
     return { p, s, log: (task, answer, right) => logBoard({ no: i + 1, slide: s.title, kind: def.label, task, answer, right }), wheel: !!(sess && sess.students.length), sec: secCol(sec), local: blocal[s.id] || (blocal[s.id] = {}), key: 'c', canChange: true, board: true, next: S.lesson.slides[i + 1], render: () => renderBody(false),
       submit: (d) => new Promise((res) => socket.emit('host:boardAnswer', { slideId: s.id, data: d }, (r) => res(r || { ok: false }))) };
@@ -140,7 +141,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   }
 
   function statsStrip(s) {
-    const own = SELF.includes(s.type) || ['task', 'gap', 'scale', 'wordcloud', 'open', 'rank', 'ask'].includes(s.type);
+    const own = SELF.includes(s.type) || ['task', 'gap', 'scale', 'wordcloud', 'open', 'rank', 'ask'].includes(s.type) || (s.type === 'lab' && s.devices !== false && !isBoard());
     // Tafelmodus: bei jeder Aufgabe das Glücksrad und wer gerade dran ist; keine Zählung „n von m Geräten“
     if (isBoard()) {
       if (!TYPES[s.type].accept) return '';
@@ -150,7 +151,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     }
     if (!own) return '';
     const a = S.aggs[s.id] || {}, done = a.done || 0, p = prefs[s.id] || {};
-    return html`<div class="stats" id="stats"><div class="stat">${ring(S.online ? done / S.online : 0, `pr:${s.id}`, 42)}<div><b>${done}</b> von ${S.online}<small>${s.type === 'task' ? 'fertig' : s.type === 'gap' ? 'haben alle Lücken richtig' : s.type === 'puzzle' ? 'haben alles gefunden' : SELF.includes(s.type) ? 'fertig' : 'haben geantwortet'}</small></div></div>
+    return html`<div class="stats" id="stats"><div class="stat">${ring(S.online ? done / S.online : 0, `pr:${s.id}`, 42)}<div><b>${done}</b> von ${S.online}<small>${s.type === 'task' ? 'fertig' : s.type === 'gap' ? 'haben alle Lücken richtig' : s.type === 'puzzle' ? 'haben alles gefunden' : SELF.includes(s.type) ? 'fertig' : s.type === 'lab' ? 'haben abgegeben' : 'haben geantwortet'}</small></div></div>
       ${SELF.includes(s.type) && a.total ? html`<div class="stat plain"><div><span class="big">${fmt((a.ok / a.total) * 100)} %</span><small>im Schnitt richtig</small></div></div>` : ''}
       <div class="stat-actions">${SELF.includes(s.type) ? html`<button class="btn${p.eval ? ' primary' : ''}" data-action="eval">${ic(p.eval ? 'arrowl' : 'bars')}${p.eval ? 'Zurück zur Aufgabe' : 'Auswertung zeigen'}</button>` : ''}<button class="btn" data-action="reset">${ic('refresh')}Zurücksetzen</button></div></div>`;
   }
@@ -164,7 +165,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     const changed = (S.changed || []).includes(s.id);
     let body;
     const board = isBoard();
-    try { if (board && BOARD_TASKS.includes(s.type)) { const bc = boardCtx(s); body = html`<div class="boardtask">${boardView(s) ? boardView(s).view(s, bc) : R.student(bc.p.data, bc)}</div>`; } else if (board && s.type === 'scale' && !(prefs[s.id] || {}).bresult) body = boardInput(s); // Skala: erst zählen (eine Aussage nach der anderen), dann die Auswertung
+    try { if (board && BOARD_TASKS.includes(s.type)) { const bc = boardCtx(s); body = html`${s.type === 'task' ? timerBar(s, ctxFor(s)) : ''}<div class="boardtask">${boardView(s) ? boardView(s).view(s, bc) : R.student(bc.p.data, bc)}</div>`; } else if (board && s.type === 'scale' && !(prefs[s.id] || {}).bresult) body = boardInput(s); // Skala: erst zählen (eine Aussage nach der anderen), dann die Auswertung
       else body = html`${R.host(s, ctxFor(s))}${board ? boardInput(s) : ''}`; } catch (e) { console.error(e); body = html`<div class="warn">${ic('alert')}<span>Diese Folie konnte nicht angezeigt werden. Bitte im Editor prüfen.</span></div>`; }
     content.classList.toggle('enter', fresh);
     const head = s.type === 'title' ? '' : shead(s.title, secCol(sec));
@@ -416,8 +417,8 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   // ---------- Live-Ereignisse ----------
   const on = (ev, fn) => { socket.on(ev, fn); return () => socket.off(ev, fn); };
   const offs = [
-    on('agg', (d) => { if (!S) return; S.aggs[d.slideId] = stampTimer(d.data); if (d.slideId === S.slideId) refresh(); }),
-    on('online', (n) => { if (!S) return; S.online = n; renderRoom(); const s = cur(); if (TYPES[s.type].live) refresh(); }),
+    on('agg', (d) => { if (!S) return; S.aggs[d.slideId] = stampTimer(d.data); if (d.data && typeof d.data.remainingMs === 'number') d.data.endsAt = Date.now() + d.data.remainingMs; /* Quiz: Ende fest merken, damit ein Neuzeichnen den Countdown nicht zurückstellt */ if (d.slideId === S.slideId) refresh(); }),
+    on('online', (n) => { if (!S) return; S.online = n; renderRoom(); const s = cur(); if (TYPES[s.type].live && !S.board) refresh(); }), // an der Tafel gibt es keine Geräte – Neuzeichnen würde dort nur Getipptes löschen
     on('away', (n) => { if (S && S.away !== n) { S.away = n; renderRoom(); } }),
     on('locked', (d) => { if (S && d.slideId === S.slideId && S.locked !== d.n) { S.locked = d.n; renderRoom(); } }),
     on('players', (p) => { if (S) S.players = p; }),

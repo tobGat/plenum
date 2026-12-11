@@ -102,7 +102,7 @@ export function toRows(cards, links, byPos = false) {
   const rows = [];
   if (byPos) rowsOf(cards).forEach((r) => { rows.push(r.slice(0, 2)); r.slice(2).forEach((c) => rows.push([c])); });
   else {
-    const order = orderedCards({ cards, links }), pre = {};
+    const order = orderedCards({ cards, links }), pre = Object.create(null);
     links.forEach((l) => { (pre[l.to] || (pre[l.to] = new Set())).add(l.from); });
     const linked = (a, b) => links.some((l) => (l.from === a.id && l.to === b.id) || (l.from === b.id && l.to === a.id));
     const share = (a, b) => !!pre[a.id] && !!pre[b.id] && [...pre[a.id]].some((x) => pre[b.id].has(x));

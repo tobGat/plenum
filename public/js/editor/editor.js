@@ -142,6 +142,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
     if (again) { again = false; return save(); }
     setSave();
   }
+  window.plenumFlush = flush; // das Hauptfenster wartet beim Schließen darauf (main.js)
   async function flush() {
     clearTimeout(saveTimer);
     for (let i = 0; i < 100 && saving; i++) await sleep(50);
@@ -231,7 +232,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
         <span class="en">${i + 1}</span><span class="eic" title="${def.label}">${ic(def.icon)}</span><span class="et">${s.title || def.label}</span>
         ${todo ? html`<span class="etodo" title="${todo}">${ic('alert')}offen</span>` : ''}
         ${ck && ck.errors.length ? html`<span class="ewarn" title="${ck.errors.map(stripPrefix).join(' · ')}">${ic('alert')}</span>` : ''}
-        ${on ? html`<span class="emove"><button class="ib" data-action="up" title="Nach oben" aria-label="Folie nach oben" ${i === 0 && L.sections.indexOf(sec) === 0 ? 'disabled' : ''}>${ic('up')}</button><button class="ib" data-action="down" title="Nach unten" aria-label="Folie nach unten" ${i === L.slides.length - 1 ? 'disabled' : ''}>${ic('down')}</button></span>` : ''}</div>`);
+        ${on ? html`<span class="emove"><button class="ib" data-action="up" title="Nach oben" aria-label="Folie nach oben" ${i === 0 && L.sections.indexOf(sec) === 0 ? 'disabled' : ''}>${ic('up')}</button><button class="ib" data-action="down" title="Nach unten" aria-label="Folie nach unten" ${i === L.slides.length - 1 && L.sections.indexOf(sec) === L.sections.length - 1 ? 'disabled' : ''}>${ic('down')}</button></span>` : ''}</div>`);
     });
     // leere Abschnitte als Ablageziel
     L.sections.filter((x) => !L.slides.some((s) => s.section === x.id)).forEach((sec) => rows.push(html`<div class="esec empty click" data-action="selLesson" title="Abschnitt bearbeiten" data-sec="${sec.id}" style="--sc:${colorOf(sec.color).c}"><i></i><span>${sec.name}</span><small>leer</small></div>`));
@@ -267,9 +268,11 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   function step(dir) {
     const s = cur(); if (!s) return;
     const i = idx(s.id), nb = L.slides[i + dir];
-    if (!nb) return;
+    // am Rand des eigenen Abschnitts geht es in den Nachbarabschnitt – auch wenn der noch leer ist
+    const order = L.sections.map((x) => x.id), adj = order[order.indexOf(s.section) + dir], edge = !nb || nb.section !== s.section;
+    if (edge && !adj) return;
     snap();
-    if (nb.section !== s.section) s.section = nb.section; // zuerst die Abschnittsgrenze überqueren
+    if (edge) { if (nb && nb.section === adj) s.section = adj; else moveToSection(s, adj); }
     else { L.slides[i] = nb; L.slides[i + dir] = s; }
     renderList(); renderForm(); changed(true);
     const b = list.querySelector(`.eslide.on [data-action="${dir < 0 ? 'up' : 'down'}"]`);
@@ -405,7 +408,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   function seriesHint() {
     if (!serCtx) return '';
     const me = serCtx.topics.find((t) => t.current), names = (list) => list.map((t) => `${t.nr}. ${t.title}`).join(' · ');
-    const before = serCtx.topics.filter((t) => t.nr < serCtx.index), after = serCtx.topics.filter((t) => t.nr > serCtx.index);
+    const before = serCtx.topics.filter((t) => t.row < serCtx.row), after = serCtx.topics.filter((t) => t.row > serCtx.row);
     return html`<details class="serhint" open><summary>${ic('list')}Thema ${serCtx.index} von ${serCtx.total} der Themenserie „${serCtx.title}“</summary>
       ${me && me.scope ? html`<p><b>Inhalte dieses Themas:</b> ${me.scope}</p>` : ''}
       <p><b>Davor:</b> ${before.length ? names(before) : '– (erstes Thema)'}</p><p><b>Danach:</b> ${after.length ? names(after) : '– (letztes Thema)'}</p>
@@ -706,7 +709,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
       if (dirty && saveErr && !(await ask('Nicht gespeichert', `Die letzten Änderungen konnten nicht gespeichert werden (${saveErr}). Trotzdem schließen?`, { ok: 'Schließen', danger: true }))) return;
       onClose();
     },
-    present: async () => { await flush(); onPresent(L.id); },
+    present: async () => { await flush(); if (dirty && saveErr && !(await ask('Nicht gespeichert', `Die letzten Änderungen konnten nicht gespeichert werden (${saveErr}). Trotzdem präsentieren? Gezeigt wird der zuletzt gespeicherte Stand.`, { ok: 'Präsentieren', danger: true }))) return; onPresent(L.id); },
     pdf: async () => { await flush(); const { showPdfExport } = await import('./pdf.js'); showPdfExport({ api, lessonId: L.id, title: L.title, live: presenting }); },
     undo: () => restore(undoStack, redoStack),
     redo: () => restore(redoStack, undoStack),
@@ -858,6 +861,7 @@ export function createEditor({ root, api, socket, info, lessonId, onClose, onPre
   return {
     destroy() {
       alive = false;
+      if (window.plenumFlush === flush) delete window.plenumFlush;
       if (dirty) save();
       clearTimeout(checkTimer); clearTimeout(pvTimer);
       undel.forEach((f) => f());

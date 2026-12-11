@@ -3,7 +3,7 @@
 // lesson.i18n = { <code>: { name, map: { <deutscher Text>: <Übersetzung> } } } – der deutsche Text ist der Schlüssel: wird er im
 // Editor geändert, passt die alte Übersetzung nicht mehr und gilt als fehlend. Die Geräte laden dafür nichts aus dem Internet.
 import { TYPES } from './types/index.js';
-import { isObj, str } from './util.js';
+import { isObj, str, hash } from './util.js';
 
 // Häufige Erstsprachen an österreichischen Schulen (name: deutsch für die Lehrkraft, own: Eigenbezeichnung für das Kind)
 // Einfache Sprache: kein Übersetzen, sondern derselbe Inhalt in kurzen, klaren deutschen Sätzen – ersetzt am Gerät den Text
@@ -26,12 +26,18 @@ export const LANGS = [
 export const MAX_LANGS = 12;
 const okCode = (c) => typeof c === 'string' && /^[a-z][a-z0-9-]{1,15}$/.test(c);
 // Kennung einer frei eingegebenen Sprache
-export const langCode = (name) => { const known = LANGS.find((l) => l.name.toLowerCase() === str(name).trim().toLowerCase()); return known ? known.code : `x-${str(name).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'sprache'}`; };
+export const langCode = (name) => { const known = LANGS.find((l) => l.name.toLowerCase() === str(name).trim().toLowerCase()); if (known) return known.code;
+  // lange Namen und Namen in anderer Schrift bekommen einen kurzen Hash dazu, damit zwei Sprachen nie dieselbe Kennung teilen
+  const n = str(name).trim().toLowerCase(), base = n.normalize('NFD').replace(/[^a-z0-9]+/g, '');
+  const plain = [...n.normalize('NFD')].every((ch) => ch.codePointAt(0) < 0x370); // lateinische Schrift (mit Akzenten)
+  return plain && base.length >= 2 && base.length <= 12 ? `x-${base}` : `x-${base.slice(0, 7)}${hash(n).slice(0, 5)}`; };
 export const langInfo = (code, name = '') => LANGS.find((l) => l.code === code) || { code, name: name || code, own: name || code };
 
 // Felder, die deutsch bleiben: Lösungswörter (um sie geht es beim Lernen), Adressen, Quellen, Notizen der Lehrkraft
 const SKIP = new Set(['notes', 'source', 'url', 'search', 'start', 'end', 'section', 'pages', 'page', 'compareName', 'compareSource', 'answers', 'extra', 'word', 'dates']);
-const SKIP_TYPE = { gap: new Set(['text']) };
+// „discussion“ (Impuls zur Besprechung) und die Bezeichnungen des Frage-Experiments sehen bei diesen Typen nur Lehrkraft und Beamer
+const TALK = new Set(['discussion']);
+const SKIP_TYPE = { gap: new Set(['text']), poll: new Set(['discussion', 'splitLabelA', 'splitLabelB']), rank: TALK, scale: TALK, wordcloud: TALK, open: TALK, ask: TALK };
 const worth = (s) => typeof s === 'string' && /\p{L}{2}/u.test(s);
 function collect(obj, fields, skip, out) {
   for (const f of fields || []) {
@@ -73,7 +79,7 @@ export function normI18n(v) {
 
 // Stand je Sprache: wie viele der aktuellen Texte sind übersetzt?
 export function trStatus(lesson) {
-  return Object.entries((lesson && lesson.i18n) || {}).map(([code, e]) => { const all = trStrings(lesson, code); return { code, name: e.name, total: all.length, done: all.filter((s) => e.map[s]).length }; });
+  return Object.entries((lesson && lesson.i18n) || {}).map(([code, e]) => { const all = trStrings(lesson, code); return { code, name: e.name, total: all.length, done: all.filter((s) => Object.hasOwn(e.map, s) && e.map[s]).length }; });
 }
 // Sprachen, die die Geräte wählen können (nur solche mit Übersetzungen für die aktuelle Lektion)
 export const lessonLangs = (lesson) => trStatus(lesson).filter((x) => x.done > 0).map((x) => ({ code: x.code, name: x.name, own: langInfo(x.code, x.name).own })).sort((a, b) => (b.code === SIMPLE) - (a.code === SIMPLE)); // Einfache Sprache zuerst
@@ -121,9 +127,13 @@ export function parseTrAnswer(text, strings, { same = false } = {}) {
   if (isObj(obj) && Object.keys(obj).length === 1 && isObj(Object.values(obj)[0])) obj = Object.values(obj)[0]; // { "uebersetzungen": { … } }
   if (!isObj(obj)) return { error: 'Die Antwort hat nicht die erwartete Form (Nummern mit Übersetzungen).' };
   const map = {};
-  strings.forEach((s, i) => { const v = obj[String(i + 1)]; if (typeof v === 'string' && v.trim() && (same || v.trim() !== s)) map[s] = v.trim().slice(0, 4000); });
+  // Gleichlautende Einträge (Eigennamen wie „Mozart“, Wörter wie „Quiz“) gelten als übersetzt – außer die Antwort
+  // gibt bei einem größeren Auftrag einfach alles unverändert zurück
+  let equal = 0;
+  strings.forEach((s, i) => { const v = Object.hasOwn(obj, String(i + 1)) ? obj[String(i + 1)] : null; if (typeof v === 'string' && v.trim()) { map[s] = v.trim().slice(0, 4000); if (v.trim() === s) equal++; } });
   const done = Object.keys(map).length;
   if (!done) return { error: 'Die Antwort enthält keine Übersetzungen zu den Nummern des Auftrags.' };
+  if (!same && equal === done && done > 3) return { error: 'Die Antwort gibt die Texte unverändert zurück – sie wurden nicht übersetzt.' };
   return { map, missing: strings.length - done };
 }
 
@@ -139,7 +149,7 @@ export function i18nPromptBlock(langs) {
     `  "i18n": { ${list.map((l) => `"${l.code}": { "name": "${l.name}", "map": { DEUTSCHER TEXT: FASSUNG, … } }`).join(', ')} }`,
     '  - Schlüssel in "map" ist der deutsche Text, Zeichen für Zeichen so, wie er im Feld der Folie steht (das ganze Feld, nicht einzelne Sätze). Der Wert ist die Fassung in der Sprache. Jeder Text nur einmal.',
     '  - Aufgenommen werden alle Texte der Folien, die die Klasse liest: Überschriften, Untertitel, Fragen, Aufträge, Infotexte, Karten, Listenpunkte, Antwortmöglichkeiten, Erklärungen. Keinen auslassen.',
-    '  - Nicht aufgenommen werden: Lösungswörter und Lückentexte mit [[Lücken]] (sie werden auf Deutsch gelernt), "notes", Quellen, Adressen, Suchbegriffe und das Merkblatt.',
+    '  - Nicht aufgenommen werden: Lösungswörter und Lückentexte mit [[Lücken]] (sie werden auf Deutsch gelernt), "notes", Quellenangaben ("source"), Adressen, Suchbegriffe und das Merkblatt.',
     '  - Formatierung beibehalten: **fett**, gleich viele Zeilen wie im Original, Aufzählungszeichen und Nummerierungen am Zeilenanfang, Zahlen, Einheiten.',
     foreign.length ? `  - Übersetzungen (${foreign.map((l) => l.name).join(', ')}) stehen am Gerät klein unter dem deutschen Text: sinngemäß, einfach und altersgerecht; Eigennamen bleiben. Nimm dort zusätzlich diese Beschriftungen der App auf: ${UI_STRINGS.map((s) => `"${s}"`).join(', ')}.` : '',
     simple ? `  - Einfache Sprache ("${SIMPLE}") ist Deutsch und ersetzt am Gerät den ursprünglichen Text: kurze Sätze mit höchstens etwa zehn Wörtern, ein Gedanke pro Satz, bekannte Alltagswörter, kein Passiv. Fachbegriffe der Stunde bleiben stehen und werden beim ersten Vorkommen kurz erklärt. Inhalt, Aufgabe und Schwierigkeit bleiben gleich, keine Lösung verraten. Antwortmöglichkeiten und Texte, die schon einfach sind, stehen unverändert als Wert drin – kein Text fehlt.` : '',
@@ -155,7 +165,7 @@ export function fitI18n(lesson) {
   for (const [code, e] of Object.entries(lesson.i18n)) {
     const all = trStrings(lesson, code), exact = new Set(all), by = new Map(all.map((s) => [loose(s), s])), map = {};
     for (const [k, t] of Object.entries(e.map || {})) if (exact.has(k)) map[k] = t;
-    for (const [k, t] of Object.entries(e.map || {})) { const s = exact.has(k) ? '' : by.get(loose(k)); if (s && !map[s]) map[s] = t; }
+    for (const [k, t] of Object.entries(e.map || {})) { const s = exact.has(k) ? '' : by.get(loose(k)); if (s && !Object.hasOwn(map, s)) map[s] = t; }
     if (Object.keys(map).length) out[code] = { name: e.name, map };
   }
   if (Object.keys(out).length) lesson.i18n = out; else delete lesson.i18n;
@@ -166,7 +176,7 @@ export function fitI18n(lesson) {
 export function trFor(map, data) {
   const out = {};
   const walk = (v) => {
-    if (typeof v === 'string') { if (map[v]) out[v] = map[v]; }
+    if (typeof v === 'string') { if (Object.hasOwn(map, v) && typeof map[v] === 'string' && map[v]) out[v] = map[v]; }
     else if (Array.isArray(v)) v.forEach(walk);
     else if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };

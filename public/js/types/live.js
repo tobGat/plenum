@@ -141,7 +141,7 @@ export const scale = {
 
 // Moderation (Wortwolke & offene Antworten): Liste nur aufgeklappt sichtbar
 function modBar(s, a, kind, visibleCount, pending) {
-  return html`<div class="modbar anim"><span>${a.students} ${a.students === 1 ? 'Person' : 'Personen'} · ${visibleCount} ${kind} sichtbar${pending ? ` · ${pending} zurückgehalten/ausgeblendet` : ''}</span>
+  return html`<div class="modbar anim"><span>${a.students} ${a.students === 1 ? 'Person' : 'Personen'} · ${visibleCount} ${visibleCount === 1 ? ({ Begriffe: 'Begriff', Fragen: 'Frage', Antworten: 'Antwort' }[kind] || kind) : kind} sichtbar${pending ? ` · ${pending} zurückgehalten/ausgeblendet` : ''}</span>
     <span class="modbtns">${s.approval ? html`<button class="btn" data-action="moderate" data-mod="${a.showAll ? 'hideAll' : 'showAll'}">${ic(a.showAll ? 'eyeoff' : 'eye')}${a.showAll ? 'Freigabe zurücknehmen' : 'Alle freigeben'}</button>` : ''}<button class="btn" data-action="t:set" data-k="mod" data-v="toggle">${ic('settings')}Moderation${pending ? ` (${pending})` : ''}</button></span></div>`;
 }
 const modItem = (key, text, x) => html`<button class="modchip${x.visible ? ' vis' : ''}${x.flagged ? ' flag' : ''}" data-action="moderate" data-mod="${x.visible ? 'hide' : 'show'}" data-key="${key}" title="${x.visible ? 'Ausblenden' : 'Anzeigen'}">${ic(x.flagged ? 'alert' : x.visible ? 'eye' : 'eyeoff')}${text}${x.n > 1 ? html` <small>${x.n}×</small>` : ''}</button>`;

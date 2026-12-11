@@ -32,7 +32,7 @@ export function showTranslate({ getLesson, onApply }) {
       remove: (b) => { const i18n = { ...(getLesson().i18n || {}) }; delete i18n[b.dataset.code]; onApply(Object.keys(i18n).length ? i18n : null); toast('Sprache entfernt – mit „Rückgängig“ kommt sie zurück.'); list(); },
       go: (b) => { const e = (getLesson().i18n || {})[b.dataset.code]; step(b.dataset.code, e.name, b.dataset.mode); },
       add: () => {
-        if (!all.length) { toast('Diese Lektion enthält noch keine Texte zum Übersetzen.', 'err'); return; }
+        if (!trStrings(L, SIMPLE).length) { toast('Diese Lektion enthält noch keine Texte zum Übersetzen.', 'err'); return; }
         if (sel.value) { step(sel.value, langInfo(sel.value).name, 'all'); return; }
         const name = box.querySelector('#trOther').value.replace(/\s+/g, ' ').trim();
         if (name.length < 2) { toast('Bitte den Namen der Sprache eintragen.', 'err'); box.querySelector('#trOther').focus(); return; }
