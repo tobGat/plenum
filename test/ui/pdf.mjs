@@ -21,7 +21,7 @@ async function printPdf(base, query, file, handout) {
       return { frames: fr.length,
         buttons: fr.reduce((n, f) => n + vis(f.contentDocument, '#content .btn, #content .toolbar, #content .modbar, #content button.gap'), 0),
         warns: fr.filter((f) => f.contentDocument.querySelector('#content .warn')).length,
-        solved: fr.reduce((n, f) => n + f.contentDocument.querySelectorAll('.opt.ok, .choice.good, .qopt.right, .gap.open, .sortsol').length, 0),
+        solved: fr.reduce((n, f) => n + f.contentDocument.querySelectorAll('.opt.ok, .choice.good, .qopt.right, .gap.open, .bucket .sortcard').length, 0),
         evals: fr.reduce((n, f) => n + f.contentDocument.querySelectorAll('.evalbox').length, 0),
         text: fr.map((f) => f.contentDocument.getElementById('content').innerText).join('\\n') }; })()`);
     // PDF_SHOTS=3,10,13 speichert Bilder dieser Folien (Nummer in der Druckseite) zum Ansehen

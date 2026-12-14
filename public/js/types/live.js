@@ -192,8 +192,12 @@ export const open = {
   host(s, c) {
     const a = c.agg || { items: [], students: 0 }, vis = a.items.filter((x) => x.visible), pending = a.items.length - vis.length;
     if (c.print && !vis.length) return html`<div class="qbox anim">${md(s.question)}</div><div class="printbox lines"></div>${discussion(s, 3)}`; // Druck ohne Antworten: Schreiblinien
+    // Die Folie wird bei jeder Änderung neu gezeichnet (Gerät kommt oder geht, neue Antwort, Moderation). Nur Karten, die noch nicht
+    // dastanden, erscheinen mit Bewegung – sonst blitzen alle Antworten immer wieder neu auf.
+    const shown = c.local ? (c.local.shown || (c.local.shown = new Set())) : null, fresh = vis.filter((x) => shown && !shown.has(x.id)).map((x) => x.id);
+    if (shown) { for (const id of [...shown]) if (!vis.some((x) => x.id === id)) shown.delete(id); fresh.forEach((id) => shown.add(id)); } // ausgeblendet und wieder gezeigt: erscheint neu
     return html`<div class="qbox anim">${md(s.question)}</div>
-      <div class="wall anim ${vis.length <= 4 ? 'w-xl' : vis.length <= 8 ? 'w-l' : vis.length <= 14 ? 'w-m' : 'w-s'}">${vis.length ? vis.map((x, i) => html`<div class="wcard" style="--i:${i % 12}">${x.text}</div>`) : html`<div class="wall-empty">${a.items.length ? 'Antworten sind eingegangen – sie erscheinen nach der Freigabe.' : 'Noch keine Antworten.'}</div>`}</div>
+      <div class="wall anim ${vis.length <= 4 ? 'w-xl' : vis.length <= 8 ? 'w-l' : vis.length <= 14 ? 'w-m' : 'w-s'}">${vis.length ? vis.map((x) => html`<div class="wcard${fresh.includes(x.id) ? ' new' : ''}" style="--i:${Math.max(0, fresh.indexOf(x.id)) % 12}">${x.text}</div>`) : html`<div class="wall-empty">${a.items.length ? 'Antworten sind eingegangen – sie erscheinen nach der Freigabe.' : 'Noch keine Antworten.'}</div>`}</div>
       ${modBar(s, a, 'Antworten', vis.length, pending)}${c.prefs.mod ? html`<div class="modlist anim">${a.items.map((x) => modItem(x.id, x.text, x))}</div>` : discussion(s, 3)}`;
   },
   hostActions: setAction,

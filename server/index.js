@@ -393,7 +393,7 @@ export async function startServer(opts) {
     rOn('remote:sync', (v) => rooms.setSync(v === true));
     rOn('remote:quiz', (d) => (['start', 'stop', 'reveal'].includes(d?.action) ? rooms.quiz(d?.slideId, d.action) : { ok: false }));
     rOn('remote:moderate', (d) => (['show', 'hide', 'showAll', 'hideAll'].includes(d?.action) ? rooms.moderate(d?.slideId, d.action, d?.key) : { ok: false }));
-    rOn('remote:eval', () => { io.to('h').emit('remoteEval', { slideId: rooms.room.slideId }); }); // „Auswertung zeigen“ schaltet das Präsentationsfenster um
+    rOn('remote:eval', (v) => { io.to('h').emit('remoteEval', { slideId: rooms.room.slideId, view: v === 'solution' ? 'solution' : 'stats' }); }); // „Auswertung zeigen“ schaltet das Präsentationsfenster um
     on('join', (d) => rooms.join(socket, d));
     on('goto', (sid) => rooms.goto(socket, sid));
     on('submit', (d) => rooms.submit(socket, d?.slideId, d?.data));

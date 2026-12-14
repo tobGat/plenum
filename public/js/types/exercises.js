@@ -68,7 +68,7 @@ export const truefalse = {
       const rows = s.items.map((it, i) => { const x = a.items[i] || { right: 0, wrong: 0, n: 0 }; return eRow(it.text, `Lösung: ${it.correct ? L[0] : L[1]}`, html`${seg(`${s.id}|${i}|r`, x.right, x.n, OKC, '✓')}${seg(`${s.id}|${i}|w`, x.wrong, x.n, NOCS[0], '✗')}`, `n = ${x.n}`, it.explanation); });
       return withChart(s.chart, c.key, html`${q}${evalBox(s, c, rows, lg('richtig beurteilt', 'falsch beurteilt'))}`, s.source);
     }
-    const sol = !!c.solution, ch = (it, v) => html`<span class="choice${sol && it.correct === v ? ' good' : ''}">${L[v ? 0 : 1]}</span>`;
+    const sol = !!c.solution, ch = (it, v) => html`<span class="choice${sol && it.correct === v ? ` good${v ? '' : ' isno'}` : ''}">${L[v ? 0 : 1]}</span>`;
     return withChart(s.chart, c.key, html`${q}<div class="items${s.items.length >= 6 ? ' two' : ''}">${s.items.map((it, i) => html`<div class="item anim" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx">${it.text}</div><div class="choices">${ch(it, true)}${ch(it, false)}</div>${sol && it.explanation ? html`<div class="ex">${it.explanation}</div>` : ''}</div>`)}</div>`, s.source);
   },
   student(d, c) {
@@ -98,9 +98,11 @@ export const sort = {
       return html`${q}${evalBox(s, c, rows, lg('richtig zugeordnet', 'falsch zugeordnet (mit gewählter Spalte)'))}${srcLine(s.source)}`;
     }
     // c.solution (PDF „Mit Lösungen“): Begriffe unter ihrer Kategorie
-    if (c.solution) return html`${q}<div class="sortsol">${s.categories.map((cat, ci) => html`<div class="card sortgrp anim" style="--i:${ci + 1}"><span class="chip big">${cat.name}</span><div class="sortpool">${cat.items.map((text) => html`<span class="sortcard">${text}</span>`)}</div></div>`)}</div>${srcLine(s.source)}`;
+    // Kategorien als farbige Kisten: in der Aufgabe leer, in der Lösung (auch PDF „Mit Lösungen“) mit ihren Begriffen
+    const bucket = (cat, ci, cards) => html`<div class="bucket anim" style="--i:${ci + 1}"><div class="bk-h">${cat.name}</div><div class="bk-b${cards ? '' : ' empty'}">${cards || html`<span aria-hidden="true">?</span>`}</div></div>`;
+    if (c.solution) return html`${q}<div class="buckets">${s.categories.map((cat, ci) => bucket(cat, ci, cat.items.map((text) => html`<span class="sortcard">${text}</span>`)))}</div>${srcLine(s.source)}`;
     // Begriffe gemischt zeigen – in der Reihenfolge der Kategorien wäre die Lösung schon abzulesen
-    return html`${q}<div class="sortcats anim">${s.categories.map((cat) => html`<span class="chip big">${cat.name}</span>`)}</div><div class="sortpool">${shuffled(flat, `beamer${s.id}`).map((it, i) => html`<span class="sortcard anim" style="--i:${i}">${it.text}</span>`)}</div>${srcLine(s.source)}`;
+    return html`${q}<div class="buckets">${s.categories.map((cat, ci) => bucket(cat, ci, null))}</div><div class="sortpool kpool">${shuffled(flat, `beamer${s.id}`).map((it, i) => html`<span class="sortcard anim" style="--i:${i}">${it.text}</span>`)}</div>${srcLine(s.source)}`;
   },
   student(d, c) {
     const n = d.items.length, st = c.local.sort || (c.local.sort = d.mine ? d.mine.slice() : Array(n).fill(null));
@@ -133,7 +135,7 @@ export const order = {
     if (c.prefs.eval) return html`${q}${evalPerm(s, c, s.items.map((t, i) => [html`<b>${i + 1}.</b> ${t}`, '']), lg('an der richtigen Stelle', 'an einer falschen Stelle'))}${s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
     // c.solution (PDF „Mit Lösungen“): richtige Reihenfolge – sonst gemischt mit leeren Nummernfeldern
     const sol = !!c.solution, list = sol ? s.items.map((text, i) => ({ text, i })) : mixed(s.items.map((text, i) => ({ text, i })), `beamer${s.id}`);
-    if (s.timeline) return html`${q}${tline(s.items.length, s.dates, (k) => (sol ? html`<div class="tl-card ok">${s.items[k]}</div>` : html`<div class="tl-card empty"></div>`))}${sol ? '' : html`<div class="sortpool tl-pool">${list.map((it, j) => html`<span class="sortcard anim" style="--i:${j}">${it.text}</span>`)}</div>`}${sol && s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
+    if (s.timeline) return html`${q}${tline(s.items.length, s.dates, (k) => (sol ? html`<div class="tl-card ok">${s.items[k]}</div>` : html`<div class="tl-card empty"></div>`))}${sol ? '' : html`<div class="sortpool kpool tl-pool">${list.map((it, j) => html`<span class="sortcard anim" style="--i:${j}">${it.text}</span>`)}</div>`}${sol && s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
     return html`${q}<div class="items${list.length >= 6 ? ' two' : ''}">${list.map((it, j) => html`<div class="item anim${sol ? ' ok' : ''}" style="--i:${j + 1}"><span class="inr${sol ? '' : ' blank'}">${sol ? it.i + 1 : ''}</span><div class="tx">${it.text}</div></div>`)}</div>${sol && s.explanation ? fb(true, s.explanation) : ''}${srcLine(s.source)}`;
   },
   student(d, c) {
@@ -175,7 +177,7 @@ export const match = {
   host(s, c) {
     const q = html`<div class="qbox anim">${md(s.question)}</div>`;
     if (c.prefs.eval) return html`${q}${evalPerm(s, c, s.pairs.map((x) => [x.left, `Lösung: ${x.right}`]), lg('richtig verbunden', 'falsch verbunden'))}${srcLine(s.source)}`;
-    if (c.solution) return html`${q}<div class="items">${s.pairs.map((x, i) => html`<div class="item ok anim" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx"><b>${x.left}</b> – ${x.right}</div></div>`)}</div>${srcLine(s.source)}`;
+    if (c.solution) return html`${q}<div class="items">${s.pairs.map((x, i) => html`<div class="item ok anim" style="--i:${i + 1}"><span class="inr">${i + 1}</span><div class="tx mpair"><b>${x.left}</b><span class="marrow" aria-hidden="true">→</span><span>${x.right}</span></div></div>`)}</div>${srcLine(s.source)}`;
     const right = mixed(s.pairs.map((x) => x.right), `beamer${s.id}`);
     return html`${q}<div class="matchgrid anim"><div class="mcol">${s.pairs.map((x) => html`<div class="mcard l">${x.left}</div>`)}</div><div class="mcol">${right.map((t) => html`<div class="mcard">${t}</div>`)}</div></div>${srcLine(s.source)}`;
   },
@@ -277,7 +279,7 @@ export const short = {
       const rows = [eRow(s.answers[0], '✓ richtig', seg(`${s.id}|ok`, a.ok || 0, a.n, OKC, ''), `${a.ok || 0} von ${a.n || 0}`), ...(a.wrong || []).map((w, i) => eRow(w.text, '', seg(`${s.id}|w${i}`, w.n, a.n, NOCS[0], ''), `${w.n} von ${a.n}`))];
       return withChart(s.chart, c.key, html`${q}${evalBox(s, c, rows, lg('richtige Antwort', 'häufige falsche Antworten'))}${s.explanation ? fb(true, s.explanation) : ''}`, s.source);
     }
-    return withChart(s.chart, c.key, html`${q}${hint}${c.solution ? fb(true, html`Lösung: <b>${s.answers[0]}</b>${s.explanation ? html` – ${s.explanation}` : ''}`) : html`<div class="shortline anim" style="--i:1">${ic('pen')}<span>Antwort eintippen</span></div>`}`, s.source);
+    return withChart(s.chart, c.key, html`${q}${hint}${c.solLive ? html`<div class="solbig anim" style="--i:1">${ic('check')}<div><small>Lösung</small><b>${s.answers[0]}</b>${s.answers.length > 1 ? html`<span>Auch richtig: ${s.answers.slice(1).join(' · ')}</span>` : ''}</div></div>${s.explanation ? fb(true, s.explanation) : ''}` : c.solution ? fb(true, html`Lösung: <b>${s.answers[0]}</b>${s.explanation ? html` – ${s.explanation}` : ''}`) : html`<div class="shortline anim" style="--i:1">${ic('pen')}<span>Antwort eintippen</span></div>`}`, s.source);
   },
   student(d, c) {
     const st = c.local.short ?? d.mine, done = st != null, ok = done && shortOk(d, st);

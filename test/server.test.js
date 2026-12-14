@@ -759,7 +759,8 @@ test('Fernbedienung: Kopplung, Rechte, Trennen', async () => {
   assert.equal((await emit(phone, 'remote:state')).cur.quiz.phase, 'ready');
   assert.equal((await emit(phone, 'remote:quiz', { slideId: L.slides[2].id, action: 'reset' })).ok, false, 'Zurücksetzen bleibt dem Computer vorbehalten');
   await emit(phone, 'remote:sync', false); assert.equal((await emit(host, 'host:state')).sync, false);
-  const ev = once(host, 'remoteEval'); await emit(phone, 'remote:eval'); assert.equal((await ev).slideId, L.slides[2].id);
+  const ev = once(host, 'remoteEval'); await emit(phone, 'remote:eval'); assert.deepEqual(await ev, { slideId: L.slides[2].id, view: 'stats' });
+  for (const [v, want] of [['solution', 'solution'], ['stats', 'stats'], ['<b>x', 'stats'], [{ a: 1 }, 'stats']]) { const e2 = once(host, 'remoteEval'); await emit(phone, 'remote:eval', v); assert.equal((await e2).view, want); }
   // keine Rechte der Lehrkraft
   assert.equal(await Promise.race([emit(phone, 'host:state'), wait(300).then(() => 'TIMEOUT')]), 'TIMEOUT');
   assert.equal((await fetch(`${base}/api/host/lessons`, { headers: { cookie: `plenum_host=${pr.secret}` } })).status, 403);

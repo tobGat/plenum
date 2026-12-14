@@ -165,7 +165,7 @@ async function main() {
   await sleep(300); await shot(B, 'n16-bild-handy');
   check(JSON.stringify(subs().map((v) => v.join(''))) === '["012","021"]', `Beschriftung gespeichert: ${JSON.stringify(subs())}`);
   // Auswertung am Beamer
-  await clickText(host, '#content button', 'Auswertung zeigen');
+  await clickText(host, '#content button', 'Auswertung');
   await waitFor(host, `document.querySelectorAll('.lblgrid .erow, .lblgrid .item, .lblgrid .eitem').length >= 3 || /zugeordnet/.test(document.getElementById('content').innerText)`, 3000, 'Auswertung der Beschriftung');
   await sleep(700); await shot(host, 'n17-bild-auswertung'); await over(host, 'Auswertung der Beschriftung');
 

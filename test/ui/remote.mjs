@@ -67,6 +67,10 @@ async function main() {
   await waitFor(host, `document.querySelector('.evalbox')`, 4000, 'Auswertung am Beamer eingeschaltet');
   await mustClick(phone, '[data-action="eval"]', 'Auswertung');
   await waitFor(host, `!document.querySelector('.evalbox')`, 4000, 'Auswertung am Beamer ausgeschaltet');
+  await mustClick(phone, '[data-action="sol"]', 'Lösung');
+  await waitFor(host, `document.querySelector('#content.solview .opt.ok') && !document.querySelector('.evalbox')`, 4000, 'Lösung am Beamer eingeschaltet');
+  await mustClick(phone, '[data-action="sol"]', 'Lösung');
+  await waitFor(host, `!document.querySelector('#content.solview')`, 4000, 'Lösung am Beamer ausgeschaltet');
   // am Computer blättern: das Smartphone zieht nach
   await mustClick(host, '[data-action="next"]', 'Weiter am Computer');
   await waitFor(phone, `/Folie 3 von 3/i.test(document.body.innerText) && document.querySelector('[data-mod="showAll"]')`, 4000, 'Smartphone folgt dem Computer; Freigabe sichtbar');

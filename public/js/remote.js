@@ -37,7 +37,7 @@ function render() {
       ${c.done != null || c.self || c.quiz || !S.board ? html`<div class="rc-card">
         ${c.done != null && !S.board ? html`<div class="rc-prog"><b>${c.done}</b> von ${S.online} ${c.self || c.type === 'task' || c.type === 'gap' ? 'fertig' : 'haben geantwortet'}</div>` : ''}
         ${c.quiz ? html`<p class="rc-muted">Quiz: ${PHASE[c.quiz.phase] || c.quiz.phase} · ${c.quiz.n} Antworten</p>` : ''}
-        <div class="rc-row">${c.self ? html`<button class="rc-btn" data-action="eval">${ic('bars')}Auswertung ein/aus</button>` : ''}
+        <div class="rc-row">${c.self ? html`<button class="rc-btn" data-action="sol">${ic('check')}Lösung</button><button class="rc-btn" data-action="eval">${ic('bars')}Auswertung</button>` : ''}
           ${c.quiz ? [['start', 'play', 'Starten'], ['stop', 'stop', 'Beenden'], ['reveal', 'eye', 'Auflösen']].map(([q, i, l]) => html`<button class="rc-btn" data-action="quiz" data-q="${q}">${ic(i)}${l}</button>`) : ''}
           ${S.board ? '' : html`<button class="rc-btn${S.sync ? ' on' : ''}" data-action="sync">${ic('users')}Alle folgen: ${S.sync ? 'ein' : 'aus'}</button>`}</div></div>` : ''}
       ${c.mod ? html`<div class="rc-card"><div class="rc-k">Freigabe (${c.mod.filter((x) => x.visible).length} von ${c.mod.length} sichtbar)</div>
@@ -71,7 +71,8 @@ const act = async (ev, d) => { const r = await call(ev, d); if (r && r.ok === fa
 const submitCode = () => { const v = (root.querySelector('.rc-code') || {}).value || ''; if (v.replace(/\D/g, '').length === 6) pair(v.replace(/\D/g, '')); else { msg = 'Der Code hat sechs Ziffern.'; render(); } };
 delegate(document.body, 'click', {
   prev: () => { tick(); act('remote:slide', 'prev'); }, next: () => { tick(); act('remote:slide', 'next'); },
-  eval: () => { tick(); act('remote:eval'); },
+  eval: () => { tick(); act('remote:eval', 'stats'); },
+  sol: () => { tick(); act('remote:eval', 'solution'); },
   sync: () => act('remote:sync', !S.sync),
   quiz: (el) => act('remote:quiz', { slideId: S.cur.id, action: el.dataset.q }),
   mod: (el) => act('remote:moderate', { slideId: S.cur.id, action: el.dataset.mod, key: el.dataset.key }),

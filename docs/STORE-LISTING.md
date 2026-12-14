@@ -64,21 +64,23 @@ Plenum ist kostenlos und freie Software (GPL 3.0 oder später). Der Quellcode is
 
 ## Neuerungen in dieser Version
 
-Version 1.16.0
+Version 1.17.0
 
-Einfache Sprache
-- Neben den Übersetzungen gibt es jetzt eine Fassung in Einfacher Sprache: kurze, klare deutsche Sätze, Inhalt und Aufgabe bleiben gleich.
-- Das Kind wählt sie am eigenen Gerät; der einfache Text ersetzt dort den ursprünglichen. Das hilft auch Kindern, denen das Lesen schwerfällt.
+Lösung statt Diagramm
+- Bei Aufgaben gibt es am Beamer jetzt drei Ansichten: Aufgabe, Lösung und Auswertung. „Lösung“ zeigt einfach die richtige Lösung – zum Beispiel den ausgefüllten Zeitstrahl oder die Begriffe in ihren Kategorien.
+- Das Diagramm „So hat die Klasse geantwortet“ bleibt als zweite Ansicht „Auswertung“ erhalten. Tasten: L für Lösung, A für Auswertung.
+- Die Fernbedienung am Smartphone hat dafür zwei Knöpfe: „Lösung“ und „Auswertung“.
 
-Sprachen gleich mit der Lektion
-- Bei „Mit KI erstellen“ und „Mit KI überarbeiten“ kreuzt du unter „Sprachen für die Klasse“ Übersetzungen und Einfache Sprache an – der KI-Chat liefert sie mit der Lektion mit.
-- Nach dem Einfügen der Antwort siehst du je Sprache, wie viele Texte mitgekommen sind. Fehlendes ergänzt du wie bisher im Editor über „Übersetzen“.
-- Beim Überarbeiten bleiben vorhandene Übersetzungen erhalten.
+Kinderfreundlichere Aufgaben
+- Aufgaben sind am Beamer größer, runder und farbiger: Kategorien als farbige Kisten, bunte Antwortbuchstaben, Zeitstrahl mit farbigen Jahreszahlen.
+- Auch auf den Geräten der Klasse: größere, farbige Tippflächen bei Multiple Choice, Umfrage, Skala und den anderen Aufgaben.
+- Rangfolge und Antwortkarten am Beamer im selben Stil.
 
-Mitlesen am eigenen Gerät
-- Kinder, die eine Sprache oder Einfache Sprache gewählt haben, sehen jetzt auch Folien ohne Aufgabe (z. B. Titel und Infotexte) am eigenen Gerät – statt „Schau nach vorne“.
+Behoben
+- „Offene Antworten“: Die Antwortkarten am Beamer blitzen nicht mehr bei jeder Änderung neu auf. Nur eine neue Antwort erscheint mit Bewegung.
+- Kleinere Korrekturen an Übersetzungen, Diagramm-Labor, Tafelmodus, Fernbedienung und Texten.
 
-Wie bisher: Plenum sendet dabei nichts ins Internet, die Geräte der Klasse brauchen für die Übersetzungen kein Internet, Lösungswörter und der Beamer bleiben deutsch.
+Wie bisher: Plenum sendet dabei nichts ins Internet.
 
 ---
 

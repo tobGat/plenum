@@ -69,10 +69,12 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   const urls = () => info.urls || [];
   const joinUrl = () => { const u = urls().find((x) => x.address === adapter) || urls()[0]; return u ? u.url : ''; };
 
+  // Ansicht „Lösung“: die richtige Lösung statt der Aufgabe (das Diagramm „Auswertung“ bleibt die zweite Ansicht)
+  const solOn = (s) => !!(prefs[s.id] || {}).sol && SELF.includes(s.type) && !isBoard();
   function ctxFor(s) {
     const i = S.lesson.slides.indexOf(s);
     return { lesson: S.lesson, sec: secCol(secOf(s)), agg: S.aggs[s.id], aggOf: (id) => S.aggs[id] || null, prefs: prefs[s.id] || (prefs[s.id] = {}), local: local[s.id] || (local[s.id] = {}), key: 'c',
-      online: S.online, joinUrl: isBoard() ? '' : joinUrl(), board: S.board ? { ...S.board } : null, next: S.lesson.slides[i + 1], render: () => renderBody(false), goto, theme: S.lesson.theme || 'standard', mediaUrl };
+      online: S.online, joinUrl: isBoard() ? '' : joinUrl(), board: S.board ? { ...S.board } : null, next: S.lesson.slides[i + 1], render: () => renderBody(false), goto, theme: S.lesson.theme || 'standard', mediaUrl, ...(solOn(s) ? { solution: true, solLive: true } : {}) };
   }
 
   // ---------- Tafelmodus ----------
@@ -153,7 +155,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     const a = S.aggs[s.id] || {}, done = a.done || 0, p = prefs[s.id] || {};
     return html`<div class="stats" id="stats"><div class="stat">${ring(S.online ? done / S.online : 0, `pr:${s.id}`, 42)}<div><b>${done}</b> von ${S.online}<small>${s.type === 'task' ? 'fertig' : s.type === 'gap' ? 'haben alle Lücken richtig' : s.type === 'puzzle' ? 'haben alles gefunden' : SELF.includes(s.type) ? 'fertig' : s.type === 'lab' ? 'haben abgegeben' : 'haben geantwortet'}</small></div></div>
       ${SELF.includes(s.type) && a.total ? html`<div class="stat plain"><div><span class="big">${fmt((a.ok / a.total) * 100)} %</span><small>im Schnitt richtig</small></div></div>` : ''}
-      <div class="stat-actions">${SELF.includes(s.type) ? html`<button class="btn${p.eval ? ' primary' : ''}" data-action="eval">${ic(p.eval ? 'arrowl' : 'bars')}${p.eval ? 'Zurück zur Aufgabe' : 'Auswertung zeigen'}</button>` : ''}<button class="btn" data-action="reset">${ic('refresh')}Zurücksetzen</button></div></div>`;
+      <div class="stat-actions">${SELF.includes(s.type) ? html`<div class="segctl viewctl" role="group" aria-label="Ansicht"><button class="${!p.eval && !p.sol ? 'on' : ''}" data-action="viewTask" aria-pressed="${String(!p.eval && !p.sol)}">Aufgabe</button><button class="${p.sol ? 'on' : ''}" data-action="solution" aria-pressed="${String(!!p.sol)}" title="Die richtige Lösung zeigen (Taste L)">${ic('check')}Lösung</button><button class="${p.eval ? 'on' : ''}" data-action="eval" aria-pressed="${String(!!p.eval)}" title="Diagramm: So hat die Klasse geantwortet (Taste A)">${ic('bars')}Auswertung</button></div>` : ''}<button class="btn" data-action="reset">${ic('refresh')}Zurücksetzen</button></div></div>`;
   }
 
   function renderBody(fresh) {
@@ -168,6 +170,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     try { if (board && BOARD_TASKS.includes(s.type)) { const bc = boardCtx(s); body = html`${s.type === 'task' ? timerBar(s, ctxFor(s)) : ''}<div class="boardtask">${boardView(s) ? boardView(s).view(s, bc) : R.student(bc.p.data, bc)}</div>`; } else if (board && s.type === 'scale' && !(prefs[s.id] || {}).bresult) body = boardInput(s); // Skala: erst zählen (eine Aussage nach der anderen), dann die Auswertung
       else body = html`${R.host(s, ctxFor(s))}${board ? boardInput(s) : ''}`; } catch (e) { console.error(e); body = html`<div class="warn">${ic('alert')}<span>Diese Folie konnte nicht angezeigt werden. Bitte im Editor prüfen.</span></div>`; }
     content.classList.toggle('enter', fresh);
+    content.classList.toggle('solview', solOn(s));
     const head = s.type === 'title' ? '' : shead(s.title, secCol(sec));
     const rest = html`${changed ? html`<div class="warn anim">${ic('alert')}<span>Diese Folie wurde seit dem gespeicherten Stand geändert – die alten Ergebnisse passen eventuell nicht mehr.</span><button class="btn" data-action="reset">Ergebnisse verwerfen</button></div>` : ''}${statsStrip(s)}${body}`;
     content.innerHTML = String(withGraphic(head, rest, s.type === 'title' || s.type === 'label' ? null : s.graphic, mediaUrl));
@@ -274,6 +277,8 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   }
   const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; Object.values(S.aggs || {}).forEach(stampTimer); for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); } };
 
+  // Ansicht einer Aufgabe: '' = Aufgabe, 'sol' = Lösung, 'eval' = Auswertung (Diagramm); dieselbe noch einmal = zurück zur Aufgabe
+  function setView(v) { const s = cur(); if (!SELF.includes(s.type) || isBoard()) return; const p = prefs[s.id] || (prefs[s.id] = {}), on = v && !p[v]; p.eval = on && v === 'eval'; p.sol = on && v === 'sol'; resetSegs(`${s.id}|`); renderBody(true); }
   const actions = {
     prev: () => go(-1), next: () => go(1),
     sec: (el) => { const f = S.lesson.slides.find((x) => x.section === el.dataset.id); if (f) goto(f.id); },
@@ -298,7 +303,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     testStudent: () => { window.open(`http://127.0.0.1:${info.port}/`, '_blank', 'width=420,height=860'); },
     remote: showRemote,
     moderation: () => { window.open('/host#/moderation', 'plenum-moderation', 'width=1100,height=760'); },
-    eval: () => { const s = cur(), p = prefs[s.id] || (prefs[s.id] = {}); p.eval = !p.eval; resetSegs(`${s.id}|`); refresh(); },
+    eval: () => setView('eval'), solution: () => setView('sol'), viewTask: () => setView(''),
     // Tafelmodus
     wheel: () => { const s = cur(); showWheel({ team: s.type === 'quiz' && S.board && S.board.teams.length ? S.board.turn : -1, onPick: () => { renderRoom(); renderBody(false); } }); },
     nextTeam: () => { if (S.board && S.board.teams.length) socket.emit('host:boardTeam', (S.board.turn + 1) % S.board.teams.length); },
@@ -406,6 +411,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     if (!S || ovOpen() || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
     if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+    if (/^[la]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && SELF.includes(cur().type) && !isBoard()) { e.preventDefault(); setView(/l/i.test(e.key) ? 'sol' : 'eval'); }
     if ((e.key === 'g' || e.key === 'G') && isBoard() && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); actions.wheel(); }
   };
   document.addEventListener('keydown', onKey);
@@ -427,7 +433,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     on('syncChanged', (d) => { if (S) { S.sync = d.sync; renderRoom(); } }),
     on('board', (b) => { if (S) { S.board = b; render(); } }),
     on('remote', (d) => { const was = remotePaired; remotePaired = !!(d && d.paired); if (remotePaired && !was) { if (document.querySelector('#ov .rccode')) closeOv(); toast('Fernbedienung verbunden.'); } else if (was && !remotePaired) toast('Fernbedienung getrennt.'); if (S) renderRoom(); }),
-    on('remoteEval', (d) => { const s = S && cur(); if (s && d && d.slideId === s.id && SELF.includes(s.type) && !isBoard()) actions.eval(); }),
+    on('remoteEval', (d) => { const s = S && cur(); if (s && d && d.slideId === s.id && SELF.includes(s.type) && !isBoard()) setView(d.view === 'solution' ? 'sol' : 'eval'); }),
   ];
 
   window.plenumApp?.setPresenting?.(true);
