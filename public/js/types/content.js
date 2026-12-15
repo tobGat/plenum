@@ -68,6 +68,58 @@ export const info = { host: (s, c) => infoBody(s, c), student: (d, c) => infoBod
 const videoSide = (s, i0 = 1) => html`${s.intro ? html`<div class="card vintro anim" style="--i:${i0}">${richLines(s.intro)}</div>` : ''}
   ${(s.tasks || []).length ? html`<div class="card vtasks anim" style="--i:${i0 + 1}"><div class="vt-h">${ic('eye')}Achte beim Video auf</div><ol>${s.tasks.map((t) => html`<li>${md(t)}</li>`)}</ol></div>` : ''}
   ${s.discussion ? html`<div class="hint anim" style="--i:${i0 + 2}">${ic('chat')}<span>${md(s.discussion)}</span></div>` : ''}`;
+// Fernsteuerung des Videos (Fernbedienung am Smartphone): Datei-Videos direkt, YouTube über die Nachrichten des eingebetteten Players –
+// ohne ein Skript von YouTube zu laden. Zustand (Zeit, läuft/pausiert, Ton) meldet der Player selbst.
+const YT = 'https://www.youtube-nocookie.com';
+const yt = { t: 0, state: -1, muted: false, ok: false };
+let ytWatch = null;
+const ytSend = (f, o) => { try { f.contentWindow.postMessage(JSON.stringify({ ...o, id: 1, channel: 'widget' }), YT); } catch { /* Rahmen ist schon weg */ } };
+if (typeof window !== 'undefined') window.addEventListener('message', (e) => {
+  if (e.origin !== YT || typeof e.data !== 'string') return;
+  const f = document.querySelector('iframe.vframe');
+  if (!f || e.source !== f.contentWindow) return;
+  let d; try { d = JSON.parse(e.data); } catch { return; }
+  const i = d && d.info; let ch = !yt.ok; yt.ok = true;
+  if (i && typeof i === 'object') {
+    if (typeof i.currentTime === 'number') yt.t = i.currentTime;
+    if (typeof i.playerState === 'number' && i.playerState !== yt.state) { yt.state = i.playerState; ch = true; }
+    if (typeof i.muted === 'boolean' && i.muted !== yt.muted) { yt.muted = i.muted; ch = true; }
+  }
+  if (ch && ytWatch) ytWatch();
+});
+// nach dem Zeichnen: beim Player anmelden bzw. auf Ereignisse des Videos hören; onChange meldet Änderungen weiter
+export function videoAttach(root, onChange) {
+  ytWatch = onChange;
+  const f = root.querySelector('iframe.vframe');
+  if (f && !f.dataset.rc) {
+    f.dataset.rc = '1'; Object.assign(yt, { t: 0, state: -1, muted: false, ok: false });
+    let n = 0; const hello = () => { if (!f.isConnected || yt.ok || n++ > 20) return; ytSend(f, { event: 'listening' }); setTimeout(hello, 500); };
+    f.addEventListener('load', hello);
+  }
+  const v = root.querySelector('video.vframe');
+  if (v && !v.dataset.rc) { v.dataset.rc = '1'; ['play', 'pause', 'volumechange', 'ended'].forEach((ev) => v.addEventListener(ev, () => onChange())); }
+}
+export function videoState(root) {
+  const v = root.querySelector('video.vframe');
+  if (v) return { paused: v.paused, muted: v.muted };
+  if (root.querySelector('iframe.vframe')) return { paused: yt.ok && ![1, 3].includes(yt.state), muted: yt.muted };
+  return {};
+}
+// cmd: videoPause (Pause/weiter), videoSeek (Sekunden vor oder zurück), videoMute (Ton aus/ein)
+export function videoCtl(root, cmd, arg) {
+  const v = root.querySelector('video.vframe'), f = root.querySelector('iframe.vframe'), sec = Math.max(-600, Math.min(600, Number(arg) || 0));
+  if (v) {
+    if (cmd === 'videoPause') { if (v.paused) v.play().catch(() => {}); else v.pause(); }
+    else if (cmd === 'videoSeek') v.currentTime = Math.max(0, v.currentTime + sec);
+    else if (cmd === 'videoMute') v.muted = !v.muted;
+  } else if (f) {
+    const run = (func, args = []) => ytSend(f, { event: 'command', func, args });
+    if (cmd === 'videoPause') { const p = yt.ok && ![1, 3].includes(yt.state); run(p ? 'playVideo' : 'pauseVideo'); yt.state = p ? 1 : 2; }
+    else if (cmd === 'videoSeek') { yt.t = Math.max(0, yt.t + sec); run('seekTo', [yt.t, true]); }
+    else if (cmd === 'videoMute') { run(yt.muted ? 'unMute' : 'mute'); yt.muted = !yt.muted; }
+    if (ytWatch) ytWatch();
+  }
+}
 export const video = {
   host(s, c) {
     const v = videoInfo(s.url, s.start, s.end), playing = !!c.local.play && !c.print && (v.kind === 'youtube' || v.kind === 'file');
@@ -79,7 +131,7 @@ export const video = {
     if (!s.url) stage = html`<div class="vposter hold"><div class="vp-ic">${ic('play')}</div><div class="vp-k">Hör- oder Videobeispiel</div><div class="vp-t">${what}</div><div class="vp-s">Noch keine Adresse eingetragen${c.print ? '' : ' – im Editor bei dieser Folie einfügen'}.</div>${c.print ? '' : html`<a class="btn primary big" href="https://www.youtube.com/results?search_query=${encodeURIComponent(what)}" target="_blank" rel="noopener">${ic('search')}Auf YouTube suchen</a>`}</div>`;
     else if (v.kind === 'none') stage = html`<div class="vposter off"><div class="vp-ic">${ic('alert')}</div><div class="vp-t">Keine gültige Video-Adresse</div><div class="vp-s">Bitte im Editor einen Link eintragen, z. B. von YouTube.</div></div>`;
     else if (playing) stage = v.kind === 'youtube'
-      ? html`<iframe class="vframe" src="${v.embed}&autoplay=1" title="${s.title}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>`
+      ? html`<iframe class="vframe" src="${v.embed}&autoplay=1&enablejsapi=1" title="${s.title}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; fullscreen; picture-in-picture"></iframe>`
       : html`<video class="vframe" src="${v.src}" controls autoplay playsinline></video>`;
     else if (c.print) stage = html`<div class="vposter"><div class="vp-ic">${ic('play')}</div><div class="vp-t">${v.host}${span}</div><div class="vp-s vurl">${v.watch}</div></div>`;
     else if (v.kind === 'link') stage = html`<div class="vposter"><div class="vp-ic">${ic('link')}</div><div class="vp-t">Video auf ${v.host}</div><div class="vp-s">Dieses Video lässt sich nicht einbetten.</div><a class="btn primary big" href="${v.watch}" target="_blank" rel="noopener">${ic('play')}Im Browser öffnen</a></div>`;
@@ -90,6 +142,8 @@ export const video = {
     return html`<div class="${has ? 'grid2 vgrid' : 'vsolo'}"><div class="vstage anim">${stage}${bar}</div>${has ? html`<div>${side}</div>` : ''}</div>${srcLine(s.source)}`;
   },
   hostActions: { play(el, c) { c.local.play = true; c.render(); }, stop(el, c) { c.local.play = false; c.render(); } },
+  // Das laufende Video bleibt stehen – ein neues Zeichnen würde es von vorne beginnen lassen
+  keepHost(el, s, local) { return !!(local && local.play) && !!el.querySelector('.vframe'); },
   student: (d) => html`<div class="card anim lookfront">${ic('monitor')}<div><h3>Das Video läuft vorne</h3><p>Schau zum Beamer${(d.tasks || []).length ? ' und achte auf die Fragen unten' : ''}.</p></div></div>${videoSide(d, 1)}`,
 };
 

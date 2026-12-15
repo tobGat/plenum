@@ -5,7 +5,7 @@ body.rc{margin:0;background:#0b1220;color:#e5e7eb;font-family:"Inter",system-ui,
 .rc-head .logo{width:26px;height:26px;flex:none}
 .rc-head b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:"Lexend","Inter",sans-serif;font-size:15px}
 .rc-on{display:flex;align-items:center;gap:6px;font-size:13px;color:#9ca3af}.rc-on i{width:8px;height:8px;border-radius:50%;background:#22c55e}.rc-on.off i{background:#ef4444}
-.rc-main{flex:1;min-height:0;overflow-y:auto;padding:14px 16px;display:grid;gap:12px;align-content:start}
+.rc-main{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start}
 .rc-card{background:#111827;border:1px solid #1f2937;border-radius:16px;padding:14px 16px}
 .rc-k{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#9ca3af;margin-bottom:4px}
 .rc-card h1{margin:0;font-family:"Lexend","Inter",sans-serif;font-size:21px;line-height:1.25;color:#fff}
@@ -33,3 +33,30 @@ body.rc{margin:0;background:#0b1220;color:#e5e7eb;font-family:"Inter",system-ui,
 .rc-code{height:64px;border-radius:16px;border:2px solid #374151;background:#111827;color:#fff;text-align:center;font:700 30px "Lexend","Inter",sans-serif;letter-spacing:.3em;width:100%;box-sizing:border-box}
 .rc-code:focus{outline:none;border-color:#0d9488}
 .rc-err{color:#fca5a5!important}
+/* Erweiterte Steuerung: Video, Timer, Diagramm, Tafelmodus, „Mehr“ */
+.rc-top{margin-top:10px!important}
+.rc-row.three{display:grid;grid-template-columns:1fr 1.3fr 1fr}
+.rc-row.three .rc-btn{min-height:58px;font-size:16px;padding:0 8px}
+.rc-seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}.rc-seg .rc-btn{padding:0 6px;font-size:14px}
+.rc-sub{margin:8px 0 2px;font-size:15px;line-height:1.4;color:#f9fafb;font-weight:600}
+.rc-counts{display:grid;gap:8px;margin-top:8px}
+.rc-crow{display:flex;align-items:center;gap:10px;justify-content:space-between}.rc-crow>span{min-width:0;font-size:15px;line-height:1.3;color:#e5e7eb;overflow-wrap:anywhere}
+.rc-step{flex:none;display:flex;align-items:center;gap:4px}.rc-step b{min-width:38px;text-align:center;font:700 20px "Lexend","Inter",sans-serif;color:#fff}
+.rc-step button{width:52px;height:48px;border-radius:12px;border:1px solid #374151;background:#1f2937;color:#fff;font:700 24px/1 "Inter",system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.rc-step button.plus{background:#0d9488;border-color:#0d9488}.rc-step button:active{transform:scale(.95)}.rc-step button:disabled{opacity:.35}
+.rc-form{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.rc-form .rc-btn{flex:0 1 auto}.rc-form .rc-in{flex:1 1 150px}
+.rc-btn{min-width:0}
+.rc-in{flex:1;min-width:0;min-height:46px;border-radius:12px;border:1px solid #374151;background:#0b1220;color:#fff;font:500 16px "Inter",system-ui,sans-serif;padding:0 12px;box-sizing:border-box}.rc-in:focus{outline:none;border-color:#0d9488}
+.rc-more{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;border-radius:12px;border:1px dashed #374151;background:none;color:#9ca3af;font:600 15px "Inter",system-ui,sans-serif;cursor:pointer}
+.rc-more.in{border:0;min-height:28px;justify-content:flex-start;padding:0;text-transform:uppercase;font-size:12px;letter-spacing:.06em}.rc-more .ic{width:18px;height:18px}
+.rc-btn.dangerline{border-color:#7f1d1d;color:#fca5a5;background:none}.rc-btn.danger{background:#dc2626;border-color:#dc2626}
+.rc-warn{margin-top:12px;padding:12px;border-radius:12px;border:1px solid #7f1d1d;background:#2a1215;display:grid;gap:4px}.rc-warn b{color:#fff}.rc-warn span{color:#fca5a5;font-size:14px}
+
+/* Zwischenfrage */
+.rc-qstart{display:grid;gap:8px}
+.rc-quick{border-color:#6366f1}
+.rc-qres{display:grid;gap:8px;margin:10px 0 12px}
+.rc-qrow{display:grid;grid-template-columns:minmax(52px,auto) minmax(0,1fr) auto;gap:10px;align-items:center;font-weight:600}
+.rc-qrow>b{min-width:26px;text-align:right;font-size:18px}
+.rc-qbar{height:14px;border-radius:999px;background:rgba(127,127,127,.22);overflow:hidden}
+.rc-qbar i{display:block;height:100%;border-radius:999px;background:#6366f1;transition:width .3s}

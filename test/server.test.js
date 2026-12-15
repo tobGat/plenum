@@ -698,6 +698,66 @@ test('Rätsel: Kreuzworträtsel und Wortsuche – Gitter, Import, Antworten', as
   assert.deepEqual(ws.map((x) => [x.kind, x.nr, !!x.pz.ws, !!x.pz.cw]), [['wpuzzle', 1, true, false], ['wpuzzle', 2, false, true]]);
 });
 
+test('Fernbedienung: Timer, Video, Tafelmodus', async () => {
+  const lesson = { title: 'Fern2', slides: [
+    { type: 'task', title: 'Auftrag', tasks: [{ text: 'Lies den Text.' }], minutes: 3 },
+    { type: 'video', title: 'Film', url: 'https://www.youtube.com/watch?v=abcdefghijk' },
+    { type: 'poll', title: 'Umfrage', question: 'Was magst du?', options: ['Rot', 'Blau', 'Grün'] },
+    { type: 'wordcloud', title: 'Wolke', question: 'Ein Wort?', maxWords: 2 },
+    { type: 'scale', title: 'Skala', statements: ['Ich lese gern.', 'Ich rechne gern.'], steps: 4, minLabel: 'nein', maxLabel: 'ja' },
+    { type: 'quiz', title: 'Quiz', question: 'Q?', options: [{ text: 'a', correct: true }, { text: 'b', correct: false }], time: 20, points: 1000 }] };
+  const L = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson }) })).json();
+  const host = await conn(true); sockets.push(host);
+  const phone = await conn(false); sockets.push(phone);
+  const pairNow = async () => { const o = await emit(host, 'host:remoteOpen'); assert.ok((await emit(phone, 'remote:pair', o.key)).ok); };
+  await emit(host, 'host:present', { lessonId: L.id });
+  await pairNow();
+  let st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.timer, { min: 3, left: null });
+  assert.equal((await emit(phone, 'remote:timer', { slideId: L.slides[0].id, action: 'reset' })).ok, false);
+  await emit(phone, 'remote:timer', { slideId: L.slides[0].id, action: 'start' });
+  st = await emit(phone, 'remote:state');
+  assert.ok(st.cur.timer.left > 170000 && st.cur.timer.left <= 180000, 'Timer läuft drei Minuten');
+  await emit(phone, 'remote:timer', { slideId: L.slides[0].id, action: 'add' });
+  assert.ok((await emit(phone, 'remote:state')).cur.timer.left > 230000, 'eine Minute mehr');
+  await emit(phone, 'remote:timer', { slideId: L.slides[0].id, action: 'stop' });
+  assert.equal((await emit(phone, 'remote:state')).cur.timer.left, null);
+  await emit(phone, 'remote:slide', 'next');
+  st = await emit(phone, 'remote:state');
+  assert.equal(st.cur.video, 'youtube'); assert.equal(st.cur.timer, undefined);
+  await emit(phone, 'remote:slide', 'next');
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.poll, { multi: false, split: false, cmp: false, n: 0 }); assert.equal(st.cur.count, undefined, 'mit Geräten wird nicht gezählt');
+  await emit(host, 'host:stop');
+
+  // Tafelmodus: zählen, eintippen, Teams
+  await emit(host, 'host:present', { lessonId: L.id, board: { teams: ['Rot', 'Blau'] } });
+  await pairNow();
+  await emit(phone, 'remote:slide', L.slides[2].id);
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual([st.board, st.teams, st.turn], [true, ['Rot', 'Blau'], 0]);
+  assert.deepEqual(st.cur.count, { options: ['Rot', 'Blau', 'Grün'], groups: [['a', '', [0, 0, 0]]] });
+  assert.equal((await emit(phone, 'remote:boardCounts', { slideId: L.slides[0].id, counts: [1, 2, 3] })).ok, false, 'nur die aktuelle Folie');
+  assert.equal((await emit(phone, 'remote:boardCounts', { slideId: L.slides[2].id, counts: [4, 0, 7] })).ok, true);
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.count.groups[0][2], [4, 0, 7]); assert.equal(st.cur.poll.n, 11);
+  await emit(phone, 'remote:slide', 'next');
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.add, { max: 25, what: 'Begriff' });
+  assert.equal((await emit(phone, 'remote:boardAdd', { slideId: L.slides[3].id, data: { words: ['Sonne'] } })).ok, true);
+  assert.deepEqual((await emit(host, 'host:state')).aggs[L.slides[3].id].words.map((w) => w.text), ['Sonne']);
+  await emit(phone, 'remote:slide', 'next');
+  await emit(phone, 'remote:boardCounts', { slideId: L.slides[4].id, counts: [[1, 0, 2, 0], [0, 0, 0, 3]] });
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.scale.counts, [[1, 0, 2, 0], [0, 0, 0, 3]]); assert.equal(st.cur.scale.steps, 4);
+  await emit(phone, 'remote:slide', 'next');
+  const ch = once(phone, 'remote:changed');
+  assert.equal((await emit(phone, 'remote:boardTeam', 1)).ok, true); assert.notEqual(await ch, 'TIMEOUT');
+  assert.equal((await emit(phone, 'remote:state')).turn, 1);
+  assert.equal((await emit(phone, 'remote:boardTeam', 5)).ok, false);
+  await emit(host, 'host:stop');
+});
+
 test('Fernbedienung: Kopplung, Rechte, Trennen', async () => {
   const { createRemote, REMOTE_TTL, REMOTE_TRIES } = await import('../server/remote.js');
   // Kopplung für sich: einmalig, läuft ab, sperrt nach Fehlversuchen
@@ -757,10 +817,37 @@ test('Fernbedienung: Kopplung, Rechte, Trennen', async () => {
   await emit(phone, 'remote:slide', L.slides[2].id);
   await emit(phone, 'remote:quiz', { slideId: L.slides[2].id, action: 'start' });
   assert.equal((await emit(phone, 'remote:state')).cur.quiz.phase, 'ready');
-  assert.equal((await emit(phone, 'remote:quiz', { slideId: L.slides[2].id, action: 'reset' })).ok, false, 'Zurücksetzen bleibt dem Computer vorbehalten');
+  assert.equal((await emit(phone, 'remote:quiz', { slideId: L.slides[2].id, action: 'reset' })).ok, false, 'Zurücksetzen läuft nicht über die Quiz-Steuerung');
   await emit(phone, 'remote:sync', false); assert.equal((await emit(host, 'host:state')).sync, false);
   const ev = once(host, 'remoteEval'); await emit(phone, 'remote:eval'); assert.deepEqual(await ev, { slideId: L.slides[2].id, view: 'stats' });
   for (const [v, want] of [['solution', 'solution'], ['stats', 'stats'], ['<b>x', 'stats'], [{ a: 1 }, 'stats']]) { const e2 = once(host, 'remoteEval'); await emit(phone, 'remote:eval', v); assert.equal((await e2).view, want); }
+  // Erweiterte Steuerung: Befehle ans Präsentationsfenster nur aus der festen Liste, nur für die aktuelle Folie, nur einfache Werte
+  const q = L.slides[2].id;
+  const cmd = once(host, 'remoteCmd'); await emit(phone, 'remote:host', { slideId: q, cmd: 'videoSeek', arg: -10 });
+  assert.deepEqual(await cmd, { slideId: q, cmd: 'videoSeek', arg: -10 });
+  for (const bad of [{ slideId: q, cmd: 'exit' }, { slideId: q, cmd: 'resetLocal' }, { slideId: L.slides[0].id, cmd: 'chart', arg: 'pie' }, { slideId: q, cmd: 'chart', arg: 'x'.repeat(41) }, { slideId: q, cmd: 'chart', arg: { a: 1 } }, null])
+    assert.equal((await emit(phone, 'remote:host', bad)).ok, false, JSON.stringify(bad));
+  const anyCmd = once(host, 'remoteCmd'); await emit(phone, 'remote:host', { cmd: 'full' }); assert.equal((await anyCmd).cmd, 'full', 'Vollbild gilt für das Fenster, nicht für eine Folie');
+  // Anzeigezustand des Präsentationsfensters: nur bekannte Schlüssel kommen bei der Fernbedienung an
+  const viewCh = once(phone, 'remote:changed');
+  await emit(host, 'host:view', { slideId: q, full: true, join: false, chart: 'pie', pct: true, name: 'Geheimname', gaps: 2, html: '<b>' });
+  assert.notEqual(await viewCh, 'TIMEOUT');
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual(st.cur.view, { slideId: q, pct: true, join: false, full: true, gaps: 2, chart: 'pie' }); assert.equal(st.full, true);
+  assert.equal(st.cur.reset, true);
+  // Zurücksetzen (am Smartphone mit Rückfrage): Antworten der aktuellen Folie weg, das Fenster räumt seine Reste auf
+  assert.equal((await emit(phone, 'remote:reset', L.slides[1].id)).ok, false, 'nur die aktuelle Folie');
+  const rl = once(host, 'remoteCmd'); await emit(phone, 'remote:reset', q);
+  assert.deepEqual(await rl, { slideId: q, cmd: 'resetLocal', arg: null });
+  assert.equal((await emit(phone, 'remote:state')).cur.quiz.phase, 'idle');
+  // Stand speichern mit Namen
+  assert.equal((await emit(phone, 'remote:save', '')).ok, false);
+  assert.equal((await emit(phone, 'remote:save', 'Klasse 4a')).slot.name, 'Klasse 4a');
+  assert.equal((await emit(phone, 'remote:state')).slot, 'Klasse 4a');
+  assert.equal((await emit(phone, 'remote:save')).ok, true, 'ohne Namen: unter dem bisherigen');
+  // Tafelmodus-Befehle gibt es mit Geräten nicht
+  assert.equal((await emit(phone, 'remote:boardCounts', { slideId: q, counts: [1] })).ok, false);
+  assert.equal((await emit(phone, 'remote:boardTeam', 0)).ok, false);
   // keine Rechte der Lehrkraft
   assert.equal(await Promise.race([emit(phone, 'host:state'), wait(300).then(() => 'TIMEOUT')]), 'TIMEOUT');
   assert.equal((await fetch(`${base}/api/host/lessons`, { headers: { cookie: `plenum_host=${pr.secret}` } })).status, 403);
@@ -1008,4 +1095,94 @@ test('Jahresplan mit KI: Auftrag nennt Lehrplan und Rahmen; aus der Antwort ents
   assert.equal(S1.title, 'Bruchrechnen'); assert.equal(S1.cards.length, 2); assert.ok(S1.cards.every((c) => !c.lesson));
   await api(`/plans/${P.id}`, { method: 'DELETE' });
   for (const it of P.items) await api(`/series/${it.series}`, { method: 'DELETE' });
+});
+
+test('Fernbedienung: Zwischenfrage', async () => {
+  const lesson = { title: 'Zwischen', slides: [
+    { type: 'title', title: 'Nur am Beamer' },
+    { type: 'poll', title: 'Umfrage', question: 'Was magst du?', options: ['Rot', 'Blau'] }] };
+  const L = await (await api('/lessons', { method: 'POST', body: JSON.stringify({ lesson }) })).json();
+  const host = await conn(true); sockets.push(host);
+  const phone = await conn(false); sockets.push(phone);
+  const pairNow = async () => { const o = await emit(host, 'host:remoteOpen'); assert.ok((await emit(phone, 'remote:pair', o.key)).ok); };
+  await emit(host, 'host:present', { lessonId: L.id });
+  const a = await student('quick-kind-a'), b = await student('quick-kind-b');
+  assert.equal(L.slides.length, 2); assert.equal(a.r.slide.hidden, true, 'Titelfolie bleibt am Beamer');
+  // ohne Kopplung und von Schülergeräten aus geht nichts
+  assert.equal((await emit(a.s, 'remote:quick', { action: 'start', kind: 'yesno' })).ok, false);
+  await pairNow();
+  assert.equal((await emit(phone, 'remote:quick', { action: 'start', kind: 'frei' })).ok, false, 'nur feste Arten');
+  assert.equal((await emit(phone, 'remote:quick', { action: 'start', kind: 'constructor' })).ok, false);
+  assert.equal((await emit(phone, 'remote:state')).quick, null);
+
+  const pa = once(a.s, 'slide'), hq = once(host, 'quick');
+  assert.equal((await emit(phone, 'remote:quick', { action: 'start', kind: 'yesmaybe' })).ok, true);
+  const p = await pa, q = await hq;
+  assert.equal(p.quick, true); assert.equal(p.type, 'poll'); assert.equal(p.hidden, false); assert.equal(p.index, 0, 'Zähler bleibt bei der eigentlichen Folie');
+  assert.deepEqual(p.data.options, ['Ja', 'Teilweise', 'Nein']); assert.equal(p.data.title, 'Zwischenfrage');
+  assert.equal(q.show, false); assert.match(q.id, /^_q\d+$/);
+  // Antworten zählen, Ergebnis am Smartphone sofort
+  assert.equal((await emit(a.s, 'submit', { slideId: p.id, data: { choices: [0] } })).ok, true);
+  assert.equal((await emit(b.s, 'submit', { slideId: p.id, data: { choices: [2] } })).ok, true);
+  assert.equal((await emit(b.s, 'submit', { slideId: p.id, data: { choices: [7] } })).ok, false);
+  let st = await emit(phone, 'remote:state');
+  assert.deepEqual([st.quick.counts, st.quick.n, st.quick.show, st.quick.mean], [[1, 0, 1], 2, false, null]);
+  assert.equal(JSON.stringify(st).includes('quick-kind'), false, 'keine Gerätekennungen am Smartphone');
+  assert.deepEqual((await emit(host, 'host:state')).quick.agg.counts, { 0: 1, 2: 1 });
+  // Ergebnis zeigen und verbergen
+  const hs = once(host, 'quick');
+  await emit(phone, 'remote:quick', { action: 'show' });
+  assert.equal((await hs).show, true);
+  await emit(phone, 'remote:quick', { action: 'hide' });
+  assert.equal((await emit(phone, 'remote:state')).quick.show, false);
+  // nichts davon landet im gespeicherten Stand
+  await emit(host, 'host:saveAs', 'Zwischenstand');
+  const saved = (await emit(host, 'host:states')).find((x) => x.name === 'Zwischenstand');
+  assert.equal(saved.votes, 0, 'Stimmen der Zwischenfrage werden nicht gespeichert');
+  // Beenden: Geräte bekommen wieder ihre Folie
+  const back = once(a.s, 'slide'), he = once(host, 'quick');
+  assert.equal((await emit(phone, 'remote:quick', { action: 'stop' })).ok, true);
+  const pb = await back;
+  assert.equal(pb.id, L.slides[0].id); assert.equal(pb.quick, undefined); assert.equal(await he, null);
+  assert.equal((await emit(a.s, 'submit', { slideId: p.id, data: { choices: [0] } })).ok, false, 'nach dem Beenden keine Antworten mehr');
+  assert.equal((await emit(phone, 'remote:quick', { action: 'stop' })).ok, false);
+  // Skala mit Durchschnitt; neue Kennung, damit keine alte Auswahl hängen bleibt
+  const p2w = once(a.s, 'slide');
+  await emit(phone, 'remote:quick', { action: 'start', kind: 'scale5' });
+  const p2 = await p2w;
+  assert.notEqual(p2.id, p.id); assert.deepEqual(p2.data.options, ['1', '2', '3', '4', '5']); assert.ok(p2.data.mine == null);
+  await emit(a.s, 'submit', { slideId: p2.id, data: { choices: [4] } });
+  await emit(b.s, 'submit', { slideId: p2.id, data: { choices: [1] } });
+  assert.equal((await emit(phone, 'remote:state')).quick.mean, 3.5);
+  // ohne „Alle folgen“ bekommen sie trotzdem alle; Blättern am Gerät ist währenddessen gesperrt
+  const syncPush = once(b.s, 'slide');
+  await emit(host, 'host:sync', false);
+  await syncPush;
+  const p3w = once(b.s, 'slide');
+  await emit(phone, 'remote:quick', { action: 'start', kind: 'yesno' });
+  const p3 = await p3w;
+  assert.equal(p3.quick, true); assert.deepEqual(p3.data.options, ['Ja', 'Nein']);
+  a.s.emit('goto', L.slides[1].id);
+  // Weiterblättern beendet die Zwischenfrage
+  const p4w = once(b.s, 'slide'), h4 = once(host, 'quick');
+  await emit(phone, 'remote:slide', 'next');
+  assert.equal(await h4, null);
+  const p4 = await p4w;
+  assert.equal(p4.quick, undefined); assert.equal(p4.id, L.slides[1].id, 'danach wieder eine Folie der Lektion');
+  st = await emit(phone, 'remote:state');
+  assert.equal(st.quick, null); assert.equal(st.index, 1);
+  await emit(host, 'host:stop');
+
+  // Tafelmodus: Handzeichen der Zwischenfrage zählen
+  await emit(host, 'host:present', { lessonId: L.id, board: { teams: [] } });
+  await pairNow();
+  await emit(phone, 'remote:quick', { action: 'start', kind: 'yesno' });
+  st = await emit(phone, 'remote:state');
+  assert.equal((await emit(phone, 'remote:boardCounts', { slideId: st.quick.id, counts: [12, 5] })).ok, true);
+  st = await emit(phone, 'remote:state');
+  assert.deepEqual([st.quick.counts, st.quick.n], [[12, 5], 17]);
+  assert.equal((await emit(phone, 'remote:reset', st.quick.id)).ok, false);
+  await emit(phone, 'remote:quick', { action: 'stop' });
+  assert.equal((await emit(host, 'host:state')).quick, null);
+  await emit(host, 'host:stop');
 });

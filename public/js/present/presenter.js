@@ -6,6 +6,7 @@ import { overlay, closeOv, ask, ovOpen } from '../core/overlay.js';
 import { shead, colorOf, ring, animWidths, resetSegs, resetRings, applyTheme, themeCols, withGraphic, awayBadge, lockBadge, stampTimer, tickTimers, timerBar } from '../core/parts.js';
 import { CH, chartReset } from '../charts.js';
 import { RENDER } from '../types/index.js';
+import { videoAttach, videoState, videoCtl } from '../types/content.js';
 import { TYPES, SELF_TYPES, CHECK_TYPES } from '/shared/types/index.js';
 import { boardSession, showWheel, logBoard, boardLog, boardReport, boardTopic, endBoardSession } from './board.js';
 import { BOARD } from '../types/board.js';
@@ -61,6 +62,31 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     <nav><button class="nb" id="prev" data-action="prev">${ic('arrowl')}<span>Zurück</span></button><div id="dots"></div><button class="nb" id="next" data-action="next"><span>Weiter</span>${ic('arrow')}</button></nav></div>`);
   const $ = (id) => document.getElementById(id), content = $('content');
   const offFit = autoFit(content);
+  // Zwischenfrage (von der Fernbedienung gestellt): eigene Ebene über dem Folieninhalt – Tasten, Fenster und Fernbedienung arbeiten darunter weiter
+  const quickEl = document.createElement('div'); quickEl.id = 'quicklayer'; quickEl.hidden = true; $('app').append(quickEl);
+  const QUICK_COLORS = { yesno: ['#10b981', '#ef4444'], yesmaybe: ['#10b981', '#f59e0b', '#ef4444'] };
+  function renderQuick() {
+    const q = S && S.quick;
+    if (!q) { if (!quickEl.hidden) { quickEl.hidden = true; quickEl.innerHTML = ''; } return; }
+    const r = content.getBoundingClientRect();
+    Object.assign(quickEl.style, { top: `${r.top}px`, left: `${r.left}px`, width: `${r.width}px`, height: `${r.height}px` });
+    const a = S.aggs[q.id] || q.agg || { counts: {}, n: 0 }, opts = q.slide.options, cnt = opts.map((_, i) => a.counts[i] || 0), n = a.n || 0, top = Math.max(1, ...cnt), cols = QUICK_COLORS[q.kind];
+    const mean = q.scale && n ? cnt.reduce((t, c, i) => t + c * (i + 1), 0) / n : null;
+    const sig = JSON.stringify([q.id, q.show, cnt, S.online, isBoard()]);
+    if (!quickEl.hidden && quickEl.dataset.sig === sig) return;
+    const fresh = quickEl.dataset.qid !== q.id;
+    quickEl.dataset.sig = sig; quickEl.dataset.qid = q.id; quickEl.hidden = false;
+    quickEl.innerHTML = String(html`<div class="qk-box${fresh ? ' fresh' : ''}${q.show ? ' show' : ''}${q.scale ? ' scale' : ''}" role="status">
+      <div class="qk-k">${ic('vote')}Zwischenfrage</div>
+      <div class="qk-opts">${opts.map((o, i) => html`<div class="qk-opt" style="--qc:${cols ? cols[i] : 'var(--c)'}"><div class="qk-l">${o}</div>${q.show ? html`<div class="qk-bar"><i style="width:${Math.round((cnt[i] / top) * 100)}%"></i></div><div class="qk-n">${cnt[i]}<small>${n ? `${Math.round((cnt[i] / n) * 100)} %` : ''}</small></div>` : ''}</div>`)}</div>
+      ${q.slide.hint ? html`<div class="qk-hint">${q.slide.hint}</div>` : ''}
+      <div class="qk-foot"><div class="qk-part">${isBoard() ? '' : ring(S.online ? n / S.online : n ? 1 : 0, `qk:${q.id}`, 54)}<div><b>${n}</b>${isBoard() ? (n === 1 ? ' Stimme gezählt' : ' Stimmen gezählt') : html` von ${S.online} haben geantwortet`}</div></div>
+        ${q.show && mean !== null ? html`<div class="qk-mean">Durchschnitt <b>${fmt(mean)}</b></div>` : ''}
+        ${q.show ? '' : html`<div class="qk-wait">${ic('lock')}Das Ergebnis ist noch verdeckt</div>`}
+        <button class="btn" data-action="quickStop">${ic('x')}Beenden</button></div></div>`);
+  }
+  const onQuickResize = () => { if (S && S.quick) { delete quickEl.dataset.sig; renderQuick(); } };
+  window.addEventListener('resize', onQuickResize);
 
   const cur = () => S.lesson.slides.find((s) => s.id === S.slideId) || S.lesson.slides[0];
   const secOf = (s) => S.lesson.sections.find((x) => x.id === s.section) || S.lesson.sections[0];
@@ -162,7 +188,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     const s = cur(), R = RENDER[s.type], sec = secOf(s);
     if (fresh) { chartReset(s.id); resetSegs(`${s.id}|`); resetRings(`:${s.id}`); }
     CH.ctx = s.id; CH.seq = 0;
-    if (!fresh && R.keepHost && R.keepHost(content, s, local[s.id], ctxFor(s))) return; // eingebettete Website nicht neu laden
+    if (!fresh && R.keepHost && R.keepHost(content, s, local[s.id], ctxFor(s))) { reportView(); return; } // eingebettete Website und laufendes Video nicht neu laden
     const snap = !fresh && R.snap ? R.snap(content) : null;
     const changed = (S.changed || []).includes(s.id);
     let body;
@@ -178,6 +204,8 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     fit(content);
     animWidths(content);
     if (focusAdd) { focusAdd = false; const inp = $('baddIn'); if (inp) inp.focus(); }
+    if (s.type === 'video') videoAttach(content, reportView);
+    reportView();
   }
   // Teil-Aktualisierung (Live-Daten): Auftritt nicht wiederholen
   const refresh = () => { content.classList.remove('enter'); renderBody(false); };
@@ -206,7 +234,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
 
   // ---------- Vollbild (im Programmfenster über den Hauptprozess, im Browser über die Fullscreen-API) ----------
   const appFull = window.plenumApp?.fullScreen ? window.plenumApp : null;
-  const setFull = (on) => { if (on === full) return; full = on; if (S) renderRoom(); };
+  const setFull = (on) => { if (on === full) return; full = on; if (S) { renderRoom(); reportView(); } };
   const onDocFull = () => { if (!appFull) setFull(!!document.fullscreenElement); };
   document.addEventListener('fullscreenchange', onDocFull);
   const offFull = appFull?.onFullScreen?.(setFull);
@@ -224,6 +252,48 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   // ---------- Fernbedienung (Smartphone der Lehrkraft) ----------
   let remotePaired = false;
   socket.emit('host:remoteInfo', (r) => { if (r && r.paired) { remotePaired = true; renderRoom(); } });
+  // Was vorne gerade zu sehen ist (Video läuft, Diagrammart, Vollbild …): Die Fernbedienung zeigt ihre Knöpfe danach. Keine Inhalte, keine Namen.
+  let lastView = '';
+  function reportView() {
+    if (!S || !alive) return;
+    const s = cur(), p = prefs[s.id] || {}, l = local[s.id] || {}, ss = isBoard() ? boardSession() : null;
+    const v = { slideId: s.id, full: !!full, join: !!$('joinov'), wheel: !!(ss && ss.students.length && TYPES[s.type].accept) };
+    if (s.type === 'video') Object.assign(v, { play: !!l.play }, l.play ? videoState(content) : {});
+    if (s.type === 'web') v.show = !!l.show;
+    if (s.type === 'poll') Object.assign(v, { chart: p.type || '', pct: !!p.pct, cmp: !!p.cmp, cut: !!p.cut, reveal: !!p.reveal });
+    if (s.type === 'gap') { const g = l.gap || {}; v.gapAll = !!g.all; v.gaps = Object.keys(g).filter((k) => k !== 'all' && g[k]).length; }
+    if (s.type === 'scale' && isBoard()) { v.bidx = Math.min(p.bidx || 0, s.statements.length - 1); v.bresult = !!p.bresult; }
+    if (SELF.includes(s.type)) { v.sol = !!p.sol; v.eval = !!p.eval; }
+    const j = JSON.stringify(v);
+    if (j === lastView) return;
+    lastView = j; socket.emit('host:view', v);
+  }
+  // Befehle der Fernbedienung für dieses Fenster – der Dienst lässt nur eine feste Liste durch
+  function remoteCmd(d) {
+    if (!S || !d) return;
+    const s = cur(), c = d.cmd, a = d.arg;
+    if (c === 'full') return toggleFull();
+    if (c === 'join') { if ($('joinov')) closeOv(); else if (!isBoard() && !ovOpen()) showJoin(); return; }
+    if (d.slideId !== s.id) return;
+    const H = RENDER[s.type].hostActions || {}, p = prefs[s.id] || (prefs[s.id] = {}), l = local[s.id] || (local[s.id] = {});
+    if (c === 'resetLocal') { delete blocal[s.id]; delete p.bidx; delete p.bresult; delete p.boardResult; S.changed = (S.changed || []).filter((x) => x !== s.id); renderBody(isBoard()); }
+    else if (c === 'wheel') { const ss = boardSession(); if (isBoard() && ss && ss.students.length && !ovOpen()) actions.wheel(); }
+    else if (s.type === 'video' && c === 'videoPlay') { if (!l.play) H.play(null, ctxFor(s)); }
+    else if (s.type === 'video' && c === 'videoStop') { if (l.play) H.stop(null, ctxFor(s)); }
+    else if (s.type === 'video' && /^video(Pause|Seek|Mute)$/.test(c)) { if (l.play) videoCtl(content, c, a); }
+    else if (s.type === 'web' && (c === 'webShow' || c === 'webHide')) { if (s.embed && !!l.show !== (c === 'webShow')) H[c === 'webShow' ? 'show' : 'hide'](null, ctxFor(s)); }
+    else if (s.type === 'poll' && c === 'chart') { if (['bar', 'hbar', 'pie'].includes(a)) { p.type = a; renderBody(false); } }
+    else if (s.type === 'poll' && ['pct', 'cmp', 'cut', 'reveal'].includes(c)) { p[c] = !p[c]; renderBody(false); }
+    else if (s.type === 'gap' && !isBoard() && (c === 'gapNext' || c === 'gapAll')) {
+      const n = (String(s.text || '').match(/\[\[[^\]]+\]\]/g) || []).length; let g = l.gap || (l.gap = {});
+      const open = (i) => !!(g.all || g[i]), all = Array.from({ length: n }, (_, i) => i).every(open);
+      if (c === 'gapAll') { if (all) { l.gap = {}; l.seen = {}; } else g.all = true; } // noch einmal antippen: wieder verdecken
+      else { const i = Array.from({ length: n }, (_, k) => k).find((k) => !open(k)); if (i !== undefined) g[i] = true; }
+      renderBody(false);
+    }
+    else if (s.type === 'scale' && isBoard() && c === 'scaleStep' && ['next', 'prev', 'result', 'count'].includes(a)) { if (a !== 'next' || (p.bidx || 0) + 1 < s.statements.length) actions.bscale({ dataset: { v: a } }); }
+    reportView();
+  }
   const remoteBtn = () => html`<button class="hbtn${remotePaired ? ' saved' : ''}" data-action="remote" title="${remotePaired ? 'Fernbedienung ist verbunden – anklicken zum Trennen' : 'Präsentation mit dem Smartphone steuern'}">${ic('phone')}<span>${remotePaired ? 'Fernbedienung verbunden' : 'Fernbedienung'}</span></button>`;
   async function showRemote() {
     if (remotePaired) {
@@ -237,7 +307,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     if (!r.ok) { toast('Die Fernbedienung lässt sich gerade nicht koppeln.', 'err'); return; }
     const u = `${base}/remote#k=${r.key}`;
     overlay(html`<div class="ov-ic">${ic('phone')}</div><h2>Fernbedienung koppeln</h2>
-      <div class="joinbox"><div class="jl"><p class="ov-sub">Scanne den QR-Code mit <b>deinem</b> Smartphone. Es steuert dann diese Präsentation: blättern, Notizen lesen, Auswertung und Quiz, Antworten freigeben.</p>
+      <div class="joinbox"><div class="jl"><p class="ov-sub">Scanne den QR-Code mit <b>deinem</b> Smartphone. Es steuert dann diese Präsentation: blättern, Notizen lesen, Lösung und Auswertung, Quiz, Video, Timer, Diagramme, Antworten freigeben – und jederzeit eine Zwischenfrage stellen.</p>
         <p class="ov-sub">Ohne Kamera: am Smartphone <b>${base.replace('http://', '')}/remote</b> öffnen und diesen Code eintippen:</p>
         <div class="rccode" aria-label="Code">${r.code.slice(0, 3)} ${r.code.slice(3)}</div>
         <div class="ov-net">${ic('lock')}Der Code gilt ${Math.round(r.ttl / 60000)} Minuten und nur für das erste Gerät, das sich verbindet. Meldet Plenum „Fernbedienung verbunden“, ohne dass es dein Smartphone ist: oben anklicken und trennen.</div>
@@ -256,12 +326,14 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     const u = joinUrl(), list = urls();
     const body = u ? html`<div class="joinbox"><div class="jl"><p class="ov-sub">Öffnet den Link im Browser oder scannt den QR-Code – auf dem Handy, Tablet oder Laptop.</p>
         <div class="urlbox"><span class="url"><small>http://</small>${u.replace('http://', '')}</span><button class="btn primary" data-action="copy">${ic('copy')}Kopieren</button></div>
+        <div class="sharerow"><span>Link an die Klasse schicken:</span><button class="btn" data-action="share" data-to="teams" title="Öffnet Teams im Browser dieses Computers – dort die Klasse auswählen">${ic('send')}Teams</button><button class="btn" data-action="share" data-to="classroom" title="Öffnet Google Classroom im Browser dieses Computers – dort den Kurs auswählen">${ic('send')}Classroom</button></div>
         ${list.length > 1 ? html`<label class="adapter">${ic('wifi')}Netzwerk: <select data-change="adapter">${list.map((x) => html`<option value="${x.address}" ${x.url === u ? 'selected' : ''}>${x.name} (${x.address})</option>`)}</select></label>` : ''}
         <div class="ov-net">${ic('wifi')}Alle Geräte müssen im selben Netzwerk (WLAN) sein wie dieser Computer.</div>
         <button class="btn" data-action="testStudent">${ic('phone')}Schüleransicht testen</button></div>
       <div class="jq"><img class="qrimg" src="/api/host/qr?u=${encodeURIComponent(u)}" alt="QR-Code zum Beitreten: ${u}"></div></div>`
       : html`<div class="warn">${ic('alert')}<span>Dieser Computer ist mit keinem Netzwerk verbunden. Verbinde ihn mit dem WLAN oder LAN und öffne dieses Fenster erneut.</span></div>`;
-    overlay(html`<div class="ov-ic">${ic('users')}</div><h2>Teilnehmen</h2>${body}<div><button class="btn close" data-action="close">Schließen</button></div>`, { wide: true });
+    overlay(html`<div class="ov-ic">${ic('users')}</div><h2 id="joinov">Teilnehmen</h2>${body}<div><button class="btn close" data-action="close">Schließen</button></div>`, { wide: true, onclose: () => setTimeout(reportView, 0) });
+    reportView();
   }
 
   function showStates() {
@@ -275,7 +347,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
         <div class="ov-actions"><button class="btn" data-action="clearRoom">${ic('plus')}Neu beginnen</button><button class="btn" data-action="pdfResults" title="Folien mit den Ergebnissen dieser Stunde als PDF speichern">${ic('file')}Ergebnisse als PDF</button>${isBoard() ? (boardSession() && boardSession().students.length ? html`<button class="btn" data-action="childPdf" title="Wer hat an der Tafel was geantwortet – richtig oder falsch (erster Versuch)">${ic('users')}Ergebnisse je Kind (PDF)</button>` : '') : S.lesson.slides.some((x) => CHECK_TYPES.includes(x.type)) ? html`<button class="btn" data-action="childPdf" title="Aufgaben und Quizfragen: richtig oder falsch je Spitzname. Umfragen, Skalen, Wortwolken und offene Antworten bleiben anonym.">${ic('users')}Ergebnisse je Spitzname (PDF)</button>` : ''}<button class="btn" data-action="close">Schließen</button></div>`, { wide: true });
     });
   }
-  const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; Object.values(S.aggs || {}).forEach(stampTimer); for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); } };
+  const applyState = (r) => { if (r && r.presenting !== undefined) { const keepId = r.slideId; S = { ...S, ...r }; S.slideId = keepId; Object.values(S.aggs || {}).forEach(stampTimer); for (const k in local) delete local[k]; for (const k in blocal) delete blocal[k]; Object.values(prefs).forEach((p) => { delete p.bidx; delete p.bresult; delete p.boardResult; }); lastId = null; render(); renderQuick(); } };
 
   // Ansicht einer Aufgabe: '' = Aufgabe, 'sol' = Lösung, 'eval' = Auswertung (Diagramm); dieselbe noch einmal = zurück zur Aufgabe
   function setView(v) { const s = cur(); if (!SELF.includes(s.type) || isBoard()) return; const p = prefs[s.id] || (prefs[s.id] = {}), on = v && !p[v]; p.eval = on && v === 'eval'; p.sol = on && v === 'sol'; resetSegs(`${s.id}|`); renderBody(true); }
@@ -284,6 +356,7 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     sec: (el) => { const f = S.lesson.slides.find((x) => x.section === el.dataset.id); if (f) goto(f.id); },
     sync: () => { S.sync = !S.sync; socket.emit('host:sync', S.sync); renderRoom(); },
     join: showJoin, states: showStates, close: closeOv, full: toggleFull,
+    quickStop: () => socket.emit('host:quickStop'),
     // Tafelmodus: Übersicht, welches Kind was (beim ersten Versuch) geantwortet hat – das PDF entsteht nur auf diesem Computer
     childPdf: async () => {
       closeOv();
@@ -300,6 +373,14 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     openPdf: () => { closeOv(); window.plenumApp.openPdf(); },
     pdfResults: async () => { closeOv(); const { showPdfExport } = await import('../editor/pdf.js'); showPdfExport({ api, lessonId: S.lesson.id, title: S.lesson.title, live: true, preset: { variant: 'results', state: '_live' } }); },
     copy: async (el) => { if (await copyText(joinUrl())) el.innerHTML = String(html`${ic('check')}Kopiert`); else toast('Kopieren nicht möglich – den Link bitte abschreiben', 'err'); },
+    // Link über Teams oder Classroom verteilen: öffnet nur am Computer der Lehrkraft den Teilen-Dialog des Dienstes; übergeben werden der Link und ein fester Hinweistext
+    share: (el) => {
+      const u = joinUrl(); if (!u) return;
+      const text = 'Plenum – hier mitmachen (nur im Schul-WLAN)';
+      window.open(el.dataset.to === 'teams'
+        ? `https://teams.microsoft.com/share?href=${encodeURIComponent(u)}&msgText=${encodeURIComponent(text)}&referrer=Plenum`
+        : `https://classroom.google.com/share?url=${encodeURIComponent(u)}&title=${encodeURIComponent(text)}`, '_blank', 'noopener');
+    },
     testStudent: () => { window.open(`http://127.0.0.1:${info.port}/`, '_blank', 'width=420,height=860'); },
     remote: showRemote,
     moderation: () => { window.open('/host#/moderation', 'plenum-moderation', 'width=1100,height=760'); },
@@ -423,8 +504,9 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
   // ---------- Live-Ereignisse ----------
   const on = (ev, fn) => { socket.on(ev, fn); return () => socket.off(ev, fn); };
   const offs = [
-    on('agg', (d) => { if (!S) return; S.aggs[d.slideId] = stampTimer(d.data); if (d.data && typeof d.data.remainingMs === 'number') d.data.endsAt = Date.now() + d.data.remainingMs; /* Quiz: Ende fest merken, damit ein Neuzeichnen den Countdown nicht zurückstellt */ if (d.slideId === S.slideId) refresh(); }),
-    on('online', (n) => { if (!S) return; S.online = n; renderRoom(); const s = cur(); if (TYPES[s.type].live && !S.board) refresh(); }), // an der Tafel gibt es keine Geräte – Neuzeichnen würde dort nur Getipptes löschen
+    on('quick', (q) => { if (!S) return; if (S.quick && (!q || q.id !== S.quick.id)) delete S.aggs[S.quick.id]; S.quick = q || null; if (q && q.agg) S.aggs[q.id] = q.agg; renderQuick(); }),
+    on('agg', (d) => { if (!S) return; if (S.quick && d.slideId === S.quick.id) { S.aggs[d.slideId] = d.data; renderQuick(); return; } S.aggs[d.slideId] = stampTimer(d.data); if (d.data && typeof d.data.remainingMs === 'number') d.data.endsAt = Date.now() + d.data.remainingMs; /* Quiz: Ende fest merken, damit ein Neuzeichnen den Countdown nicht zurückstellt */ if (d.slideId === S.slideId) refresh(); }),
+    on('online', (n) => { if (!S) return; S.online = n; renderRoom(); renderQuick(); const s = cur(); if (TYPES[s.type].live && !S.board) refresh(); }), // an der Tafel gibt es keine Geräte – Neuzeichnen würde dort nur Getipptes löschen
     on('away', (n) => { if (S && S.away !== n) { S.away = n; renderRoom(); } }),
     on('locked', (d) => { if (S && d.slideId === S.slideId && S.locked !== d.n) { S.locked = d.n; renderRoom(); } }),
     on('players', (p) => { if (S) S.players = p; }),
@@ -433,14 +515,15 @@ export function createPresenter({ root, socket, api, info, onExit: leave, onNext
     on('syncChanged', (d) => { if (S) { S.sync = d.sync; renderRoom(); } }),
     on('board', (b) => { if (S) { S.board = b; render(); } }),
     on('remote', (d) => { const was = remotePaired; remotePaired = !!(d && d.paired); if (remotePaired && !was) { if (document.querySelector('#ov .rccode')) closeOv(); toast('Fernbedienung verbunden.'); } else if (was && !remotePaired) toast('Fernbedienung getrennt.'); if (S) renderRoom(); }),
+    on('remoteCmd', remoteCmd),
     on('remoteEval', (d) => { const s = S && cur(); if (s && d && d.slideId === s.id && SELF.includes(s.type) && !isBoard()) setView(d.view === 'solution' ? 'sol' : 'eval'); }),
   ];
 
   window.plenumApp?.setPresenting?.(true);
   return {
-    show(state) { S = state; Object.values(S.aggs || {}).forEach(stampTimer); lastId = null; if (state.board) boardTopic(state.lesson.id); render(); if (!state.board && !(state.online > 0)) showJoin(); loadNext(); },
+    show(state) { S = state; lastView = ''; Object.values(S.aggs || {}).forEach(stampTimer); lastId = null; if (state.board) boardTopic(state.lesson.id); render(); renderQuick(); if (!state.board && !(state.online > 0)) showJoin(); loadNext(); },
     update(state) { applyState(state); },
-    destroy() { alive = false; offFit(); offBoardDrag(); offs.forEach((f) => f()); undel.forEach((f) => f()); clearInterval(ticker); clearInterval(timerTick); document.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onDocFull); if (offFull) offFull(); leaveFull(); window.plenumApp?.setPresenting?.(false); },
+    destroy() { alive = false; offFit(); offBoardDrag(); offs.forEach((f) => f()); undel.forEach((f) => f()); window.removeEventListener('resize', onQuickResize); clearInterval(ticker); clearInterval(timerTick); document.removeEventListener('keydown', onKey); document.removeEventListener('fullscreenchange', onDocFull); if (offFull) offFull(); leaveFull(); window.plenumApp?.setPresenting?.(false); },
     get state() { return S; },
   };
 }

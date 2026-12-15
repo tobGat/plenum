@@ -64,23 +64,24 @@ Plenum ist kostenlos und freie Software (GPL 3.0 oder später). Der Quellcode is
 
 ## Neuerungen in dieser Version
 
-Version 1.17.0
+Version 1.18.0
 
-Lösung statt Diagramm
-- Bei Aufgaben gibt es am Beamer jetzt drei Ansichten: Aufgabe, Lösung und Auswertung. „Lösung“ zeigt einfach die richtige Lösung – zum Beispiel den ausgefüllten Zeitstrahl oder die Begriffe in ihren Kategorien.
-- Das Diagramm „So hat die Klasse geantwortet“ bleibt als zweite Ansicht „Auswertung“ erhalten. Tasten: L für Lösung, A für Auswertung.
-- Die Fernbedienung am Smartphone hat dafür zwei Knöpfe: „Lösung“ und „Auswertung“.
+Fernbedienung kann jetzt fast alles
+- Video: abspielen, Pause, 10 Sekunden zurück oder vor, Ton aus und schließen – bei Videodateien und bei YouTube.
+- Timer starten, um eine Minute verlängern und beenden; die Restzeit läuft am Smartphone mit.
+- Umfrage: Säulen, Balken oder Kreis, Prozent, Vergleich. Lückentext: Lücken einzeln oder alle aufdecken. Eingebettete Website zeigen und schließen.
+- Tafelmodus: Handzeichen am Smartphone zählen, Begriffe und Antworten eintippen, Glücksrad auslösen, nächstes Team. Die Namen der Kinder bleiben am Computer.
+- Unter „Mehr“: Beitreten-Fenster, Vollbild, Stand speichern und die Folie zurücksetzen (mit Rückfrage).
 
-Kinderfreundlichere Aufgaben
-- Aufgaben sind am Beamer größer, runder und farbiger: Kategorien als farbige Kisten, bunte Antwortbuchstaben, Zeitstrahl mit farbigen Jahreszahlen.
-- Auch auf den Geräten der Klasse: größere, farbige Tippflächen bei Multiple Choice, Umfrage, Skala und den anderen Aufgaben.
-- Rangfolge und Antwortkarten am Beamer im selben Stil.
+Zwischenfrage
+- Stelle jederzeit mündlich eine Frage und blende am Smartphone nur die Antwortmöglichkeiten ein: „Ja / Nein“, „Ja / Teilweise / Nein“ oder „Skala 1 bis 5“.
+- Das Ergebnis siehst du sofort am Smartphone; am Beamer erscheint es erst mit „Ergebnis zeigen“.
+- Im Tafelmodus zählst du dafür die Handzeichen. Die Zwischenfrage wird nicht gespeichert; Weiterblättern beendet sie.
 
-Behoben
-- „Offene Antworten“: Die Antwortkarten am Beamer blitzen nicht mehr bei jeder Änderung neu auf. Nur eine neue Antwort erscheint mit Bewegung.
-- Kleinere Korrekturen an Übersetzungen, Diagramm-Labor, Tafelmodus, Fernbedienung und Texten.
+Link an die Klasse schicken
+- Im Fenster „Teilnehmen“ gibt es zwei Knöpfe: „Teams“ und „Classroom“. Sie öffnen am Computer der Lehrkraft den Teilen-Dialog mit dem fertigen Link – die Kinder klicken, statt die Adresse abzutippen.
 
-Wie bisher: Plenum sendet dabei nichts ins Internet.
+Wie bisher: Die Geräte der Klasse brauchen kein Internet. Nur wenn du selbst auf „Teams“ oder „Classroom“ klickst, öffnet dein Browser die Seite des Dienstes.
 
 ---
 

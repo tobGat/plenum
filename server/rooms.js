@@ -8,7 +8,7 @@ import { outline, fingerprint, sectionOf } from '../shared/schema.js';
 import { QUIZ_READY_MS } from '../shared/types/quiz.js';
 import { newId, hash, isObj, slug } from '../shared/util.js';
 import { isFlagged } from '../shared/filter.js';
-import { gapAlts, labSettings, labList } from '../shared/types/content.js';
+import { gapAlts, labSettings, labList, videoInfo, webInfo } from '../shared/types/content.js';
 import { stateIsBoard } from './store.js';
 import { trFor, lessonLangs, UI_STRINGS, SIMPLE } from '../shared/i18n.js';
 
@@ -75,7 +75,15 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   let room = null;
   const sockS = () => io.sockets.adapter.rooms.get('s') || new Set();
   const online = () => (room && room.board ? 0 : sockS().size);
-  const slideOf = (id) => room && room.lesson.slides.find((s) => s.id === id);
+  // Zwischenfrage: eine flüchtige Umfrage, die die Lehrkraft von der Fernbedienung aus stellt. Sie steht nie in der Lektion
+  // und nie in einem gespeicherten Stand; ihre Stimmen liegen bis zum Beenden unter der Kennung „_q…“ in room.subs.
+  const QUICK = {
+    yesno: { options: ['Ja', 'Nein'] },
+    yesmaybe: { options: ['Ja', 'Teilweise', 'Nein'] },
+    scale5: { options: ['1', '2', '3', '4', '5'], hint: '1 = gar nicht · 5 = sehr', scale: true },
+  };
+  const isQuickId = (id) => typeof id === 'string' && id.startsWith('_q');
+  const slideOf = (id) => room && (room.quick && room.quick.slide.id === id ? room.quick.slide : room.lesson.slides.find((s) => s.id === id));
   const groupOf = (cid, sid) => (((room.order[cid] ?? 0) + parseInt(hash(sid), 36)) % 2 ? 'b' : 'a');
   const toHost = (ev, d) => { io.to('h').emit(ev, d); if (onHost) onHost(ev, d); }; // onHost: die Fernbedienung erfährt, dass sich etwas geändert hat
 
@@ -116,20 +124,22 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   const dictOf = (code) => { const all = room && room.lesson.i18n; const e = typeof code === 'string' && code && isObj(all) && Object.hasOwn(all, code) ? all[code] : null; return isObj(e) && isObj(e.map) ? e : null; };
   function payloadFor(cid) {
     const sid = room.sync ? room.slideId : room.pos[cid] || room.slideId;
-    const s = slideOf(sid) || room.lesson.slides[0];
-    const def = TYPES[s.type], sec = sectionOf(room.lesson, s);
+    // Läuft eine Zwischenfrage, bekommen sie alle Geräte – Position, Abschnitt und Zähler bleiben die der eigentlichen Folie
+    const at = slideOf(sid) || room.lesson.slides[0], q = room.quick;
+    const s = q ? q.slide : at;
+    const def = TYPES[s.type], sec = sectionOf(room.lesson, at);
     const ctx = { cid, group: groupOf(cid, s.id), mine: room.subs[s.id]?.[cid], meta: room.meta[s.id], now: Date.now() };
     const lock = lockOf(s, cid);
     if (def.shared) ctx.agg = aggOf(s); // Fragen der Klasse: die Geräte sehen die freigegebenen Fragen der anderen
     // Folien ohne Aufgabe bleiben am Beamer, außer die Lektion zeigt sie ausdrücklich auch auf den Geräten
     // Ausnahme: Geräte mit gewählter Sprache (Übersetzung oder Einfache Sprache) bekommen auch diese Folien – gerade Infotexte brauchen die Hilfe
     const lang = room.lang && room.lang[cid], dict = dictOf(lang);
-    const hidden = room.sync && !!def.passive && !room.lesson.studentSlides && !dict;
+    const hidden = !q && room.sync && !!def.passive && !room.lesson.studentSlides && !dict;
     if (s.type === 'leaderboard') {
       const r = ranking(), me = r.find((x) => x.cid === cid);
       ctx.me = { rank: me ? me.rank : null, total: me ? me.total : 0, nick: nickOf(cid), players: r.length };
     }
-    const payload = { id: s.id, type: s.type, index: room.lesson.slides.indexOf(s), total: room.lesson.slides.length, hostIndex: room.lesson.slides.findIndex((x) => x.id === room.slideId),
+    const payload = { id: s.id, type: s.type, ...(q ? { quick: true } : {}), index: room.lesson.slides.indexOf(at), total: room.lesson.slides.length, hostIndex: room.lesson.slides.findIndex((x) => x.id === room.slideId),
       sync: room.sync, section: { name: sec.name, color: sec.color, icon: sec.icon }, theme: room.lesson.theme || 'standard', hidden, graphic: hidden ? null : graphicFor(s), ...(lock ? { lock } : {}), data: !hidden && def.toStudent ? def.toStudent(s, ctx) : { title: s.title } };
     // Übersetzungshilfe: hat das Gerät eine Sprache gewählt, kommen die Übersetzungen der Texte dieser Folie mit –
     // nur zu Texten, die das Gerät ohnehin bekommt
@@ -163,25 +173,38 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
   const pushAway = () => toHost('away', away());
   const players = () => Object.keys(room.nicks).filter((c) => room.cids.has(c)).map((cid) => ({ cid, nick: room.nicks[cid] }));
 
+  const quickState = () => (room && room.quick ? { id: room.quick.slide.id, kind: room.quick.kind, scale: !!QUICK[room.quick.kind].scale, show: room.quick.show, slide: room.quick.slide, agg: aggOf(room.quick.slide) } : null);
+  // Beenden: Stimmen verwerfen; die Geräte bekommen wieder ihre Folie (push = false, wenn der Aufrufer ohnehin alle neu versorgt)
+  function endQuick(push = true) {
+    if (!room || !room.quick) return false;
+    const id = room.quick.slide.id;
+    delete room.subs[id]; delete room.meta[id]; delete room.chg[id];
+    room.quick = null;
+    toHost('quick', null);
+    if (push) pushAll();
+    return true;
+  }
   function hostState() {
     if (!room) return { presenting: false };
     const aggs = {};
     for (const s of room.lesson.slides) { const a = aggOf(s); if (a) aggs[s.id] = a; }
-    return { presenting: true, lesson: room.lesson, slideId: room.slideId, sync: room.sync, aggs, online: online(), away: away(), locked: lockedOn(room.slideId), slot: room.slot, changed: room.changed, freeNicks: room.freeNicks, players: players(), board: boardState() };
+    return { presenting: true, lesson: room.lesson, slideId: room.slideId, sync: room.sync, aggs, online: online(), away: away(), locked: lockedOn(room.slideId), slot: room.slot, changed: room.changed, freeNicks: room.freeNicks, players: players(), board: boardState(), quick: quickState() };
   }
 
   // ---------- Stände (automatisch und benannt) ----------
   function snapshot(name) {
     const meta = {};
     for (const [k, m] of Object.entries(room.meta)) {
+      if (isQuickId(k)) continue;
       meta[k] = { ...m };
       if (m.phase === 'ready' || m.phase === 'running') { meta[k].phase = 'closed'; meta[k].endsAt = Math.min(m.endsAt, Date.now()); }
     }
     const fps = { ...room.orphanFps };
     for (const s of room.lesson.slides) if (room.subs[s.id]) fps[s.id] = fingerprint(s);
-    return { version: 1, lessonId: room.lesson.id, name, board: !!room.board, savedAt: new Date().toISOString(), slideId: room.slideId, sync: room.sync, subs: { ...room.orphans, ...room.subs }, meta, order: room.order, fingerprints: fps };
+    return { version: 1, lessonId: room.lesson.id, name, board: !!room.board, savedAt: new Date().toISOString(), slideId: room.slideId, sync: room.sync, subs: { ...room.orphans, ...realSubs() }, meta, order: room.order, fingerprints: fps };
   }
-  const isEmpty = () => !Object.keys(room.subs).length && room.slideId === room.lesson.slides[0].id;
+  const realSubs = () => Object.fromEntries(Object.entries(room.subs).filter(([k]) => !isQuickId(k))); // ohne Zwischenfrage
+  const isEmpty = () => !Object.keys(realSubs()).length && room.slideId === room.lesson.slides[0].id;
   function saveNow() {
     if (!room) return;
     clearTimeout(room.saveTimer); room.saveTimer = null;
@@ -253,12 +276,26 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       for (const so of studentSockets()) { so.leave('s'); so.join('w'); }
     },
     setSlide(sid) {
-      if (!room || !slideOf(sid)) return;
+      if (!room || isQuickId(sid) || !slideOf(sid)) return;
+      const hadQuick = endQuick(false); // Weiterblättern beendet eine Zwischenfrage
       room.slideId = sid; dirty();
       toHost('slideChanged', { slideId: sid });
       pushLocked();
-      if (room.sync) pushAll(); else studentSockets().forEach((so) => so.emit('hostSlide', room.lesson.slides.findIndex((x) => x.id === sid)));
+      if (room.sync) pushAll(); else { studentSockets().forEach((so) => so.emit('hostSlide', room.lesson.slides.findIndex((x) => x.id === sid))); if (hadQuick) pushAll(); }
     },
+    // ---------- Zwischenfrage ----------
+    quickStart(kind) {
+      if (!room || !Object.hasOwn(QUICK, kind)) return { ok: false };
+      endQuick(false);
+      const q = QUICK[kind];
+      room.qseq = (room.qseq || 0) + 1;
+      room.quick = { kind, show: false, slide: { id: `_q${room.qseq}`, type: 'poll', title: 'Zwischenfrage', options: q.options.slice(), ...(q.hint ? { hint: q.hint } : {}) } };
+      toHost('quick', quickState());
+      pushAll();
+      return { ok: true };
+    },
+    quickShow(on) { if (!room || !room.quick) return { ok: false }; room.quick.show = !!on; toHost('quick', quickState()); return { ok: true }; },
+    quickStop() { return { ok: endQuick() }; },
     setSync(on) { if (!room) return; room.sync = !!on; dirty(); toHost('syncChanged', { sync: room.sync }); pushAll(); },
     reset(sid) {
       const s = slideOf(sid);
@@ -297,11 +334,43 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       if (s.type === 'wordcloud' && a) cur.mod = (a.words || []).map((w) => ({ key: w.key, text: w.text, n: w.n, visible: !!w.visible, flagged: !!w.flagged }));
       if (s.type === 'lab' && a) cur.mod = (a.items || []).map((x) => ({ key: x.id, text: `Diagramm ${x.no}${x.head ? `: ${x.head}` : ''}`, n: 1, visible: !!x.visible, flagged: !!x.flagged }));
       if ((s.type === 'open' || s.type === 'ask') && a) cur.mod = (a.items || []).map((x) => ({ key: x.id, text: x.text, n: 1, visible: !!x.visible, flagged: !!x.flagged }));
-      return { presenting: true, title: room.lesson.title, board: !!room.board, sync: room.sync, online: online(), index: room.lesson.slides.indexOf(s), slides: room.lesson.slides.map((x) => ({ id: x.id, title: x.title })), cur };
+      // Was sich auf dieser Folie steuern lässt – nur Inhalte der Lektion und Zahlen, nie Namen oder Kennungen
+      if (s.type === 'video') { const k = videoInfo(s.url, s.start, s.end).kind; if (k === 'youtube' || k === 'file') cur.video = k; }
+      if (s.type === 'web' && s.embed && webInfo(s.url)) cur.web = true;
+      if (s.type === 'task' || s.type === 'web') { const t = (room.meta[s.id] || {}).timer; cur.timer = { min: Math.max(1, Math.min(90, s.minutes || 5)), left: t ? Math.max(0, t.endsAt - Date.now()) : null }; }
+      if (s.type === 'gap' && !room.board) cur.gaps = gapAlts(s.text).length;
+      if (s.type === 'poll') {
+        cur.poll = { multi: !!s.multi, split: !!s.splitA, cmp: !!s.compareValues, n: (a && a.n) || 0 };
+        if (room.board) { const arr = (c) => s.options.map((_, i) => (c || {})[i] || 0); cur.count = { options: s.options, groups: s.splitA ? [['a', s.splitLabelA || 'Frage A', arr(a && a.A && a.A.counts)], ['b', s.splitLabelB || 'Frage B', arr(a && a.B && a.B.counts)]] : [['a', '', arr(a && a.counts)]] }; }
+      }
+      if (s.type === 'scale' && room.board) cur.scale = { statements: s.statements, steps: s.steps, min: s.minLabel || '', max: s.maxLabel || '', counts: s.statements.map((_, i) => Array.from({ length: s.steps }, (_, k) => ((((a && a.items) || [])[i] || {}).counts || {})[k + 1] || 0)) };
+      if (room.board && ['wordcloud', 'open', 'ask'].includes(s.type)) cur.add = { max: s.type === 'wordcloud' ? 25 : s.maxLength || 200, what: s.type === 'wordcloud' ? 'Begriff' : s.type === 'ask' ? 'Frage' : 'Antwort' };
+      cur.reset = !!def.accept;
+      cur.view = room.hostView && room.hostView.slideId === s.id ? room.hostView : {};
+      const hv = room.hostView || {};
+      // Zwischenfrage: nur Zahlen je Antwort
+      let quick = null;
+      if (room.quick) {
+        const q = room.quick, qa = aggOf(q.slide) || { counts: {}, n: 0 }, counts = q.slide.options.map((_, i) => qa.counts[i] || 0), n = qa.n || 0;
+        quick = { id: q.slide.id, kind: q.kind, options: q.slide.options, counts, n, show: q.show, mean: QUICK[q.kind].scale && n ? Math.round((counts.reduce((t, c, i) => t + c * (i + 1), 0) / n) * 10) / 10 : null };
+      }
+      return { presenting: true, title: room.lesson.title, board: !!room.board, teams: room.board ? room.board.teams : [], turn: room.board ? room.board.turn : 0, sync: room.sync, online: online(), slot: room.slot ? room.slot.name : '', full: !!hv.full, join: !!hv.join, wheel: !!hv.wheel, quick,
+        index: room.lesson.slides.indexOf(s), slides: room.lesson.slides.map((x) => ({ id: x.id, title: x.title })), cur };
+    },
+    // Das Präsentationsfenster meldet, was es gerade zeigt (Video läuft, Diagrammart, Vollbild …) – flüchtig, nur für die Knöpfe der Fernbedienung
+    setHostView(v) {
+      if (!room || !isObj(v) || !slideOf(v.slideId)) return false;
+      const out = { slideId: v.slideId };
+      for (const k of ['play', 'paused', 'muted', 'show', 'pct', 'cmp', 'cut', 'reveal', 'gapAll', 'join', 'full', 'wheel', 'bresult', 'sol', 'eval']) if (typeof v[k] === 'boolean') out[k] = v[k];
+      for (const k of ['gaps', 'bidx']) if (Number.isInteger(v[k]) && v[k] >= 0 && v[k] < 1000) out[k] = v[k];
+      if (['bar', 'hbar', 'pie'].includes(v.chart)) out.chart = v.chart;
+      const same = JSON.stringify(out) === JSON.stringify(room.hostView || null);
+      room.hostView = out;
+      return !same;
     },
     remoteSlide(v) {
       if (!room) return;
-      const L = room.lesson.slides, i = L.findIndex((x) => x.id === room.slideId), t = v === 'next' ? L[i + 1] : v === 'prev' ? L[i - 1] : slideOf(v);
+      const L = room.lesson.slides, i = L.findIndex((x) => x.id === room.slideId), t = v === 'next' ? L[i + 1] : v === 'prev' ? L[i - 1] : L.find((x) => x.id === v);
       if (t) api.setSlide(t.id);
     },
     // Timer von Arbeitsauftrag und Website: starten (Dauer der Folie), eine Minute verlängern, beenden – läuft am Beamer und auf den Geräten
@@ -368,6 +437,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       saveNow();
       const d = readState(stateId);
       if (!d) return { ok: false, error: 'Stand nicht gefunden' }; // erst prüfen, dann laufende Quiz-Uhren anhalten
+      endQuick(false);
       stopTimers(); room.timers = {};
       loadState(stateId, d);
       attachConnected();
@@ -383,6 +453,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     },
     clearRoom() {
       if (!room) return { ok: false };
+      endQuick(false);
       // Ohne benannten Stand würde die neue Sitzung die automatische Sicherung gleich wieder überschreiben: den bisherigen Stand eigens ablegen
       if (room.slot) saveNow();
       else {
@@ -398,6 +469,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
     // Lektion während der Präsentation geändert („Änderungen übernehmen“): Antworten geänderter Folien verwerfen
     applyLesson(lesson) {
       if (!room || lesson.id !== room.lesson.id || !Array.isArray(lesson.slides) || !lesson.slides.length) return { ok: false };
+      endQuick(false);
       const oldFp = Object.fromEntries(room.lesson.slides.map((s) => [s.id, fingerprint(s)]));
       room.lesson = lesson;
       // auch Folien ohne Antworten: Eine aufgelöste Quizfrage darf nach einer Änderung nicht sofort die neue Lösung zeigen
@@ -447,7 +519,7 @@ export function createRooms({ io, store, extraWords = () => [], maxChanges = () 
       pushStudent(socket);
       return { ok: true, lang: ok ? code : '' };
     },
-    goto(socket, sid) { if (room && !room.sync && slideOf(sid) && socket.data.cid && room.cids.has(socket.data.cid)) { room.pos[socket.data.cid] = sid; pushStudent(socket); } },
+    goto(socket, sid) { if (room && !room.quick && !room.sync && slideOf(sid) && socket.data.cid && room.cids.has(socket.data.cid)) { room.pos[socket.data.cid] = sid; pushStudent(socket); } },
     submit(socket, sid, data) {
       const cid = socket.data.cid, s = slideOf(sid);
       if (!room || room.board || !cid || !s || !room.cids.has(cid)) return { ok: false };

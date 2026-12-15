@@ -52,7 +52,12 @@ async function main() {
     await mustClick(host, `[data-action="present"][data-id="${ids[li]}"]`, `„${L.title}“ präsentieren`);
     await waitFor(host, `document.querySelector('#ov .ovbox')`, 5000, 'Beitritts-Fenster');
     await js(host, `document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))`);
-    for (const st of students) await waitFor(st, `document.querySelector('#content')?.innerText.trim().length > 0 && !document.querySelector('#ov .ovbox')`, 9000, 'Gerät verbunden');
+    // Lektionen mit Quiz fragen am Gerät zuerst nach einem Spitznamen
+    const NICKS = ['Luna', 'Blitz', 'Mathe-Fuchs', 'Komet', 'Pinguin', 'Sonne', 'Adler', 'Wolke', 'Tiger', 'Stern', 'Falke', 'Biber'];
+    for (const [k, st] of students.entries()) {
+      await waitFor(st, `document.getElementById('nickIn') || (document.querySelector('#content')?.innerText.trim().length > 0 && !document.querySelector('#ov .ovbox'))`, 9000, 'Gerät verbunden');
+      if (await js(st, `!!document.getElementById('nickIn')`)) { await js(st, `(()=>{const i=document.getElementById('nickIn'); i.value=${esc(NICKS[k % NICKS.length])}; i.form.requestSubmit();})()`); await waitFor(st, `!document.getElementById('nickIn') && !document.querySelector('#ov .ovbox')`, 5000, 'Spitzname angenommen'); }
+    }
     for (const [n, s] of L.slides.entries()) {
       const d = s.demo || {};
       if (n) { await mustClick(host, '[data-action="next"]', 'Weiter'); }
@@ -71,11 +76,15 @@ async function main() {
       await sleep(500);
       if (s.type === 'open') await mustClick(host, '[data-action="moderate"][data-mod="showAll"]', 'Alle freigeben');
       if (d.pie) await mustClick(host, '[data-action="t:set"][data-k="type"][data-v="pie"]', 'Kreisdiagramm');
+      // zuerst die Ansicht „Lösung“ aufnehmen, dann das Diagramm „Auswertung“
+      if (d.eval && d.shot) { await mustClick(host, '[data-action="solution"]', 'Lösung zeigen'); await sleep(1300); await shot(host, d.shot.replace('auswertung', 'loesung')); }
       if (d.eval) await mustClick(host, '[data-action="eval"]', 'Auswertung zeigen');
       if (d.shot) { await sleep(1700); await shot(host, d.shot); }
     }
     await mustClick(host, '[data-action="exit"]', 'Beenden');
-    await mustClick(host, '#ov [data-r="1"]', 'Beenden bestätigen');
+    // mit Spitznamen fragt das Beenden zuerst nach der Auswertung je Spitzname (data-x), sonst die einfache Rückfrage (data-r)
+    await waitFor(host, `document.querySelector('#ov [data-r="1"], #ov [data-x="1"]')`, 4000, 'Rückfrage beim Beenden');
+    await mustClick(host, '#ov [data-r="1"], #ov [data-x="1"]', 'Beenden bestätigen');
     await waitFor(host, `document.querySelector('.lcard')`, 6000, 'zurück in der Bibliothek');
     await sleep(400);
   }

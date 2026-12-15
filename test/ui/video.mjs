@@ -37,6 +37,8 @@ async function main() {
   await js(host, 'location.reload()');
   await waitFor(host, `document.querySelector('[data-action="present"][data-id="${L.id}"]')`, 8000, 'Video-Lektion in der Bibliothek');
 
+  // ohne Internet liegt im Rahmen eine lokale Datei: Die Anmeldung der Fernsteuerung beim Player ginge dort an die falsche Herkunft
+  if (!NET) await js(host, `Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get(){ return { postMessage(){} }; } }); 0`);
   await mustClick(host, `[data-action="present"][data-id="${L.id}"]`, 'Präsentieren');
   await waitFor(host, `document.querySelector('#ov [data-t="go"]')`, 4000, 'Rückfrage wegen der unvollständigen Folie');
   await mustClick(host, '#ov [data-t="go"]', 'Trotzdem starten');

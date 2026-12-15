@@ -52,9 +52,16 @@ export async function startServer(opts) {
   const closeRemote = () => { const was = remote.paired; remote.close(); remoteLesson = ''; io.to('r').emit('remote:closed'); io.socketsLeave('r'); if (was) io.to('h').emit('remote', { paired: false }); };
   const onHost = (ev) => {
     if (ev === 'room' && (!rooms.room || (remoteLesson && rooms.room.lesson.id !== remoteLesson))) { closeRemote(); return; }
-    if (!remote.paired || remoteTimer || ['saved', 'away', 'locked', 'players', 'board'].includes(ev)) return;
-    remoteTimer = setTimeout(() => { remoteTimer = null; io.to('r').emit('remote:changed'); }, 200); // gebündelt: viele Antworten, ein Hinweis
+    if (['saved', 'away', 'locked', 'players', 'board'].includes(ev)) return;
+    remotePing();
   };
+  function remotePing() {
+    if (!remote.paired || remoteTimer) return;
+    remoteTimer = setTimeout(() => { remoteTimer = null; io.to('r').emit('remote:changed'); }, 200); // gebündelt: viele Antworten, ein Hinweis
+  }
+  // Befehle der Fernbedienung, die das Präsentationsfenster ausführt (Video, Diagramm, Fenster) – feste Liste, nur einfache Werte
+  const HOST_CMDS = ['videoPlay', 'videoPause', 'videoSeek', 'videoMute', 'videoStop', 'webShow', 'webHide', 'chart', 'pct', 'cmp', 'cut', 'reveal', 'gapNext', 'gapAll', 'scaleStep', 'join', 'full', 'wheel'];
+  const cmdArg = (v) => (v === undefined || v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (typeof v === 'string' && v.length <= 40));
   const rooms = createRooms({ io, store, extraWords: () => store.settings.extraWords || [], maxChanges: () => store.settings.maxChanges ?? 2, onHost });
   let port = firstPort;
 
@@ -353,6 +360,7 @@ export async function startServer(opts) {
       on('host:slide', (sid) => rooms.setSlide(sid));
       on('host:sync', (v) => rooms.setSync(v));
       on('host:reset', (sid) => rooms.reset(sid));
+      on('host:quickStop', () => rooms.quickStop());
       on('host:quiz', (d) => rooms.quiz(d?.slideId, d?.action));
       on('host:moderate', (d) => rooms.moderate(d?.slideId, d?.action, d?.key));
       on('host:timer', (d) => rooms.timer(d?.slideId, d?.action));
@@ -375,6 +383,7 @@ export async function startServer(opts) {
       on('host:remoteOpen', () => (rooms.room ? { ok: true, ...remote.open() } : { ok: false }));
       on('host:remoteClose', () => { closeRemote(); });
       on('host:remoteInfo', () => ({ ok: true, paired: remote.paired }));
+      on('host:view', (v) => { if (rooms.setHostView(v)) remotePing(); });
     }
     on('remote:pair', (v) => {
       if (!rooms.room) return { ok: false, error: 'none' };
@@ -394,6 +403,21 @@ export async function startServer(opts) {
     rOn('remote:quiz', (d) => (['start', 'stop', 'reveal'].includes(d?.action) ? rooms.quiz(d?.slideId, d.action) : { ok: false }));
     rOn('remote:moderate', (d) => (['show', 'hide', 'showAll', 'hideAll'].includes(d?.action) ? rooms.moderate(d?.slideId, d.action, d?.key) : { ok: false }));
     rOn('remote:eval', (v) => { io.to('h').emit('remoteEval', { slideId: rooms.room.slideId, view: v === 'solution' ? 'solution' : 'stats' }); }); // „Auswertung zeigen“ schaltet das Präsentationsfenster um
+    // Erweiterte Steuerung: immer nur für die Folie, die gerade vorne zu sehen ist
+    const here = (sid) => typeof sid === 'string' && (sid === rooms.room.slideId || (!!rooms.room.quick && sid === rooms.room.quick.slide.id));
+    // Zwischenfrage: Antwortmöglichkeiten einblenden (feste Arten), Ergebnis am Beamer zeigen oder verbergen, beenden
+    rOn('remote:quick', (d) => { const a = d?.action, r = a === 'start' ? rooms.quickStart(d.kind) : a === 'show' ? rooms.quickShow(true) : a === 'hide' ? rooms.quickShow(false) : a === 'stop' ? rooms.quickStop() : { ok: false }; remotePing(); return r; });
+    rOn('remote:host', (d) => {
+      if (!d || !HOST_CMDS.includes(d.cmd) || !cmdArg(d.arg) || !(here(d.slideId) || ['join', 'full'].includes(d.cmd))) return { ok: false };
+      io.to('h').emit('remoteCmd', { slideId: rooms.room.slideId, cmd: d.cmd, arg: d.arg ?? null });
+    });
+    rOn('remote:timer', (d) => (here(d?.slideId) && ['start', 'add', 'stop'].includes(d.action) ? rooms.timer(d.slideId, d.action) : { ok: false }));
+    rOn('remote:reset', (sid) => { if (sid !== rooms.room.slideId) return { ok: false }; rooms.reset(sid); io.to('h').emit('remoteCmd', { slideId: sid, cmd: 'resetLocal', arg: null }); remotePing(); });
+    rOn('remote:save', (name) => { const n = typeof name === 'string' && name.trim() ? name : rooms.room.slot ? rooms.room.slot.name : ''; const r = n ? rooms.saveAs(n) : { ok: false, error: 'Bitte einen Namen eingeben.' }; remotePing(); return r; });
+    // Tafelmodus: Handzeichen zählen, Begriffe eintippen, nächstes Team
+    rOn('remote:boardCounts', (d) => (here(d?.slideId) ? rooms.boardCounts(d.slideId, d.counts) : { ok: false }));
+    rOn('remote:boardAdd', (d) => (here(d?.slideId) ? rooms.boardAdd(d.slideId, d.data) : { ok: false }));
+    rOn('remote:boardTeam', (i) => { const r = rooms.boardTeam(i); remotePing(); return r; });
     on('join', (d) => rooms.join(socket, d));
     on('goto', (sid) => rooms.goto(socket, sid));
     on('submit', (d) => rooms.submit(socket, d?.slideId, d?.data));

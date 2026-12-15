@@ -148,8 +148,8 @@ function render(fresh) {
   $('hnum').innerHTML = `<b>${p.index + 1}</b> / ${p.total}`;
   $('pbar').style.width = `${((p.index + 1) / p.total) * 100}%`;
   renderRoom();
-  const nav = $('nav'); nav.hidden = p.sync;
-  if (!p.sync) { $('prev').disabled = p.index === 0; $('next').disabled = p.index >= outline.length - 1; $('navinfo').textContent = outline[p.index] ? outline[p.index].title : ''; }
+  const nav = $('nav'); nav.hidden = p.sync || !!p.quick; // während einer Zwischenfrage wird nicht geblättert
+  if (!p.sync && !p.quick) { $('prev').disabled = p.index === 0; $('next').disabled = p.index >= outline.length - 1; $('navinfo').textContent = outline[p.index] ? outline[p.index].title : ''; }
   if (fresh) { chartReset(p.id); resetSegs(`${p.id}|`); }
   CH.ctx = p.id; CH.seq = 0;
   const sec = { ...col, name: p.section.name, icon: p.section.icon };
